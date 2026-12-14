@@ -1,5 +1,6 @@
 """Reglas de negocio: no usan la red ni la base de datos. Los códigos RN están en specs/business-rules.md."""
 
+import unicodedata
 from datetime import date, datetime
 from typing import Literal, get_args
 
@@ -14,6 +15,10 @@ ESTADOS_FINALES = ("Atendido", "Descartado")
 
 class CambioNoPermitido(Exception):
     """Los datos son válidos, pero el estado del reclamo no permite el cambio."""
+
+
+class FallaIA(Exception):
+    """Claude u Ollama no dieron un resultado válido (RN-29). Es la única falla que activa el modo simulado."""
 
 
 def ahora() -> datetime:
@@ -46,12 +51,16 @@ def esta_vigente(fecha_compra: str, created_at: str) -> bool:
     return date.fromisoformat(created_at[:10]) <= ultimo_dia
 
 
+def comprobar_que_admite_cambios(reclamo: dict) -> None:
+    """RN-12: un estado final no admite ediciones ni triage."""
+    if reclamo["estado"] in ESTADOS_FINALES:
+        raise CambioNoPermitido(f"El reclamo está {reclamo['estado']} y ya no admite cambios")
+
+
 def estado_siguiente(reclamo: dict, cambios: dict) -> str:
     """Devuelve el estado que queda tras la edición, o lanza CambioNoPermitido (RN-10 a RN-13, RN-20)."""
+    comprobar_que_admite_cambios(reclamo)
     actual = reclamo["estado"]
-    if actual in ESTADOS_FINALES:
-        raise CambioNoPermitido(f"El reclamo está {actual} y ya no admite cambios")
-
     asigna = "asignado_a" in cambios
     nuevo = cambios.get("estado") or ("Asignado" if asigna else actual)
 
@@ -66,3 +75,67 @@ def estado_siguiente(reclamo: dict, cambios: dict) -> str:
     if nuevo == "Atendido" and not (reclamo["recomendacion_final"] or cambios.get("recomendacion_final")):
         raise CambioNoPermitido("Para atender el reclamo hace falta una recomendación final")
     return nuevo
+
+
+# Modo simulado (RN-30): textos fijos, sin IA. En cada tabla gana la primera fila que coincide.
+
+TEXTOS_AREA = {
+    "Facturación": ("factura", "cobro", "cobraron"),
+    "Garantía": ("reembolso", "reemplazo", "cobertura"),
+    "Software": ("software", "programa", "aplicacion", "actualizacion", "firmware"),
+}
+TEXTOS_URGENCIA = {
+    "Alta": ("humo", "chispa", "quema", "calienta", "hinchad", "no enciende"),
+    "Baja": ("rayon", "estetic", "consulta"),
+}
+TEXTOS_EXCLUSION = {
+    "Exclusión por líquidos y humedad": ("liquido", "mojo", "derram"),
+    "Exclusión por golpes y caídas": ("golpe", "cayo"),
+    "Exclusión por reparación de terceros": ("otro taller", "reparado por"),
+    "Exclusión por desgaste normal": ("desgaste", "rayon"),
+}
+SECCION_DEL_AREA = {
+    "Facturación": "Facturación",
+    "Garantía": "Reparación, reemplazo o reembolso",
+    "Software": "Software y configuración",
+    "Hardware": "Defectos cubiertos",
+}
+
+
+def _sin_tildes(texto: str) -> str:
+    # NFD separa cada letra de su tilde; "Mn" es la categoría de las tildes sueltas.
+    return "".join(c for c in unicodedata.normalize("NFD", texto.lower()) if unicodedata.category(c) != "Mn")
+
+
+def _primera_coincidencia(tabla: dict, descripcion: str, por_defecto: str | None) -> str | None:
+    for valor, textos in tabla.items():
+        if any(texto in descripcion for texto in textos):
+            return valor
+    return por_defecto
+
+
+def simular(reclamo: dict, vigente: bool) -> dict:
+    """Arma una sugerencia sin IA. El área y la urgencia manuales tienen prioridad (RN-07)."""
+    descripcion = _sin_tildes(reclamo["descripcion"])
+    area = reclamo["area"] if reclamo["area_manual"] else _primera_coincidencia(TEXTOS_AREA, descripcion, "Hardware")
+    urgencia = (
+        reclamo["urgencia"]
+        if reclamo["urgencia_manual"]
+        else _primera_coincidencia(TEXTOS_URGENCIA, descripcion, "Media")
+    )
+    exclusion = _primera_coincidencia(TEXTOS_EXCLUSION, descripcion, None)
+
+    aplica = vigente and exclusion is None
+    cita = (exclusion or SECCION_DEL_AREA[area]) if vigente else "Plazo de la garantía"
+    return {
+        "area": area,
+        "urgencia": urgencia,
+        "aplica_garantia": int(aplica),
+        "politica_citada": cita,
+        "recomendacion_ia": (
+            f"[Simulado] Área {area}, urgencia {urgencia}. "
+            f"La garantía {'cubre' if aplica else 'no cubre'} el producto según «{cita}». "
+            "Una persona debe revisar el caso."
+        ),
+        "triage_origen": "simulado",
+    }
