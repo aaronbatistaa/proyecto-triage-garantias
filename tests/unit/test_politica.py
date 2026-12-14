@@ -36,6 +36,8 @@ def test_buscar_devuelve_las_6_secciones_mas_parecidas_en_orden(monkeypatch):
     encontradas = politica.buscar("Me cobraron dos veces")
     assert [seccion["seccion"] for seccion in encontradas] == list(parecido)
     assert encontradas[0]["texto"].startswith("Los cobros duplicados")
+    # La similitud coseno va de 1 (misma dirección) a -1 y se redondea a dos decimales.
+    assert [seccion["similitud"] for seccion in encontradas] == [1.0, 0.99, 0.71, 0.45, 0.32, 0.11]
 
 
 def responder(monkeypatch, respuesta):

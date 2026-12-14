@@ -81,6 +81,7 @@ def test_rn27_claude_recibe_la_skill_y_solo_los_datos_del_caso(api, sin_triage, 
     assert mensaje["descripcion"] == "La pantalla parpadea"
     assert mensaje["vigente"] is True
     assert len(mensaje["secciones"]) == 6
+    assert all(list(seccion) == ["seccion", "texto"] for seccion in mensaje["secciones"])  # Sin la similitud.
 
 
 def test_la_skill_se_lee_en_cada_triage(api, sin_triage, claude, monkeypatch, tmp_path):
