@@ -13,16 +13,18 @@ Dirección base: `http://127.0.0.1:8000`. Sin autenticación. Todo es JSON en UT
 | `DELETE` | `/api/reclamos/{id}` | [Descartar](#descartar) |
 | `POST` | `/api/reclamos/{id}/triage` | [Ejecutar el triage](#ejecutar-el-triage) |
 | `GET` | `/api/metricas` | [Métricas](#métricas) |
-| `GET` | `/` | La página web |
+| `GET` | `/` | La página pública, con el formulario |
+| `GET` | `/equipo` | El portal del equipo |
 
 ## El reclamo
 
-Todas las respuestas usan el mismo objeto, con los 18 campos de la tabla. Este es un reclamo ya evaluado por Claude:
+Al consultar o cambiar un reclamo, la respuesta es siempre el mismo objeto, con los 19 campos de la tabla. Este es un reclamo ya evaluado por Claude:
 
 ```json
 {
   "id": 12,
-  "cliente": "Ana Pérez",
+  "cedula": "8-000-1001",
+  "factura": "FN-10482",
   "producto": "Laptop N14",
   "fecha_compra": "2026-03-10",
   "descripcion": "La pantalla parpadea",
@@ -47,12 +49,12 @@ Todas las respuestas usan el mismo objeto, con los 18 campos de la tabla. Este e
 Todos tienen la misma forma, con un texto en español que explica el motivo:
 
 ```json
-{ "detail": "fecha_compra: no puede ser posterior a hoy" }
+{ "detail": "factura: debe ser como FN-10482" }
 ```
 
 | Código | Cuándo |
 |---|---|
-| 404 | El reclamo no existe (RN-22) |
+| 404 | El reclamo no existe (RN-22), o ninguna compra tiene esa cédula y esa factura (RN-02) |
 | 409 | Los datos son válidos, pero el estado del reclamo no permite la operación (RN-11 a RN-13, RN-28) |
 | 422 | Los datos son inválidos: falta un campo, sobra uno, el valor no se acepta o el JSON está mal formado. El texto nombra el campo |
 | 500 | Error inesperado. No se guarda nada y el detalle queda en el log |
@@ -63,55 +65,39 @@ Los textos se guardan sin espacios al inicio ni al final.
 
 ## Crear
 
-`POST /api/reclamos`
+`POST /api/reclamos`. Lo usa el formulario de la página pública.
 
 | Campo | Obligatorio | Valor |
 |---|---|---|
-| `cliente` | Sí | Texto no vacío |
-| `producto` | Sí | Texto no vacío |
-| `fecha_compra` | Sí | `AAAA-MM-DD`, hasta hoy |
+| `cedula` | Sí | Con guiones, como `8-000-1001` |
+| `factura` | Sí | Como `FN-10482` |
 | `descripcion` | Sí | Texto no vacío |
-| `area` | No | Una de las cuatro áreas. Ausente o `null`: sin área |
 
 ```json
 {
-  "cliente": "Ana Pérez",
-  "producto": "Laptop N14",
-  "fecha_compra": "2026-03-10",
+  "cedula": "8-000-1001",
+  "factura": "FN-10482",
   "descripcion": "La pantalla parpadea"
 }
 ```
 
-**201.** El reclamo, antes de su triage:
+**201.** Solo lo que le interesa al cliente. El reclamo completo se consulta con [obtener](#obtener).
 
 ```json
 {
   "id": 12,
-  "cliente": "Ana Pérez",
   "producto": "Laptop N14",
   "fecha_compra": "2026-03-10",
-  "descripcion": "La pantalla parpadea",
-  "area": null,
-  "urgencia": null,
-  "area_manual": 0,
-  "urgencia_manual": 0,
-  "asignado_a": null,
-  "estado": "Pendiente",
-  "aplica_garantia": null,
-  "politica_citada": null,
-  "recomendacion_ia": null,
-  "recomendacion_final": null,
-  "triage_origen": null,
-  "created_at": "2026-12-14T18:30:00.123456-05:00",
-  "updated_at": "2026-12-14T18:30:00.123456-05:00"
+  "ultimo_dia": "2027-03-10",
+  "vigente": true
 }
 ```
 
-El triage empieza después de responder. Para ver el resultado, se consulta `GET /api/reclamos/{id}` hasta que `triage_origen` tenga valor.
+El triage empieza después de responder. Para ver el resultado, el portal consulta `GET /api/reclamos/{id}` hasta que `triage_origen` tenga valor.
 
-**Errores:** 422. Cualquier otro campo, como `estado` o `urgencia`, también da 422.
+**Errores:** 404 si ninguna compra tiene esa cédula y esa factura; 422 si un dato falta, sobra o no tiene el formato.
 
-**Reglas:** RN-01, RN-02, RN-03, RN-06, RN-07, RN-09, RN-25, RN-26.
+**Reglas:** RN-01, RN-02, RN-03, RN-09, RN-25, RN-26, RN-33.
 
 ## Listar
 
@@ -126,11 +112,11 @@ El triage empieza después de responder. Para ver el resultado, se consulta `GET
 
 ```json
 [
-  { "id": 12, "cliente": "Ana Pérez", "estado": "Pendiente", "area": "Hardware", "triage_origen": "claude" }
+  { "id": 12, "cedula": "8-000-1001", "estado": "Pendiente", "area": "Hardware", "triage_origen": "claude" }
 ]
 ```
 
-El ejemplo está abreviado: cada elemento trae los 18 campos.
+El ejemplo está abreviado: cada elemento trae los 19 campos.
 
 **Errores:** 422 si un filtro tiene un valor que no está en la tabla.
 
@@ -189,7 +175,7 @@ El resultado depende del estado guardado antes de la edición:
 
 **200.** El reclamo actualizado.
 
-**Errores:** 404, 409 y 422. Los demás campos del reclamo, como `cliente` o `recomendacion_ia`, dan 422. Si hay un error, no se guarda ningún campo.
+**Errores:** 404, 409 y 422. Los demás campos del reclamo, como `cedula` o `recomendacion_ia`, dan 422. Si hay un error, no se guarda ningún campo.
 
 **Reglas:** RN-04 a RN-08, RN-10 a RN-13, RN-18, RN-20, RN-22.
 
@@ -216,7 +202,7 @@ El resultado depende del estado guardado antes de la edición:
 }
 ```
 
-El ejemplo está abreviado: `reclamo` trae los 18 campos.
+El ejemplo está abreviado: `reclamo` trae los 19 campos.
 
 | Resultado | `triage_origen` | `aviso` |
 |---|---|---|
@@ -302,7 +288,7 @@ No hay campos opcionales ni adicionales. Si algo no cumple, o la respuesta qued�
 
 ## Herramientas MCP
 
-El servidor corre por `stdio` y se registra en `.mcp.json`. Trabaja sobre la misma base y con las mismas reglas que la API, aunque la app esté cerrada. Si algo falla, la herramienta devuelve un error MCP con el mismo texto que usaría la API.
+El servidor corre por `stdio` y se registra en `.mcp.json`. Trabaja sobre la misma base y con las mismas reglas que la API, aunque la app esté cerrada. En estas herramientas, el reclamo no trae `cedula` ni `factura` (RN-32). Si algo falla, la herramienta devuelve un error MCP con el mismo texto que usaría la API.
 
 ### `buscar_politica`
 
@@ -333,7 +319,7 @@ El ejemplo muestra una de las 6 secciones para la consulta "Se mojó y no encien
 | `estado` | Texto, opcional | Igual que en [listar](#listar) |
 | `area` | Texto, opcional | Igual que en [listar](#listar) |
 
-Devuelve la misma lista que `GET /api/reclamos`. **Errores:** filtro inválido. **Reglas:** RN-21.
+Devuelve la misma lista que `GET /api/reclamos`, sin la identidad. **Errores:** filtro inválido. **Reglas:** RN-21.
 
 ### `obtener_reclamo`
 
@@ -376,3 +362,5 @@ Guarda el texto en `recomendacion_ia`, actualiza `updated_at` y devuelve el recl
 | CA-42 | `triage_origen` en la lista y el detalle, y la página, que lo rotula "Origen del triage" |
 | CA-43 | `POST /api/reclamos` y `PATCH` |
 | CA-44 | `POST .../triage` y su `aviso` |
+| CA-45 | `POST .../triage` y las herramientas MCP |
+| CA-46 | `POST /api/reclamos` y la página pública |

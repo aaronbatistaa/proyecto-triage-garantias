@@ -4,11 +4,11 @@ Cada regla está solo aquí; los demás archivos la citan por su código. "Se re
 
 ## Campos
 
-**RN-01. Campos obligatorios.** Para crear un reclamo hacen falta `cliente`, `producto`, `fecha_compra` y `descripcion`. Un texto vacío o con solo espacios cuenta como ausente. Si falta alguno, se rechaza y no se crea nada.
+**RN-01. Campos obligatorios.** El cliente registra su reclamo con `cedula`, `factura` y `descripcion`, y nada más. Un texto vacío o con solo espacios cuenta como ausente. Si falta alguno o sobra otro, se rechaza y no se crea nada. El área la sugiere el triage o la corrige una persona del equipo.
 
-**RN-02. Fecha de compra.** `fecha_compra` es una fecha real con formato `AAAA-MM-DD` y no puede ser posterior a hoy. La fecha de hoy es válida. "Hoy" es la fecha local del equipo donde corre la app.
+**RN-02. La compra debe coincidir.** El reclamo solo se crea si existe una compra con esa cédula y ese número de factura. `producto` y `fecha_compra` se copian de esa compra: el cliente no los escribe. Si no coinciden, el error es el mismo en todos los casos y no dice cuál de los dos datos falló, para no revelar las compras de otra persona.
 
-**RN-03. Área opcional al crear.** La persona puede indicar `area` al crear el reclamo. El resto de los campos los asigna el sistema, el triage o una edición posterior.
+**RN-03. Formato de cédula y factura.** La cédula lleva guiones y empieza por la provincia (1 a 13, sola o seguida de `AV` o `PI`), `PE`, `E` o `N`; por ejemplo, `8-000-1001`. La factura es `FN-` y cinco cifras; por ejemplo, `FN-10482`. Se aceptan minúsculas y se guardan en mayúsculas. Otro formato se rechaza.
 
 **RN-04. Campos editables.** Una persona solo puede editar `recomendacion_final`, `asignado_a`, `area` y `urgencia`. Intentar editar otro campo se rechaza. El cambio de `estado` sigue las reglas RN-09 a RN-13 y RN-20.
 
@@ -128,3 +128,9 @@ Los valores manuales tienen prioridad (RN-07): la cita y el texto de la sugerenc
 Es un respaldo aproximado: no entiende negaciones ni contexto ("no se mojó" cuenta como líquido). Por eso se identifica (RN-31) y una persona lo revisa.
 
 **RN-31. Siempre identificado.** En modo simulado, `triage_origen` es `simulado` y `recomendacion_ia` empieza con `[Simulado]`. La lista y el detalle muestran `triage_origen`. Ese campo describe el último triage guardado, no un texto propuesto después por MCP (RN-19).
+
+## Datos de la persona
+
+**RN-32. La IA no recibe la identidad.** La cédula y la factura no se envían a Claude durante el triage, y las herramientas MCP no las devuelven.
+
+**RN-33. Lo que ve el cliente.** Al registrar su reclamo, el cliente ve el número de reclamo, el producto, la fecha de compra y el último día de su garantía. No ve la sugerencia de la IA ni los datos internos. Un reclamo fuera de plazo también se registra, y la página lo avisa.
