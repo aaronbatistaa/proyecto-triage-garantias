@@ -2,11 +2,11 @@
 
 Cada criterio indica entre paréntesis las reglas de [`business-rules.md`](business-rules.md) que comprueba.
 
-Salvo que se diga otra cosa, hoy es 2026-12-14 y la cédula `8-000-1001` compró una `Laptop N14` el `2026-03-10` con la factura `FN-10482`. Un **reclamo válido** tiene esa cédula, esa factura y la descripción `La pantalla parpadea`. "Se rechaza" tiene el significado definido en las reglas. En las pruebas, Claude, Ollama y n8n se sustituyen por versiones controladas.
+Salvo que se diga otra cosa, hoy es 2026-12-14 y la cédula `8-000-1001` tiene la factura `FN-10482`, del `2026-03-10`, con una `Laptop N14` de serie `LN14-48207` y un `Cargador C65` de serie `CC65-48211`, que es un accesorio. Un **reclamo válido** tiene esa cédula, esa factura, la serie de la laptop y la descripción `La pantalla parpadea`. "Se rechaza" tiene el significado definido en las reglas. En las pruebas, Claude, Ollama y n8n se sustituyen por versiones controladas.
 
 Algunos criterios necesitan una comprobación a mano, cuyo resultado se anota en `specs/ai-log.md`:
 
-- **CA-07, CA-27 a CA-29 y CA-42:** los datos se comprueban en la API con pruebas automáticas; lo que muestra la pantalla, a mano.
+- **CA-07, CA-27 a CA-29, CA-42, CA-48, CA-49 y CA-55:** los datos se comprueban en la API con pruebas automáticas; lo que muestra la pantalla, a mano.
 - **CA-35:** se comprueba a mano con la API real de Claude.
 
 ## Crear
@@ -18,23 +18,25 @@ Algunos criterios necesitan una comprobación a mano, cuyo resultado se anota en
 
 **CA-02. Falta un campo obligatorio** (RN-01)
 - **Dado** el reclamo válido
-- **Cuando** se envía tres veces, cada vez sin uno de `cedula`, `factura` o `descripcion`, una cuarta con `descripcion` igual a tres espacios y una quinta con 1001 caracteres
-- **Entonces** las cinco se rechazan, el error nombra el campo y no se crea ningún reclamo.
+- **Cuando** se envía cuatro veces, cada vez sin uno de `cedula`, `factura`, `serie` o `descripcion`, una quinta con `descripcion` igual a tres espacios y una sexta con 1001 caracteres
+- **Entonces** las seis se rechazan, el error nombra el campo y no se crea ningún reclamo.
 
-**CA-03. La cédula y la factura deben ser de la misma compra** (RN-02)
-- **Dado** que la cédula `8-000-1002` también tiene una compra, con otra factura
+**CA-03. La cédula, la factura y la serie deben coincidir** (RN-02)
+- **Dado** que la cédula `8-000-1002` tiene otra factura, con un router de serie `RE50-51702`
 - **Cuando** se envía la cédula `8-000-1002` con la factura `FN-10482`, la cédula `8-000-1001` con una factura que no existe, y una cédula sin compras con la factura `FN-10482`
 - **Entonces** las tres se rechazan con el mismo mensaje y no se crea ningún reclamo.
+- **Cuando** se envía el reclamo válido con la serie `RE50-51702` y con la serie `LN14-00000`, que no existe
+- **Entonces** las dos se rechazan con un mismo mensaje sobre la serie y no se crea ningún reclamo.
 
-**CA-04. Formato de cédula y factura** (RN-03)
+**CA-04. Formato de cédula, factura y serie** (RN-03)
 - **Dado** el reclamo válido
-- **Cuando** se envía con cédula `80001001` o `14-000-1001`, o con factura `10482`
-- **Entonces** se rechaza y el error muestra un ejemplo; con ` fn-10482 ` se acepta y se guarda `FN-10482`.
+- **Cuando** se envía con cédula `80001001` o `14-000-1001`, con factura `10482`, o con serie `LN14 48207`, `-LN14-48207` o `LN14`
+- **Entonces** se rechaza y el error muestra un ejemplo; con ` fn-10482 ` y ` ln14-48207 ` se acepta y se guardan en mayúsculas.
 
-**CA-05. El producto y la fecha salen de la compra** (RN-01, RN-02, RN-33)
+**CA-05. El producto, el tipo y la fecha salen de la factura** (RN-01, RN-02, RN-33)
 - **Dado** el reclamo válido
-- **Cuando** se crea, y después se intenta crear otro enviando también `producto`, `fecha_compra` o `area`
-- **Entonces** el primero queda con `Laptop N14`, `2026-03-10` y sin área, el cliente ve que su garantía llega al `2027-03-10`, y los demás se rechazan.
+- **Cuando** se crea, y después se intenta crear otro enviando también `producto`, `codigo`, `tipo`, `fecha_compra` o `area`
+- **Entonces** el primero queda con `Laptop N14`, `LAP-N14`, tipo `Laptop`, `2026-03-10` y sin área, el cliente ve que su garantía llega al `2028-03-10`, y los demás se rechazan.
 
 ## Consultar
 
@@ -72,7 +74,7 @@ Algunos criterios necesitan una comprobación a mano, cuyo resultado se anota en
 
 **CA-12. Campos no editables** (RN-04, RN-17)
 - **Dado** un reclamo `Pendiente`
-- **Cuando** se intenta editar `cedula`, `factura`, `producto`, `fecha_compra`, `descripcion`, `recomendacion_ia` o `politica_citada`
+- **Cuando** se intenta editar `cedula`, `factura`, `serie`, `codigo`, `producto`, `tipo`, `fecha_compra`, `descripcion`, `recomendacion_ia` o `politica_citada`
 - **Entonces** se rechaza en cada caso.
 
 **CA-13. Una edición con un valor inválido no guarda nada** (RN-05, RN-08)
@@ -134,6 +136,8 @@ Algunos criterios necesitan una comprobación a mano, cuyo resultado se anota en
 
 ## Cobertura
 
+En CA-22 a CA-25 el producto es un celular, con 12 meses de garantía.
+
 **CA-22. Último día cubierto** (RN-14, RN-16)
 - **Dado** un producto comprado el `2025-12-14` con una falla no excluida
 - **Cuando** el reclamo se crea el `2026-12-14` y corre el triage
@@ -159,22 +163,22 @@ Algunos criterios necesitan una comprobación a mano, cuyo resultado se anota en
 - **Cuando** Claude responde que la falla está excluida y cita "Exclusión por líquidos y humedad"
 - **Entonces** `aplica_garantia` es 0 y `politica_citada` es ese título.
 
-## Dashboard
+## Dashboards
 
 **CA-27. Indicadores por estado** (RN-23)
 - **Dado** 4 reclamos `Pendiente`, 3 `Asignado`, 2 `Atendido` y 1 `Descartado`
-- **Cuando** se abre el dashboard
+- **Cuando** se abre la sección Dashboards
 - **Entonces** muestra Total 10, Pendientes 4, Asignados 3, Atendidos 2 y Descartados 1.
 
 **CA-28. Reclamos por área** (RN-24)
 - **Dado** 10 reclamos: 5 de `Hardware`, 2 de `Software`, 1 de `Facturación` y 2 sin área
-- **Cuando** se abre el dashboard
+- **Cuando** se abre la sección Dashboards
 - **Entonces** muestra `Hardware` 5, `Software` 2, `Garantía` 0, `Facturación` 1 y `Sin clasificar` 2, que suman 10.
 
-**CA-29. Dashboard sin datos** (RN-23, RN-24)
+**CA-29. Dashboards sin datos** (RN-23, RN-24, RN-34)
 - **Dado** que no hay reclamos
-- **Cuando** se abre el dashboard
-- **Entonces** todos los indicadores y todas las áreas muestran 0.
+- **Cuando** se abre la sección Dashboards
+- **Entonces** todos los indicadores y todas las áreas muestran 0, el registro por día trae 14 días en 0, no hay técnicos y el tiempo de atención es nulo.
 
 ## Triage
 
@@ -246,7 +250,7 @@ Algunos criterios necesitan una comprobación a mano, cuyo resultado se anota en
 - **Entonces** `triage_origen` es `simulado`.
 
 **CA-41. Decisiones del modo simulado** (RN-07, RN-30)
-- **Dado** el modo simulado y reclamos creados el `2026-12-14`
+- **Dado** el modo simulado y reclamos de celulares creados el `2026-12-14`
 - **Cuando** corre el triage de cada fila; "Área manual" es la que puso una persona, si la hay
 - **Entonces** el resultado es el indicado.
 
@@ -279,11 +283,69 @@ Algunos criterios necesitan una comprobación a mano, cuyo resultado se anota en
 ## Datos de la persona
 
 **CA-45. La IA no recibe la identidad** (RN-32)
-- **Dado** el reclamo válido, con la descripción "Soy 8-000-1001, factura fn 10482: la pantalla parpadea"
+- **Dado** el reclamo válido, con la descripción "Soy 8-000-1001, factura fn 10482, serie ln14 48207: la pantalla parpadea"
 - **Cuando** se ejecuta su triage y se consulta con las herramientas MCP
-- **Entonces** ni la cédula ni la factura aparecen en lo que recibe Claude, en la respuesta del triage ni en los resultados de las herramientas; en su lugar se lee "Soy [cédula], factura [factura]: la pantalla parpadea".
+- **Entonces** ni la cédula, ni la factura, ni la serie aparecen en lo que recibe Claude, en la respuesta del triage ni en los resultados de las herramientas; en su lugar se lee "Soy [cédula], factura [factura], serie [serie]: la pantalla parpadea".
 
 **CA-46. Lo que ve el cliente** (RN-33)
-- **Dado** una compra del `2025-12-13`, un día fuera de plazo
+- **Dado** un celular comprado el `2025-12-13`, un día fuera de plazo
 - **Cuando** el cliente registra su reclamo
-- **Entonces** se crea, y la respuesta trae solo el número, el producto, la fecha de compra, el último día `2026-12-13` y que la garantía no está vigente.
+- **Entonces** se crea, y la respuesta trae solo el número, el producto, su tipo, la fecha de compra, los 12 meses, el último día `2026-12-13`, que la garantía no está vigente y que no le queda tiempo.
+
+## Plazo por tipo de producto
+
+**CA-47. Cada tipo tiene su plazo** (RN-14)
+- **Dado** un producto de cada tipo comprado el `2026-08-31`
+- **Cuando** se calcula su último día
+- **Entonces** es el de la tabla, la garantía está vigente ese día y no lo está al siguiente.
+
+| Tipo | Último día |
+|---|---|
+| `Electrodoméstico` | `2029-08-31` |
+| `Televisor`, `Laptop`, `Monitor` | `2028-08-31` |
+| `Celular`, `Tableta`, `Impresora`, `Audio`, `Equipo de red` | `2027-08-31` |
+| `Accesorio` | `2027-02-28` |
+
+**CA-48. El cliente consulta cuánto le queda** (RN-35)
+- **Dado** la factura `FN-10482`
+- **Cuando** el cliente la consulta con la cédula `8-000-1001`
+- **Entonces** ve la `Laptop N14` con 24 meses, último día `2028-03-10` y 1 año, 2 meses y 25 días restantes (452 días), y el `Cargador C65` con 6 meses y una garantía que terminó el `2026-09-10`; la respuesta no trae series, nombre ni precios, y no se crea ningún reclamo. Con la cédula `8-000-1002` se rechaza con el mismo error que CA-03.
+
+**CA-49. El último día** (RN-14, RN-35)
+- **Dado** un celular comprado el `2025-12-14` y otro comprado el `2025-12-13`
+- **Cuando** el cliente consulta los dos
+- **Entonces** el primero sigue vigente con 0 días restantes y la página dice que hoy es el último día; el segundo terminó ayer.
+
+## Facturas
+
+**CA-50. Ingresar una factura y reclamar con ella** (RN-02, RN-36, RN-37)
+- **Dado** que no existe la factura `FN-30001`
+- **Cuando** el director la ingresa con la cédula `8-000-3000`, fecha `2026-12-01`, un `Televisor` de `499.99` y serie `TP55-00001`, y otro del mismo código, de `499.99` y serie `TP55-00002`
+- **Entonces** se guarda con subtotal `999.98`, ITBMS `70.00` y total `1069.98`; el cliente puede consultarla y reclamar la serie `TP55-00002`, y el reclamo queda con tipo `Televisor`.
+
+**CA-51. Una factura inválida no se guarda** (RN-03, RN-36)
+- **Dado** la factura `FN-30001` de CA-50 sin guardar todavía
+- **Cuando** se envía sin un dato obligatorio, con fecha `2026-12-15`, sin productos, con precio `0` o `10.999`, con un tipo que no existe, con la misma serie en dos unidades, con una serie que ya está en otra factura o con un número que ya existe
+- **Entonces** se rechaza en cada caso, el error dice qué corregir y no se guarda ni la factura ni ninguno de sus productos.
+
+**CA-52. Consultar las facturas** (RN-38)
+- **Dado** las facturas de ejemplo y un reclamo de la laptop de `FN-10482`
+- **Cuando** se abre la sección Facturas
+- **Entonces** aparecen de la más reciente a la más antigua, con todos sus datos, sus totales y la garantía de cada producto; la laptop tiene 1 reclamo y el cargador, 0.
+
+## Dashboards: otras métricas
+
+**CA-53. Reclamos por día, técnico, tipo y urgencia** (RN-34)
+- **Dado** un reclamo creado el `2026-11-20` y dos el `2026-12-14`; uno de estos `Asignado` a `Luis Gómez` y el otro `Atendido` por `Marta Ríos` 6 horas después de registrarse
+- **Cuando** se consultan las métricas
+- **Entonces** el registro por día va del `2026-11-20` al `2026-12-14` sin saltar días, con 1 y 2 en esas fechas y 0 en las demás; cada técnico tiene 1 en su estado; los tipos y las urgencias suman 3; el tiempo de atención es 6 horas.
+
+**CA-54. Limitar el periodo** (RN-23)
+- **Dado** los reclamos de CA-53
+- **Cuando** se piden los últimos 7 días
+- **Entonces** el total es 2, todos los desgloses suman 2 y el registro por día trae 7 días, del `2026-12-08` al `2026-12-14`.
+
+**CA-55. De la gráfica a la lista** (RN-21)
+- **Dado** los reclamos de CA-53
+- **Cuando** se filtra la lista por técnico `Luis Gómez`, por día `2026-12-14`, por tipo `Laptop` o por urgencia `Sin clasificar`, o se pulsa ese dato en una gráfica
+- **Entonces** se ven solo los reclamos que cumplen el filtro, y la cantidad es la que mostraba la gráfica.

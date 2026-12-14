@@ -1,28 +1,43 @@
 # Modelo de datos
 
-Una base SQLite con dos tablas: `compras`, lo que vendió la tienda, y `reclamos`. Los campos salen de la [constitución](../constitution.md) y las reglas citadas (`RN`) están en [`business-rules.md`](../specs/business-rules.md).
+Una base SQLite con tres tablas: `facturas` y `productos`, lo que vendió la tienda, y `reclamos`. Los campos salen de la [constitución](../constitution.md) y las reglas citadas (`RN`) están en [`business-rules.md`](../specs/business-rules.md).
 
-Las compras son ficticias: la app las lee de `app/compras_ficticias.csv` al iniciar. En una empresa real saldrían del sistema de facturación.
+Las facturas son ficticias. La app carga las de `app/facturas_ficticias.json` al iniciar y el director ingresa otras en la sección Facturas del portal. En una empresa real las generaría y guardaría el sistema de facturación, y esta app solo las consultaría.
 
-No hay más tablas porque hoy nadie las necesita: las áreas, urgencias y estados son listas fijas, el técnico es solo un nombre, y la política de garantía se lee de [`politicas_garantia.md`](politicas_garantia.md).
+No hay más tablas porque hoy nadie las necesita: las áreas, urgencias y estados son listas fijas, el plazo de cada tipo de producto está en `reglas.py`, el técnico es solo un nombre, y la política de garantía se lee de [`politicas_garantia.md`](politicas_garantia.md).
 
 ## Diagrama ER
 
 ```mermaid
 erDiagram
-    COMPRAS ||--o{ RECLAMOS : "se reclama en"
-    COMPRAS {
+    FACTURAS ||--|{ PRODUCTOS : "incluye"
+    PRODUCTOS ||--o{ RECLAMOS : "se reclama en"
+    FACTURAS ||--o{ RECLAMOS : "respalda"
+    FACTURAS {
         TEXT factura PK "FN- y cinco cifras"
-        TEXT cedula "Quién compró"
-        TEXT producto "Obligatorio"
         TEXT fecha_compra "AAAA-MM-DD"
+        TEXT cliente "Nombre de quien compró"
+        TEXT cedula "Quién compró"
+        TEXT sucursal "Dónde compró"
+        TEXT forma_pago "Efectivo, Tarjeta o Transferencia"
+    }
+    PRODUCTOS {
+        TEXT serie PK "Única: una por unidad"
+        TEXT factura FK "En qué factura está"
+        TEXT codigo "Modelo: se repite"
+        TEXT producto "Nombre del modelo"
+        TEXT tipo "De él depende el plazo"
+        INTEGER centavos "Precio sin ITBMS"
     }
     RECLAMOS {
         INTEGER id PK "Autoincremental"
-        TEXT cedula "Copiada de la compra"
-        TEXT factura FK "Compra que se reclama"
-        TEXT producto "Copiado de la compra"
-        TEXT fecha_compra "Copiada de la compra"
+        TEXT cedula "Copiada de la factura"
+        TEXT factura FK "Factura que se reclama"
+        TEXT serie FK "Unidad que se reclama"
+        TEXT codigo "Copiado de la factura"
+        TEXT producto "Copiado de la factura"
+        TEXT tipo "Copiado de la factura"
+        TEXT fecha_compra "Copiada de la factura"
         TEXT descripcion "Obligatorio"
         TEXT area "Nulo hasta clasificar"
         TEXT urgencia "Nulo hasta clasificar"
@@ -45,22 +60,45 @@ erDiagram
 La app ejecuta estas sentencias al iniciar. Cada `CHECK` tiene nombre para que el error de SQLite diga qué regla se incumplió.
 
 ```sql
-CREATE TABLE IF NOT EXISTS compras (
+CREATE TABLE IF NOT EXISTS facturas (
     factura             TEXT PRIMARY KEY NOT NULL
                         CONSTRAINT factura_no_vacia CHECK (trim(factura) <> ''),
+    fecha_compra        TEXT NOT NULL
+                        CONSTRAINT fecha_compra_real CHECK (fecha_compra IS date(fecha_compra)),
+    cliente             TEXT NOT NULL
+                        CONSTRAINT cliente_no_vacio CHECK (trim(cliente) <> ''),
     cedula              TEXT NOT NULL
                         CONSTRAINT cedula_no_vacia CHECK (trim(cedula) <> ''),
+    sucursal            TEXT NOT NULL
+                        CONSTRAINT sucursal_no_vacia CHECK (trim(sucursal) <> ''),
+    forma_pago          TEXT NOT NULL
+                        CONSTRAINT forma_pago_valida CHECK (forma_pago IN ('Efectivo', 'Tarjeta', 'Transferencia'))
+);
+
+CREATE TABLE IF NOT EXISTS productos (
+    serie               TEXT PRIMARY KEY NOT NULL
+                        CONSTRAINT serie_no_vacia CHECK (trim(serie) <> ''),
+    factura             TEXT NOT NULL REFERENCES facturas (factura),
+    codigo              TEXT NOT NULL
+                        CONSTRAINT codigo_no_vacio CHECK (trim(codigo) <> ''),
     producto            TEXT NOT NULL
                         CONSTRAINT producto_no_vacio CHECK (trim(producto) <> ''),
-    fecha_compra        TEXT NOT NULL
-                        CONSTRAINT fecha_compra_real CHECK (fecha_compra IS date(fecha_compra))
+    tipo                TEXT NOT NULL
+                        CONSTRAINT tipo_valido CHECK (tipo IN (
+                            'Electrodoméstico', 'Televisor', 'Laptop', 'Monitor', 'Celular',
+                            'Tableta', 'Impresora', 'Audio', 'Equipo de red', 'Accesorio')),
+    centavos            INTEGER NOT NULL
+                        CONSTRAINT precio_positivo CHECK (centavos > 0)
 );
 
 CREATE TABLE IF NOT EXISTS reclamos (
     id                  INTEGER PRIMARY KEY AUTOINCREMENT,
     cedula              TEXT NOT NULL,
-    factura             TEXT NOT NULL REFERENCES compras (factura),
+    factura             TEXT NOT NULL REFERENCES facturas (factura),
+    serie               TEXT NOT NULL REFERENCES productos (serie),
+    codigo              TEXT NOT NULL,
     producto            TEXT NOT NULL,
+    tipo                TEXT NOT NULL,
     fecha_compra        TEXT NOT NULL,
     descripcion         TEXT NOT NULL
                         CONSTRAINT descripcion_no_vacia CHECK (trim(descripcion) <> ''),
@@ -111,15 +149,17 @@ CREATE TABLE IF NOT EXISTS reclamos (
 
 ## Campos
 
-Son los de `reclamos`; `compras` solo se lee. "Quién lo escribe" indica quién puede dar o cambiar el valor.
+Son los de `reclamos`. `facturas` y `productos` se escriben una sola vez, al ingresar la factura (RN-36), y no cambian. "Quién lo escribe" indica quién puede dar o cambiar el valor.
 
 | Campo | Qué guarda | Quién lo escribe | Reglas |
 |---|---|---|---|
 | `id` | Número del reclamo. No se reutiliza | SQLite | RN-22 |
 | `cedula` | Quién compró y reclama | Cliente, solo al crear | RN-02, RN-03 |
-| `factura` | Compra que se reclama | Cliente, solo al crear | RN-02, RN-03 |
-| `producto` | Producto reclamado | Código, copiado de la compra | RN-02 |
-| `fecha_compra` | Fecha de compra. Con ella se calcula la vigencia | Código, copiada de la compra | RN-02, RN-14 |
+| `factura` | Factura de la compra | Cliente, solo al crear | RN-02, RN-03 |
+| `serie` | Número de serie de la unidad que se reclama | Cliente, solo al crear | RN-02, RN-03 |
+| `codigo`, `producto` | Código y nombre del modelo | Código, copiados de la factura | RN-02 |
+| `tipo` | Tipo de producto. De él depende el plazo | Código, copiado de la factura | RN-02, RN-14 |
+| `fecha_compra` | Fecha de compra. Con ella y el tipo se calcula la vigencia | Código, copiada de la factura | RN-02, RN-14 |
 | `descripcion` | Relato del problema en texto libre. Es lo que lee la IA | Cliente, solo al crear | RN-01 |
 | `area` | Área responsable | Persona o triage | RN-06, RN-07 |
 | `urgencia` | Prioridad del caso | Persona o triage | RN-08 |
@@ -137,8 +177,12 @@ Son los de `reclamos`; `compras` solo se lee. "Quién lo escribe" indica quién 
 
 ## Detalles que conviene saber explicar
 
-- **El reclamo se inserta desde la compra.** `db.crear` usa `INSERT ... SELECT ... FROM compras WHERE cedula = ... AND factura = ...`. Si los dos datos no coinciden, no hay fila que copiar y no se crea nada (RN-02).
-- **Datos repetidos a propósito.** El reclamo copia cédula, producto y fecha para conservar con qué datos se registró y para leerse sin unir tablas.
+- **El código y la serie no son lo mismo.** El código dice qué modelo es y se repite; la serie identifica una unidad y es la clave de `productos`, así que no puede estar dos veces ni en dos facturas. Cada unidad vendida es una fila, aunque sean iguales: por eso no hay una columna de cantidad.
+- **El reclamo se inserta desde la factura.** `db.crear` busca los productos con `WHERE cedula = ... AND factura = ...`. Si no hay ninguno, la compra no existe; si los hay, pero ninguno tiene esa serie, no es un producto facturado ahí. En los dos casos no se crea nada (RN-02).
+- **Los precios van en centavos enteros.** Así el ITBMS y los totales se calculan sin errores de redondeo (RN-37). La API los muestra en balboas. Los totales no se guardan, porque salen de los precios.
+- **El plazo no se guarda.** Se calcula con el tipo y la fecha de compra (RN-14). Si cambia la política, cambia en un solo lugar del código.
+- **Un reclamo `Atendido` no necesita fecha de cierre.** Ya no admite cambios (RN-12), así que su `updated_at` es la hora en que se cerró. Con ella se mide el tiempo de atención (RN-34).
+- **Datos repetidos a propósito.** El reclamo copia cédula, producto, tipo y fecha para conservar con qué datos se registró y para leerse sin unir tablas.
 - **Nulos y `CHECK`.** SQLite solo rechaza una fila si el `CHECK` da falso. Con un nulo, el resultado es nulo y la fila se acepta. Por eso `area IN (...)` permite un reclamo sin área, y los campos obligatorios llevan además `NOT NULL`.
 - **`fecha_compra IS date(fecha_compra)`.** `date()` normaliza la fecha: convierte `2026-02-30` en `2026-03-02` y devuelve nulo para `10/03/2026`. Si el resultado no es idéntico al texto guardado, la fecha no es válida. Se usa `IS` y no `=` para que el nulo también se rechace.
 - **Fecha local de creación.** `created_at` se guarda con la hora local y su zona, por ejemplo `2026-12-14T22:15:00.123456-05:00`. La fecha que pide RN-14 son sus primeros 10 caracteres. No se debe usar `date(created_at)`, porque SQLite convierte a UTC y en este ejemplo daría `2026-12-15`.

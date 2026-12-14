@@ -4,7 +4,14 @@
 
 ## Plazo de la garantía
 
-La garantía de Electrónica Narval dura 12 meses desde la fecha de compra, con el último día incluido. El plazo es el mismo para todos los productos. Cuenta la fecha en que se registra el reclamo: si se registró dentro del plazo, se atiende aunque la revisión termine después. Un reclamo registrado fuera del plazo no tiene cobertura.
+La duración de la garantía depende del tipo de producto y se cuenta desde la fecha de compra, con el último día incluido:
+
+- Electrodoméstico: 36 meses.
+- Televisor, laptop y monitor: 24 meses.
+- Celular, tableta, impresora, audio y equipo de red: 12 meses.
+- Accesorio comprado por separado, como un cargador o un teclado: 6 meses.
+
+Cuenta la fecha en que se registra el reclamo: si se registró dentro del plazo, se atiende aunque la revisión termine después. Un reclamo registrado fuera del plazo no tiene cobertura.
 
 ## Defectos cubiertos
 
@@ -32,11 +39,11 @@ La garantía cubre las fallas del firmware y del software instalado de fábrica,
 
 ## Accesorios y baterías
 
-Los accesorios incluidos en la caja, como el cargador y los cables, tienen la misma garantía que el producto. La batería está cubierta si tiene un defecto, por ejemplo si se hincha o no carga. La pérdida gradual de capacidad por el uso es desgaste normal y no está cubierta. Una batería hinchada debe dejar de usarse y de cargarse de inmediato.
+Los accesorios incluidos en la caja, como el cargador y los cables, tienen la misma garantía que el producto. Un accesorio comprado por separado tiene su propio plazo. La batería está cubierta si tiene un defecto, por ejemplo si se hincha o no carga. La pérdida gradual de capacidad por el uso es desgaste normal y no está cubierta. Una batería hinchada debe dejar de usarse y de cargarse de inmediato.
 
 ## Comprobante de compra
 
-Para aplicar la garantía, el cliente debe presentar la factura o el recibo con el producto y la fecha de compra. Si perdió el comprobante, puede pedir una copia con los datos de la compra. Sin un comprobante, una persona del equipo de soporte debe confirmar la compra antes de aprobar la cobertura.
+Para aplicar la garantía, el cliente debe presentar la factura o el recibo con el producto y la fecha de compra. El número de serie del equipo debe ser uno de los que aparecen en la factura: si no coincide, no es el producto que se vendió. Si perdió el comprobante, puede pedir una copia con los datos de la compra. Sin un comprobante, una persona del equipo de soporte debe confirmar la compra antes de aprobar la cobertura.
 
 ## Reparación, reemplazo o reembolso
 
