@@ -101,11 +101,12 @@ function crearElemento(etiqueta, clase, texto) {
 
 function leerDireccion() {
   const [, vista, id] = location.hash.split("/");
-  if (vista === "reclamo") return { vista: "detalle", id };
+  if (vista === "reclamo" && id) return { vista: "detalle", id };
   return { vista: vista === "nuevo" ? "nuevo" : "lista" };
 }
 
 function cambiarVista() {
+  $("dialogo").close(); // Preguntaba por el reclamo que se deja de ver. Cuenta como Cancelar.
   const { vista, id } = leerDireccion();
   const anterior = abierto;
   abierto = null;
