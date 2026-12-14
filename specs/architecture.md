@@ -161,7 +161,7 @@ sequenceDiagram
 2. Después de responder, FastAPI ejecuta la tarea en segundo plano con `BackgroundTasks`.
 3. Si `N8N_WEBHOOK_URL` tiene valor, la app avisa a n8n y espera hasta 60 segundos (RN-26). n8n llama a `POST /api/reclamos/{id}/triage` y, con el resultado, separa los casos de urgencia `Alta`.
 4. La app vuelve a leer el reclamo. Si `triage_origen` sigue nulo y el reclamo no está en un estado final, ejecuta el triage directamente. No le importa por qué falló n8n ni qué respondió: lo que cuenta es si la sugerencia está guardada.
-5. La página consulta el reclamo cada 2 segundos hasta que aparece la sugerencia, con un límite de 2 minutos. Si no llega, ofrece el botón "Ejecutar triage".
+5. La página consulta el reclamo cada 2 segundos hasta que aparece la sugerencia, con un límite de 2 minutos. Si no llega, ofrece el botón "Ejecutar triage". La lista se consulta cada 2 segundos mientras está abierta, porque un reclamo nuevo puede no aparecer todavía en un filtro de área.
 
 ### El triage
 
