@@ -76,11 +76,11 @@ def test_buscar_politica_devuelve_las_secciones_con_su_similitud(monkeypatch):
 
     monkeypatch.setattr(politica, "calcular_embeddings", vectores)
     secciones = datos(usar("buscar_politica", consulta="  Se mojó y no enciende "))
-    assert len(secciones) == 6
+    assert len(secciones) == 7
     assert list(secciones[0]) == ["seccion", "texto", "similitud"]
     assert secciones[0]["seccion"] == "Exclusión por líquidos y humedad"
     assert secciones[0]["texto"].startswith("La garantía no cubre daños causados por líquidos")
-    assert [seccion["similitud"] for seccion in secciones] == [1, 0, 0, 0, 0, 0]
+    assert [seccion["similitud"] for seccion in secciones] == [1, 0, 0, 0, 0, 0, 0]
 
 
 def test_buscar_politica_sin_ollama_informa_el_motivo(monkeypatch):

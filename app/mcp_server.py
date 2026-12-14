@@ -49,7 +49,7 @@ servidor = Servidor(
 
 @servidor.tool()
 def buscar_politica(consulta: Texto) -> list[dict[str, Any]]:
-    """Busca en la política de garantía las 6 secciones más parecidas a la consulta, de mayor a menor similitud."""
+    """Busca en la política de garantía las 7 secciones más parecidas a la consulta, de mayor a menor similitud."""
     return politica.buscar(consulta)
 
 

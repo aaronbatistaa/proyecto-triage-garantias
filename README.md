@@ -17,7 +17,7 @@ Proyecto final de Tópicos Especiales II, U.T.P. Lo construyeron agentes de IA c
 
 1. El cliente escribe su cédula, su factura y qué falla. La app comprueba que las dos sean de la misma compra y toma de ahí el producto y la fecha. El reclamo se guarda al instante y el resto ocurre en segundo plano.
 2. La app avisa a n8n, que pide el triage. Sin n8n, lo ejecuta ella misma.
-3. Ollama, en el equipo, encuentra las 6 secciones de la política más parecidas al problema (RAG).
+3. Ollama, en el equipo, encuentra las 7 secciones de la política más parecidas al problema (RAG).
 4. Claude recibe la descripción, esas secciones y las instrucciones de la Skill, y responde un JSON que la app valida. Los plazos los calcula el código.
 5. La persona revisa la sugerencia, escribe la recomendación final, asigna un técnico y atiende o descarta el reclamo.
 

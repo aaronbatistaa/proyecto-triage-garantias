@@ -31,7 +31,7 @@ def test_rn14_la_politica_dice_los_mismos_plazos_que_el_codigo():
     assert plazos == reglas.MESES_DE_GARANTIA
 
 
-def test_buscar_devuelve_las_6_secciones_mas_parecidas_en_orden(monkeypatch):
+def test_buscar_devuelve_las_7_secciones_mas_parecidas_en_orden(monkeypatch):
     parecido = {
         "Facturación": [1, 0],
         "Software y configuración": [9, 1],  # Vector largo: cuenta la dirección, no el tamaño.
@@ -39,6 +39,7 @@ def test_buscar_devuelve_las_6_secciones_mas_parecidas_en_orden(monkeypatch):
         "Accesorios y baterías": [1, 2],
         "Comprobante de compra": [1, 3],
         "Plazo de la garantía": [1, 9],
+        "Exclusión por golpes y caídas": [0, 1],
     }
 
     def vectores(textos):
@@ -50,7 +51,7 @@ def test_buscar_devuelve_las_6_secciones_mas_parecidas_en_orden(monkeypatch):
     assert [seccion["seccion"] for seccion in encontradas] == list(parecido)
     assert encontradas[0]["texto"].startswith("Los cobros duplicados")
     # La similitud coseno va de 1 (misma dirección) a -1 y se redondea a dos decimales.
-    assert [seccion["similitud"] for seccion in encontradas] == [1.0, 0.99, 0.71, 0.45, 0.32, 0.11]
+    assert [seccion["similitud"] for seccion in encontradas] == [1.0, 0.99, 0.71, 0.45, 0.32, 0.11, 0.0]
 
 
 def responder(monkeypatch, respuesta):

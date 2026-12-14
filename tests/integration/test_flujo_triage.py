@@ -104,7 +104,7 @@ def test_rn27_claude_recibe_la_skill_y_solo_los_datos_del_caso(api, sin_triage, 
     assert list(mensaje) == ["descripcion", "tipo", "vigente", "secciones"]
     assert mensaje["descripcion"] == "La pantalla parpadea"
     assert (mensaje["tipo"], mensaje["vigente"]) == ("Laptop", True)
-    assert len(mensaje["secciones"]) == 6
+    assert len(mensaje["secciones"]) == 7
     assert all(list(seccion) == ["seccion", "texto"] for seccion in mensaje["secciones"])  # Sin la similitud.
 
 
@@ -131,7 +131,7 @@ def test_sin_vigencia_claude_recibe_siempre_el_plazo_de_la_garantia(
     assert mensaje["vigente"] is False
     titulos = [seccion["seccion"] for seccion in mensaje["secciones"]]
     assert titulos.count("Plazo de la garantía") == 1
-    assert len(titulos) == (6 if plazo_encontrado else 7)
+    assert len(titulos) == (7 if plazo_encontrado else 8)
 
 
 def test_un_producto_vigente_no_recibe_el_plazo_si_la_busqueda_no_lo_encuentra(api, sin_triage, claude, monkeypatch):
@@ -139,7 +139,7 @@ def test_un_producto_vigente_no_recibe_el_plazo_si_la_busqueda_no_lo_encuentra(a
     sin_triage()
     pedir_triage(api)
     titulos = [seccion["seccion"] for seccion in claude.consultas[0][1]["secciones"]]
-    assert len(titulos) == 6
+    assert len(titulos) == 7
     assert "Plazo de la garantía" not in titulos
 
 

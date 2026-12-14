@@ -11,7 +11,7 @@ from app import reglas
 
 POLITICA = Path(__file__).parent.parent / "docs" / "politicas_garantia.md"
 MODELO = "bge-m3"
-SECCIONES_POR_BUSQUEDA = 6
+SECCIONES_POR_BUSQUEDA = 7
 
 
 def leer_secciones() -> list[dict]:
@@ -52,7 +52,7 @@ def _similitud(a: list[float], b: list[float]) -> float:
 
 
 def buscar(consulta: str) -> list[dict]:
-    """Devuelve las 6 secciones más parecidas a la consulta, de mayor a menor similitud. La usan el triage y MCP."""
+    """Devuelve las 7 secciones más parecidas a la consulta, de mayor a menor similitud. La usan el triage y MCP."""
     secciones = leer_secciones()
     textos = [f"{seccion['seccion']}\n\n{seccion['texto']}" for seccion in secciones]
     vector_consulta, *vectores = calcular_embeddings([consulta, *textos])

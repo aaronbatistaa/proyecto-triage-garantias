@@ -433,7 +433,7 @@ El servidor corre por `stdio` y se registra en `.mcp.json`. Trabaja sobre la mis
 
 ### `buscar_politica`
 
-Devuelve las 6 secciones más parecidas al texto, de mayor a menor similitud. Es la misma búsqueda del triage; este añade además "Plazo de la garantía" si el producto no está vigente.
+Devuelve las 7 secciones más parecidas al texto, de mayor a menor similitud. Es la misma búsqueda del triage; este añade además "Plazo de la garantía" si el producto no está vigente.
 
 | Parámetro | Tipo | Valor |
 |---|---|---|
@@ -449,7 +449,7 @@ Devuelve las 6 secciones más parecidas al texto, de mayor a menor similitud. Es
 ]
 ```
 
-El ejemplo muestra una de las 6 secciones para la consulta "Se mojó y no enciende".
+El ejemplo muestra una de las 7 secciones para la consulta "Se mojó y no enciende".
 
 **Errores:** consulta vacía; Ollama no disponible.
 

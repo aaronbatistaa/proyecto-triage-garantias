@@ -264,10 +264,10 @@ La sugerencia simulada se arma dentro de esa misma transacción, con la fila rec
 
 1. El documento se divide por sus títulos `##`: hoy son 11 secciones.
 2. Ollama convierte en vectores la descripción y cada sección completa, con su título, usando `bge-m3`.
-3. Se eligen las 6 secciones más parecidas a la descripción, por similitud coseno.
-4. Si el producto no está vigente, el triage añade "Plazo de la garantía" cuando no está entre las 6. La descripción del problema casi nunca habla del plazo, y sin esa sección Claude no podría citarla.
+3. Se eligen las 7 secciones más parecidas a la descripción, por similitud coseno.
+4. Si el producto no está vigente, el triage añade "Plazo de la garantía" cuando no está entre las 7. La descripción del problema casi nunca habla del plazo, y sin esa sección Claude no podría citarla.
 
-Claude solo puede citar una de las secciones que recibió (RN-27). La elección del modelo y de las 6 secciones se midió con 36 frases: ver [`evaluacion_rag.md`](../docs/evaluacion_rag.md).
+Claude solo puede citar una de las secciones que recibió (RN-27). La elección del modelo y de las 7 secciones se midió con 36 frases: ver [`evaluacion_rag.md`](../docs/evaluacion_rag.md).
 
 ## Cuando algo falla
 
@@ -377,7 +377,7 @@ Los tres se pueden apagar o cortar a mitad de un pedido. El servidor MCP de esto
 | `bge-m3` como modelo de embeddings | `nomic-embed-text`, el elegido al principio; `embeddinggemma` | Es multilingüe y acertó más con una búsqueda más simple. `embeddinggemma` no cargó en Ollama 0.40.19. El costo es una descarga de 1,2 GB en vez de 274 MB ([medición](../docs/evaluacion_rag.md)) |
 | Comparar por sección completa | Comparar por oración, con dos secciones fijas | Era más difícil de explicar y solo hacía falta para compensar a `nomic-embed-text` |
 | Una excepción propia, `FallaIA` | Capturar cualquier error y pasar al modo simulado | Un error de programación quedaría oculto detrás de una sugerencia simulada |
-| Claude recibe las 6 secciones más parecidas | Enviar la política completa | La política actual cabría entera, pero la constitución pide RAG y así funciona igual si el documento crece |
+| Claude recibe las 7 secciones más parecidas | Enviar la política completa | La política actual cabría entera, pero la constitución pide RAG y así funciona igual si el documento crece |
 | Calcular los embeddings en cada triage | Guardarlos en caché o en una base vectorial | Son 12 textos cortos y Ollama tarda unos 0,2 s, o menos de 1 s si debe cargar el modelo; sin caché no hay nada que invalidar si cambia la política |
 | El servidor MCP usa `db.py` directamente | Que llame a la API HTTP | Funciona con la app cerrada y aplica las mismas reglas |
 | Esfuerzo `low` en la llamada a Claude | El valor por defecto del modelo, `medium` | Es una clasificación corta y debe terminar en menos de 40 s. Se revisa si CA-35 no se cumple |
