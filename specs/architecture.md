@@ -50,7 +50,67 @@ flowchart LR
 
 ## Arquitectura final
 
-Se completará al terminar el desarrollo, con el diagrama de lo que se construyó y los cambios respecto a la arquitectura inicial.
+Fecha: 2026-12-14. Muestra lo que existe en el código al terminar el desarrollo.
+
+```mermaid
+flowchart LR
+    persona(["Equipo de soporte"])
+    cliente_mcp(["Cliente MCP<br/>por ejemplo, Claude Code"])
+
+    subgraph local["Computadora local"]
+        web["Página web<br/>HTML, CSS, JS y Chart.js"]
+        n8n["n8n<br/>flujo-triage.json"]
+        mcp["Servidor MCP<br/>mcp_server.py<br/>proceso aparte"]
+        subgraph app["App Python"]
+            api["API FastAPI<br/>main.py"]
+            triage["Triage<br/>triage.py"]
+            rag["Búsqueda en la política<br/>politica.py"]
+            datos["Datos<br/>db.py"]
+            reglas["Reglas y modo simulado<br/>reglas.py"]
+        end
+        bd[("SQLite<br/>reclamos")]
+        docs["politicas_garantia.md"]
+        skill["SKILL.md<br/>evaluador-garantias"]
+        ollama["Ollama<br/>bge-m3"]
+    end
+    claude["API de Claude"]
+
+    persona --> web
+    web -->|"HTTP JSON"| api
+    api --> datos
+    api -->|"en segundo plano"| triage
+    triage -->|"1. avisa, si está configurado"| n8n
+    n8n -->|"2. pide el triage"| api
+    triage --> rag
+    triage -->|"lee"| skill
+    triage -->|"descripción, vigencia y secciones"| claude
+    triage -->|"sugerencia, o nada si falló la IA"| datos
+    datos -->|"aplica las reglas y simula"| reglas
+    datos --> bd
+    rag -->|"lee"| docs
+    rag -->|"embeddings"| ollama
+    cliente_mcp -->|"stdio"| mcp
+    mcp --> datos
+    mcp --> rag
+    mcp -.->|"reutiliza validación y mensajes"| api
+```
+
+`reglas.py` también da la lista de valores, la vigencia y la excepción `FallaIA` a los demás módulos. Esas flechas se omiten para que el diagrama se lea.
+
+### Diferencias con la inicial
+
+Los componentes y el recorrido del triage son los previstos. Cambió esto:
+
+| Cambio | Motivo |
+|---|---|
+| El servidor MCP importa de `main.py` la validación de textos y los mensajes de error | Así responde lo mismo que la API sin repetir código. Por eso su proceso también carga FastAPI, pero no abre ningún puerto |
+| El servidor MCP se inicia sin `.env` | `uv` falla si el archivo no existe, y el servidor debe funcionar sin él. De paso, no recibe la clave de Claude |
+| Reglas y datos aparecen separados, y el modo simulado está a la vista | Es más fiel al código: `db.py` arma la sugerencia simulada al guardar, con los valores que la persona tenga en ese momento |
+| n8n aparece como opcional | Sin `N8N_WEBHOOK_URL`, la app hace el triage directamente |
+
+El modelo de embeddings cambió antes de programar, en la revisión del PR #10: la primera versión del diagrama (commit `5b4d173`) decía `nomic-embed-text`, y el diagrama inicial de arriba ya muestra `bge-m3`.
+
+Frente al plan de [`descripcion-inicial.md`](../docs/referencia/descripcion-inicial.md), anterior a este diagrama, lo principal es que el LLM pasó de local o gratuito a la API de Claude. El motivo está en [Decisiones](#decisiones).
 
 ## Componentes
 
@@ -63,7 +123,7 @@ La app son seis módulos de Python y una página.
 | `app/db.py` | Crea la tabla y hace todas las lecturas y escrituras. Cada cambio lee la fila, aplica las reglas y guarda en una sola transacción. Calcula las métricas (RN-23, RN-24) | Llamar a servicios |
 | `app/politica.py` | Divide la política por secciones, pide los embeddings a Ollama y devuelve las secciones relevantes | Decidir la cobertura |
 | `app/triage.py` | Avisa a n8n, consulta a Claude, valida su respuesta, recurre al modo simulado y entrega el resultado a `db.py` | Calcular fechas ni cambiar el estado |
-| `app/mcp_server.py` | Expone las cuatro herramientas MCP sobre `db.py` y `politica.py` | Repetir reglas |
+| `app/mcp_server.py` | Expone las cuatro herramientas MCP sobre `db.py` y `politica.py`, con la validación y los mensajes de `main.py` | Repetir reglas |
 | `app/static/` | La página: dashboard, lista con filtros, formulario y detalle | Decidir reglas; muestra lo que responde la API |
 | `n8n/flujo-triage.json` | Recibe el aviso, pide el triage a la app y separa los casos de urgencia alta | Clasificar ni guardar datos |
 | `.claude/skills/evaluador-garantias/SKILL.md` | Instrucciones de evaluación para Claude. Es la única copia: la app la lee en cada triage | — |
@@ -108,6 +168,8 @@ Tres detalles de la página:
 │   ├── politicas_garantia.md   Fuente de la búsqueda
 │   ├── modelo_datos.md
 │   ├── evaluacion_rag.md       Medición de la búsqueda
+│   ├── prueba_claude.md        Prueba con Claude real
+│   ├── capturas/               Imágenes de la página
 │   └── referencia/             Enunciado y descripción inicial
 └── specs/
     ├── outcome.md
