@@ -55,7 +55,8 @@ async function entrar() {
     yo = await pedir("GET", "/api/yo");
   } catch (error) {
     $("entrada").hidden = false;
-    $("entrada-falla").textContent = error.message;
+    const correo = window.Clerk?.user?.primaryEmailAddress?.emailAddress; // Pudo entrar con otro de sus usuarios.
+    $("entrada-falla").textContent = error.message + (correo ? `. Entraste como ${correo}.` : "");
     return false;
   }
 
