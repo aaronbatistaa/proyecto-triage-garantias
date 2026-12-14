@@ -94,11 +94,11 @@ Pendiente ──asignar técnico──> Asignado ──atender──> Atendido
 
 **RN-27. Triage con Claude.** Claude recibe la descripción, la vigencia ya calculada y las secciones relevantes de la política. Su respuesta solo es válida si cumple el formato esperado y las reglas RN-06, RN-08 y RN-17. Al guardarla, `triage_origen` es `claude`. El triage nunca cambia `estado`, `asignado_a` ni `recomendacion_final`.
 
-**RN-28. Repetir el triage.** Se puede repetir en `Pendiente` y `Asignado`. El resultado nuevo reemplaza toda la sugerencia anterior, incluido `triage_origen`, salvo los valores manuales (RN-07). En un estado final se rechaza; si el reclamo llegó a ese estado mientras el triage corría, el resultado no se guarda.
+**RN-28. Repetir el triage.** Se puede repetir en `Pendiente` y `Asignado`. El resultado nuevo reemplaza toda la sugerencia anterior, incluido `triage_origen`, salvo los valores manuales (RN-07). Excepción: si `triage_origen` ya es `claude` y el nuevo triage terminaría en modo simulado (RN-29), se conserva toda la sugerencia anterior y la operación informa que Claude no está disponible. En un estado final se rechaza; si el reclamo llegó a ese estado mientras el triage corría, el resultado no se guarda.
 
 ### Modo simulado
 
-**RN-29. Cuándo se usa.** El triage usa el modo simulado si falta la clave de Claude, si Claude devuelve un error o no responde, si su respuesta no es válida según RN-27, o si Ollama no está disponible y no se pueden recuperar las secciones de la política.
+**RN-29. Cuándo se usa.** El triage usa el modo simulado si falta la clave de Claude, si Claude devuelve un error o no responde, si su respuesta no es válida según RN-27, o si Ollama no está disponible y no se pueden recuperar las secciones de la política. La excepción de RN-28 protege una sugerencia anterior de Claude.
 
 **RN-30. Cómo decide.** No usa IA. Busca textos fijos dentro de la descripción, sin distinguir mayúsculas ni tildes. En cada tabla gana la primera fila que coincide.
 

@@ -264,3 +264,8 @@ Salvo que se diga otra cosa, hoy es 2026-12-14 y un **reclamo válido** tiene cl
 - **Dado** un reclamo recién creado cuyo triage termina con un error inesperado
 - **Cuando** una persona le pone área, recomendación final y técnico, y lo atiende
 - **Entonces** todo se guarda y el reclamo queda `Atendido`.
+
+**CA-44. Un fallo no reemplaza una sugerencia de Claude** (RN-28, RN-29)
+- **Dado** tres reclamos `Pendiente`: uno con triage `claude` y recomendación de la IA "Reparar la pantalla", otro con triage `simulado` y otro sin triage
+- **Cuando** se pide el triage de los tres con Claude apagado, y se repite la prueba con Ollama apagado
+- **Entonces** el primero conserva toda su sugerencia, con `triage_origen` `claude`, y la operación informa que Claude no está disponible; los otros dos reciben el resultado simulado.

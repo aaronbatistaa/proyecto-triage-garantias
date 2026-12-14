@@ -26,7 +26,7 @@ Que cada reclamo llegue a la persona con una propuesta de área, urgencia, cober
 | La cobertura respeta el plazo exacto, incluido su último día | CA-22 a CA-26 |
 | El dashboard muestra total, estados y áreas con cifras que cuadran | CA-27 a CA-29 |
 | Un reclamo nuevo recibe su sugerencia sin hacer esperar a quien lo registra | CA-30 a CA-35 |
-| Si n8n, Ollama o Claude fallan, el reclamo no se pierde y lo simulado se identifica | CA-36 a CA-43 |
+| Si n8n, Ollama o Claude fallan, el reclamo no se pierde y lo simulado se identifica | CA-36 a CA-44 |
 
 El proyecto cumple su objetivo si todos los criterios de [`acceptance-criteria.md`](acceptance-criteria.md) pasan y la demo recorre en vivo: crear, ver la sugerencia, modificar la recomendación, atender un reclamo y descartar otro.
 
