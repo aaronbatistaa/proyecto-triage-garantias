@@ -61,7 +61,8 @@ def ejecutar_triage(reclamo_id: int) -> dict:
 
 def _pedir_sugerencia(descripcion: str, vigente: bool) -> dict:
     """Busca las secciones, consulta a Claude y devuelve los campos que se guardan. Lanza FallaIA si no se puede."""
-    secciones = politica.buscar(descripcion)
+    # Claude recibe el título y el texto; la similitud solo sirve para elegir las secciones.
+    secciones = [{"seccion": s["seccion"], "texto": s["texto"]} for s in politica.buscar(descripcion)]
     titulos = [seccion["seccion"] for seccion in secciones]
     if not vigente and PLAZO not in titulos:
         # La descripción casi nunca habla del plazo, y Claude solo puede citar lo que recibe.
