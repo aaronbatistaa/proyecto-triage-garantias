@@ -1,0 +1,32 @@
+[
+  {"factura": "FN-09871", "fecha_compra": "2024-03-05", "cliente": "Iván Robledo", "cedula": "8-000-1009", "sucursal": "Vía España", "forma_pago": "Tarjeta", "productos": [
+    {"codigo": "LAP-N14", "producto": "Laptop N14", "tipo": "Laptop", "serie": "LN14-31550", "precio": 749.00}]},
+  {"factura": "FN-10036", "fecha_compra": "2024-06-15", "cliente": "Rosa Quintero", "cedula": "8-000-1012", "sucursal": "David", "forma_pago": "Transferencia", "productos": [
+    {"codigo": "REF-C400", "producto": "Refrigeradora Cumbre 400", "tipo": "Electrodoméstico", "serie": "RC40-20418", "precio": 899.00},
+    {"codigo": "TEL-P55", "producto": "Televisor Panorama 55", "tipo": "Televisor", "serie": "TP55-20422", "precio": 529.95}]},
+  {"factura": "FN-10119", "fecha_compra": "2025-10-02", "cliente": "Marcos Ureña", "cedula": "6-000-1011", "sucursal": "Albrook", "forma_pago": "Efectivo", "productos": [
+    {"codigo": "MON-V24", "producto": "Monitor Vista 24", "tipo": "Monitor", "serie": "MV24-40377", "precio": 159.50}]},
+  {"factura": "FN-10174", "fecha_compra": "2025-11-03", "cliente": "Lidia Cerrud", "cedula": "2-000-1008", "sucursal": "Santiago", "forma_pago": "Efectivo", "productos": [
+    {"codigo": "ACC-K2", "producto": "Teclado K2", "tipo": "Accesorio", "serie": "TK20-41926", "precio": 34.95}]},
+  {"factura": "FN-10291", "fecha_compra": "2026-05-12", "cliente": "Tomás Aguilar", "cedula": "PE-000-1005", "sucursal": "Vía España", "forma_pago": "Tarjeta", "productos": [
+    {"codigo": "MON-V24", "producto": "Monitor Vista 24", "tipo": "Monitor", "serie": "MV24-49063", "precio": 159.50},
+    {"codigo": "MON-V24", "producto": "Monitor Vista 24", "tipo": "Monitor", "serie": "MV24-49064", "precio": 159.50}]},
+  {"factura": "FN-10308", "fecha_compra": "2026-06-09", "cliente": "Nadia Ferro", "cedula": "E-000-1006", "sucursal": "Albrook", "forma_pago": "Transferencia", "productos": [
+    {"codigo": "LAP-N15P", "producto": "Laptop N15 Pro", "tipo": "Laptop", "serie": "N15P-49710", "precio": 1189.00}]},
+  {"factura": "FN-10405", "fecha_compra": "2026-07-18", "cliente": "Julio Barría", "cedula": "7-000-1010", "sucursal": "Chitré", "forma_pago": "Tarjeta", "productos": [
+    {"codigo": "TAB-L10", "producto": "Tableta Lienzo 10", "tipo": "Tableta", "serie": "TL10-50588", "precio": 249.00},
+    {"codigo": "CEL-B8", "producto": "Celular Brisa 8", "tipo": "Celular", "serie": "CB80-50591", "precio": 319.00}]},
+  {"factura": "FN-10482", "fecha_compra": "2026-03-10", "cliente": "Ana Solís", "cedula": "8-000-1001", "sucursal": "Vía España", "forma_pago": "Tarjeta", "productos": [
+    {"codigo": "LAP-N14", "producto": "Laptop N14", "tipo": "Laptop", "serie": "LN14-48207", "precio": 749.00},
+    {"codigo": "ACC-C65", "producto": "Cargador C65", "tipo": "Accesorio", "serie": "CC65-48211", "precio": 39.95}]},
+  {"factura": "FN-10517", "fecha_compra": "2026-08-21", "cliente": "Darío Pimentel", "cedula": "8-000-1002", "sucursal": "Albrook", "forma_pago": "Efectivo", "productos": [
+    {"codigo": "RED-E5", "producto": "Router Enlace 5", "tipo": "Equipo de red", "serie": "RE50-51702", "precio": 89.95}]},
+  {"factura": "FN-10533", "fecha_compra": "2026-09-14", "cliente": "Carla Muñoz", "cedula": "3-000-1003", "sucursal": "Colón", "forma_pago": "Tarjeta", "productos": [
+    {"codigo": "AUD-E2", "producto": "Parlante Eco 2", "tipo": "Audio", "serie": "PE20-52019", "precio": 64.50}]},
+  {"factura": "FN-10546", "fecha_compra": "2026-09-08", "cliente": "Raúl Espino", "cedula": "4-000-1004", "sucursal": "David", "forma_pago": "Efectivo", "productos": [
+    {"codigo": "ACC-C65", "producto": "Cargador C65", "tipo": "Accesorio", "serie": "CC65-52334", "precio": 39.95}]},
+  {"factura": "FN-10560", "fecha_compra": "2026-10-30", "cliente": "Sonia Castrellón", "cedula": "9-000-1007", "sucursal": "Santiago", "forma_pago": "Transferencia", "productos": [
+    {"codigo": "IMP-T300", "producto": "Impresora Trazo 300", "tipo": "Impresora", "serie": "IT30-53170", "precio": 129.00}]},
+  {"factura": "FN-10571", "fecha_compra": "2026-11-06", "cliente": "Ana Solís", "cedula": "8-000-1001", "sucursal": "Vía España", "forma_pago": "Efectivo", "productos": [
+    {"codigo": "AUD-E2", "producto": "Parlante Eco 2", "tipo": "Audio", "serie": "PE20-53348", "precio": 64.50}]}
+]

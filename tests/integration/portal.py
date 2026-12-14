@@ -14,6 +14,7 @@ RAIZ = Path(__file__).parents[2]
 VALIDO = {
     "cedula": "8-000-1001",
     "factura": "FN-10482",
+    "serie": "LN14-48207",
     "descripcion": "La pantalla parpadea",
 }
 

@@ -1,14 +1,16 @@
 """API HTTP. El contrato de cada endpoint está en specs/api.md."""
 
 from contextlib import asynccontextmanager
+from datetime import date
+from decimal import Decimal
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import BackgroundTasks, FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import AfterValidator, BaseModel, ConfigDict, StringConstraints, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app import db, reglas, triage
 
@@ -29,14 +31,53 @@ app = FastAPI(title="Portal de reclamos", lifespan=al_iniciar)
 Texto = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 Cedula = Annotated[Texto, AfterValidator(reglas.validar_cedula)]
 Factura = Annotated[Texto, AfterValidator(reglas.validar_factura)]
+Serie = Annotated[Texto, AfterValidator(reglas.validar_serie)]
+Codigo = Annotated[Texto, AfterValidator(reglas.validar_codigo)]
+TextoCorto = Annotated[Texto, StringConstraints(max_length=80)]
 
 
-class ReclamoNuevo(BaseModel):
+def no_futura(fecha: date) -> date:
+    if fecha > reglas.ahora().date():
+        raise ValueError("no puede ser una fecha futura")
+    return fecha
+
+
+class Compra(BaseModel):
+    """Lo que el cliente escribe para consultar su plazo."""
+
     model_config = ConfigDict(extra="forbid")
 
     cedula: Cedula
     factura: Factura
+
+
+class ReclamoNuevo(Compra):
+    serie: Serie
     descripcion: Annotated[Texto, StringConstraints(max_length=1000)]
+
+
+class ProductoNuevo(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    codigo: Codigo
+    producto: TextoCorto
+    tipo: reglas.Tipo
+    serie: Serie
+    precio: Annotated[Decimal, Field(gt=0, max_digits=9, decimal_places=2)]
+
+
+class FacturaNueva(BaseModel):
+    """RN-36: lo que enviaría el sistema de facturación."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    factura: Factura
+    fecha_compra: Annotated[date, AfterValidator(no_futura)]
+    cliente: TextoCorto
+    cedula: Cedula
+    sucursal: TextoCorto
+    forma_pago: Literal["Efectivo", "Tarjeta", "Transferencia"]
+    productos: Annotated[list[ProductoNuevo], Field(min_length=1, max_length=20)]
 
 
 class Edicion(BaseModel):
@@ -63,13 +104,20 @@ MENSAJES = {
     "missing": "es obligatorio",
     "extra_forbidden": "no se puede indicar",
     "string_too_short": "no puede estar vacío",
-    "string_too_long": "no puede pasar de 1000 caracteres",
     "string_type": "debe ser un texto",
     "int_parsing": "debe ser un número entero",
     "int_type": "debe ser un número entero",
     "int_from_float": "debe ser un número entero",
     "json_invalid": "no es un JSON válido",
     "model_attributes_type": "debe ser un objeto JSON",
+    "date_from_datetime_parsing": "debe ser una fecha como 2026-12-14",
+    "date_parsing": "debe ser una fecha como 2026-12-14",
+    "decimal_parsing": "debe ser un número",
+    "decimal_type": "debe ser un número",
+    "decimal_max_places": "admite hasta 2 decimales",
+    "greater_than": "debe ser mayor que 0",
+    "too_short": "debe traer al menos un producto",
+    "too_long": "no puede traer más de 20 productos",
 }
 
 
@@ -78,8 +126,12 @@ def describir(error: dict) -> str:
     tipo, lugar = error["type"], error["loc"]
     # `lugar` es ("body", "cedula"), o solo ("body",) si el problema es el cuerpo entero.
     campo = "cuerpo" if len(lugar) == 1 or tipo == "json_invalid" else lugar[1]
+    if len(lugar) > 2 and campo == "productos":  # ("body", "productos", 0, "precio") es "productos 1 precio".
+        campo = " ".join(["productos", str(lugar[2] + 1), *lugar[3:]])
     if tipo == "literal_error":
         mensaje = "debe ser " + error["ctx"]["expected"].replace(" or ", " o ")
+    elif tipo == "string_too_long":
+        mensaje = f"no puede pasar de {error['ctx']['max_length']} caracteres"
     elif tipo == "value_error":  # Los ValueError de nuestras validaciones ya están en español.
         mensaje = str(error["ctx"]["error"])
     else:
@@ -100,11 +152,13 @@ def cuerpo_ilegible(request, error):
 
 @app.exception_handler(db.ReclamoNoExiste)
 @app.exception_handler(db.CompraNoExiste)
+@app.exception_handler(db.SerieNoFacturada)
 def no_existe(request, error):
     return JSONResponse({"detail": str(error)}, 404)
 
 
 @app.exception_handler(reglas.CambioNoPermitido)
+@app.exception_handler(db.FacturaRepetida)
 def cambio_no_permitido(request, error):
     return JSONResponse({"detail": str(error)}, 409)
 
@@ -126,15 +180,22 @@ def crear(nuevo: ReclamoNuevo, tareas: BackgroundTasks):
     return {
         "id": reclamo["id"],
         "producto": reclamo["producto"],
+        "tipo": reclamo["tipo"],
         "fecha_compra": reclamo["fecha_compra"],
-        "ultimo_dia": reglas.ultimo_dia(reclamo["fecha_compra"]),
-        "vigente": reglas.esta_vigente(reclamo["fecha_compra"], reclamo["created_at"]),
+        "garantia": reglas.garantia(reclamo["tipo"], reclamo["fecha_compra"]),
     }
 
 
 @app.get("/api/reclamos")
-def listar(estado: reglas.Estado | None = None, area: reglas.Area | None = None):
-    return db.listar(estado, area)
+def listar(
+    estado: reglas.Estado | None = None,
+    area: reglas.FiltroArea | None = None,
+    urgencia: reglas.FiltroUrgencia | None = None,
+    tipo: reglas.Tipo | None = None,
+    tecnico: str | None = None,
+    fecha: date | None = None,
+):
+    return db.listar(estado, area, urgencia, tipo, tecnico, fecha and fecha.isoformat())
 
 
 @app.get("/api/reclamos/{id}")
@@ -160,8 +221,37 @@ def ejecutar_triage(id: int):
 
 
 @app.get("/api/metricas")
-def metricas():
-    return db.metricas()
+def metricas(dias: Literal["7", "30", "90"] | None = None):
+    return db.metricas(dias and int(dias))
+
+
+@app.post("/api/garantia")
+def consultar_garantia(compra: Compra):
+    """RN-35: es POST, aunque no guarda nada, para que la cédula no quede en la dirección ni en el log."""
+    productos = db.productos_comprados(compra.cedula, compra.factura)
+    return {
+        "factura": compra.factura,
+        "fecha_compra": productos[0]["fecha_compra"],
+        "productos": [
+            {"producto": p["producto"], "tipo": p["tipo"], "garantia": reglas.garantia(p["tipo"], p["fecha_compra"])}
+            for p in productos
+        ],
+    }
+
+
+@app.get("/api/plazos")
+def plazos():
+    return reglas.MESES_DE_GARANTIA
+
+
+@app.post("/api/facturas", status_code=201)
+def ingresar_factura(nueva: FacturaNueva):
+    return db.crear_factura(nueva.model_dump() | {"fecha_compra": nueva.fecha_compra.isoformat()})
+
+
+@app.get("/api/facturas")
+def listar_facturas():
+    return db.listar_facturas()
 
 
 # Las páginas

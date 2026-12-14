@@ -1,5 +1,7 @@
 """Búsqueda en la política, con Ollama sustituido."""
 
+import re
+
 import httpx2
 import pytest
 
@@ -13,9 +15,20 @@ def test_la_politica_se_divide_en_sus_11_secciones():
     secciones = politica.leer_secciones()
     assert len(secciones) == 11
     assert secciones[0]["seccion"] == "Plazo de la garantía"
-    assert secciones[0]["texto"].startswith("La garantía de Electrónica Narval dura 12 meses")
+    assert secciones[0]["texto"].startswith("La duración de la garantía depende del tipo de producto")
     assert secciones[-1]["seccion"] == "Facturación"
     assert not any("##" in seccion["texto"] for seccion in secciones)
+
+
+def test_rn14_la_politica_dice_los_mismos_plazos_que_el_codigo():
+    """Claude lee la política y la app usa reglas.MESES_DE_GARANTIA: los dos deben coincidir."""
+    plazos = {}
+    for linea in politica.leer_secciones()[0]["texto"].splitlines():
+        if encontrado := re.fullmatch(r"- (.+): (\d+) meses\.", linea):
+            nombres = encontrado[1].split(" comprado por separado")[0]
+            for nombre in re.split(", | y ", nombres):
+                plazos[nombre[0].upper() + nombre[1:]] = int(encontrado[2])
+    assert plazos == reglas.MESES_DE_GARANTIA
 
 
 def test_buscar_devuelve_las_6_secciones_mas_parecidas_en_orden(monkeypatch):

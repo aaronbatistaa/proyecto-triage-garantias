@@ -457,7 +457,7 @@ El ejemplo muestra una de las 6 secciones para la consulta "Se mojó y no encien
 | Parámetro | Tipo | Valor |
 |---|---|---|
 | `estado` | Texto, opcional | Igual que en [listar](#listar) |
-| `area` | Texto, opcional | Una de las cuatro áreas |
+| `area` | Texto, opcional | Igual que en [listar](#listar) |
 
 Devuelve la misma lista que `GET /api/reclamos`, sin la identidad. **Errores:** filtro inválido. **Reglas:** RN-21.
 

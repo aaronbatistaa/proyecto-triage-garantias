@@ -25,8 +25,8 @@ def recorrer(servidor_mcp, pasos):
 
 
 def visto(reclamo):
-    """RN-32: el asistente ve lo mismo que la persona, menos la cédula y la factura."""
-    return {campo: valor for campo, valor in reclamo.items() if campo not in ("cedula", "factura")}
+    """RN-32: el asistente ve lo mismo que la persona, menos la cédula, la factura y la serie."""
+    return {campo: valor for campo, valor in reclamo.items() if campo not in ("cedula", "factura", "serie")}
 
 
 def test_la_persona_y_el_asistente_ven_y_respetan_lo_mismo(portal, claude_http, servidor_mcp):

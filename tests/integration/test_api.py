@@ -3,12 +3,13 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app import db, triage
+from app import db, reglas, triage
 from app.main import app
 
 VALIDO = {
     "cedula": "8-000-1001",
     "factura": "FN-10482",
+    "serie": "LN14-48207",
     "descripcion": "La pantalla parpadea",
 }
 
@@ -45,7 +46,7 @@ def comprobar_error(respuesta, codigo, texto):
 def test_ca01_crear(api):
     assert api.post("/api/reclamos", json=VALIDO).status_code == 201
     reclamo = api.get("/api/reclamos/1").json()
-    assert len(reclamo) == 19
+    assert len(reclamo) == 22
     assert reclamo["estado"] == "Pendiente"
     assert reclamo["asignado_a"] is None
     assert reclamo["recomendacion_final"] is None
@@ -55,13 +56,21 @@ def test_ca05_ca46_el_cliente_solo_recibe_lo_que_le_interesa(api, comprar):
     assert api.post("/api/reclamos", json=VALIDO).json() == {
         "id": 1,
         "producto": "Laptop N14",
+        "tipo": "Laptop",
         "fecha_compra": "2026-03-10",
-        "ultimo_dia": "2027-03-10",
-        "vigente": True,
+        "garantia": {
+            "meses": 24,
+            "mes": 10,
+            "ultimo_dia": "2028-03-10",
+            "vigente": True,
+            "quedan": {"meses": 14, "dias": 25},
+            "dias_restantes": 452,
+        },
     }
     vencida = api.post("/api/reclamos", json=VALIDO | comprar("2025-12-13"))
     assert vencida.status_code == 201
-    assert (vencida.json()["ultimo_dia"], vencida.json()["vigente"]) == ("2026-12-13", False)
+    garantia = vencida.json()["garantia"]
+    assert (garantia["ultimo_dia"], garantia["vigente"], garantia["dias_restantes"]) == ("2026-12-13", False, 0)
 
 
 def test_los_textos_se_guardan_sin_espacios_en_los_extremos(api):
@@ -91,7 +100,9 @@ def test_ca02_un_texto_con_solo_espacios_cuenta_como_ausente(api):
 
 def test_ca02_el_error_nombra_todos_los_campos_con_problemas(api):
     respuesta = api.post("/api/reclamos", json={"cedula": "", "descripcion": 5})
-    comprobar_error(respuesta, 422, "cedula: no puede estar vacío; factura: es obligatorio; descripcion: debe ser un texto")
+    comprobar_error(respuesta,
+        422,
+        "cedula: no puede estar vacío; factura: es obligatorio; serie: es obligatorio; descripcion: debe ser un texto",)
 
 
 def test_ca03_el_error_no_dice_que_dato_fallo(api):
@@ -106,24 +117,35 @@ def test_ca03_el_error_no_dice_que_dato_fallo(api):
     assert api.get("/api/reclamos").json() == []
 
 
+def test_ca03_el_error_de_la_serie_no_dice_si_existe_en_otra_factura(api):
+    respuestas = [api.post("/api/reclamos", json=VALIDO | {"serie": serie}) for serie in ("RE50-51702", "LN14-00000")]
+    for respuesta in respuestas:
+        comprobar_error(respuesta, 404, "serie: ese número no está en tu factura")
+    assert respuestas[0].text == respuestas[1].text
+    assert api.get("/api/reclamos").json() == []
+
+
 @pytest.mark.parametrize(
     ("campo", "valor", "error"),
     [
+        ("serie", "LN14 48207", "serie: debe ser como LN14-48207"),
         ("cedula", "80001001", "cedula: debe llevar guiones, como 8-000-1001"),
         ("cedula", "14-000-1001", "cedula: debe llevar guiones, como 8-000-1001"),
         ("factura", "10482", "factura: debe ser como FN-10482"),
     ],
 )
-def test_ca04_formato_de_cedula_y_factura(api, campo, valor, error):
+def test_ca04_formato_de_cedula_factura_y_serie(api, campo, valor, error):
     comprobar_error(api.post("/api/reclamos", json=VALIDO | {campo: valor}), 422, error)
 
 
 def test_ca04_acepta_minusculas_y_espacios(api):
-    assert api.post("/api/reclamos", json=VALIDO | {"factura": " fn-10482 "}).status_code == 201
-    assert api.get("/api/reclamos/1").json()["factura"] == "FN-10482"
+    datos = VALIDO | {"factura": " fn-10482 ", "serie": " ln14-48207 "}
+    assert api.post("/api/reclamos", json=datos).status_code == 201
+    reclamo = api.get("/api/reclamos/1").json()
+    assert (reclamo["factura"], reclamo["serie"]) == ("FN-10482", "LN14-48207")
 
 
-@pytest.mark.parametrize("campo", ["producto", "fecha_compra", "area", "estado", "urgencia", "asignado_a"])
+@pytest.mark.parametrize("campo", ["producto", "codigo", "tipo", "fecha_compra", "area", "estado", "urgencia", "asignado_a"])
 def test_ca05_crear_no_admite_otros_campos(api, campo):
     comprobar_error(api.post("/api/reclamos", json=VALIDO | {campo: "Alta"}), 422, f"{campo}: no se puede indicar")
 
@@ -153,7 +175,7 @@ def test_ca06_listar_y_filtrar(api):
     assert ids(estado="Pendiente", area="Hardware") == [1]
 
 
-@pytest.mark.parametrize("filtro", [{"estado": "Cerrado"}, {"area": "Ventas"}, {"area": ""}])
+@pytest.mark.parametrize("filtro", [{"estado": "Cerrado"}, {"area": "Ventas"}, {"area": ""}, {"urgencia": "Crítica"}, {"tipo": "Dron"}])
 def test_ca06_un_filtro_desconocido_se_rechaza(api, filtro):
     comprobar_error(api.get("/api/reclamos", params=filtro), 422, f"{list(filtro)[0]}: debe ser")
 
@@ -220,7 +242,7 @@ def test_ca11_corregir_area_y_urgencia(api, pendiente, escribir_fila):
 
 @pytest.mark.parametrize(
     "campo",
-    ["cedula", "factura", "producto", "fecha_compra", "descripcion", "recomendacion_ia", "politica_citada", "area_manual", "id"],
+    ["cedula", "factura", "serie", "codigo", "producto", "tipo", "fecha_compra", "descripcion", "recomendacion_ia", "politica_citada", "area_manual", "id"],
 )
 def test_ca12_campos_no_editables(api, pendiente, campo):
     comprobar_error(api.patch("/api/reclamos/1", json={campo: "2026-01-01"}), 422, f"{campo}: no se puede indicar")
@@ -298,11 +320,121 @@ def test_ca27_ca28_metricas(api, asignado):
     api.patch("/api/reclamos/2", json={"area": "Garantía"})
     respuesta = api.get("/api/metricas")
     assert respuesta.status_code == 200
-    assert respuesta.json() == {
-        "total": 2,
-        "por_estado": {"Pendiente": 1, "Asignado": 1, "Atendido": 0, "Descartado": 0},
-        "por_area": {"Hardware": 0, "Software": 0, "Garantía": 1, "Facturación": 0, "Sin clasificar": 1},
-    }
+    assert list(respuesta.json()) == [
+        "total", "por_estado", "por_area", "por_urgencia", "por_tipo", "por_tecnico", "por_dia", "cobertura", "horas_atencion",
+    ]  # fmt: skip
+    assert respuesta.json()["total"] == 2
+    assert respuesta.json()["por_estado"] == {"Pendiente": 1, "Asignado": 1, "Atendido": 0, "Descartado": 0}
+    assert respuesta.json()["por_area"] == {"Hardware": 0, "Software": 0, "Garantía": 1, "Facturación": 0, "Sin clasificar": 1}
+
+
+def test_ca54_el_periodo_llega_a_las_metricas(api):
+    assert len(api.get("/api/metricas?dias=7").json()["por_dia"]) == 7
+    comprobar_error(api.get("/api/metricas?dias=8"), 422, "dias: debe ser '7', '30' o '90'")
+
+
+@pytest.mark.parametrize(
+    "filtro",
+    [{"tecnico": "Luis Gómez"}, {"fecha": "2026-12-14"}, {"tipo": "Laptop"}, {"urgencia": "Baja"}, {"area": "Software"}],
+)
+def test_ca55_los_filtros_llegan_a_la_lista(api, asignado, filtro):
+    api.patch("/api/reclamos/1", json={"area": "Software", "urgencia": "Baja"})
+    assert len(api.get("/api/reclamos", params=filtro).json()) == 1
+    otro = {campo: {"fecha": "2026-12-13", "tipo": "Audio"}.get(campo, "Sin clasificar") for campo in filtro}
+    assert api.get("/api/reclamos", params=otro).json() == []
+
+
+# Plazo y facturas
+
+
+def test_ca48_el_cliente_consulta_cuanto_le_queda(api):
+    respuesta = api.post("/api/garantia", json={"cedula": "8-000-1001", "factura": "fn-10482"})
+    assert respuesta.status_code == 200
+    laptop, cargador = respuesta.json()["productos"]
+    assert list(laptop) == ["producto", "tipo", "garantia"]
+    assert (laptop["producto"], laptop["garantia"]["meses"], laptop["garantia"]["dias_restantes"]) == ("Laptop N14", 24, 452)
+    assert (cargador["garantia"]["ultimo_dia"], cargador["garantia"]["vigente"]) == ("2026-09-10", False)
+    for privado in ("LN14-48207", "CC65-48211", "Ana", "Solís", "749"):
+        assert privado not in respuesta.text
+    assert api.get("/api/reclamos").json() == []
+
+
+def test_ca48_consultar_no_dice_que_dato_fallo(api):
+    intentos = ({"cedula": "8-000-1002", "factura": "FN-10482"}, {"cedula": "8-000-1001", "factura": "FN-99999"})
+    respuestas = [api.post("/api/garantia", json=intento) for intento in intentos]
+    for respuesta in respuestas:
+        comprobar_error(respuesta, 404, "No encontramos una compra con esa cédula y esa factura")
+    comprobar_error(api.post("/api/garantia", json=VALIDO), 422, "serie: no se puede indicar")
+
+
+def test_rn14_los_plazos_por_tipo(api):
+    assert api.get("/api/plazos").json() == reglas.MESES_DE_GARANTIA
+
+
+PANTALLA = {"codigo": "tel-p55", "producto": "Televisor Panorama 55", "tipo": "Televisor", "serie": "tp55-00001", "precio": 499.99}
+FACTURA = {
+    "factura": "FN-30001",
+    "fecha_compra": "2026-12-14",
+    "cliente": "Elena Pinto",
+    "cedula": "8-000-3000",
+    "sucursal": "Albrook",
+    "forma_pago": "Tarjeta",
+    "productos": [PANTALLA, PANTALLA | {"serie": "TP55-00002"}],
+}
+
+
+def test_ca50_ingresar_una_factura_y_reclamar_con_ella(api):
+    respuesta = api.post("/api/facturas", json=FACTURA)
+    assert respuesta.status_code == 201
+    assert respuesta.json() == api.get("/api/facturas").json()[0]
+    assert (respuesta.json()["itbms"], respuesta.json()["total"]) == (70.0, 1069.98)
+    assert [p["serie"] for p in respuesta.json()["productos"]] == ["TP55-00001", "TP55-00002"]
+
+    compra = {"cedula": "8-000-3000", "factura": "FN-30001"}
+    assert len(api.post("/api/garantia", json=compra).json()["productos"]) == 2
+    datos = compra | {"serie": "TP55-00002", "descripcion": "No enciende"}
+    assert api.post("/api/reclamos", json=datos).status_code == 201
+    assert api.get("/api/reclamos/1").json()["tipo"] == "Televisor"
+    assert [p["reclamos"] for p in api.get("/api/facturas").json()[0]["productos"]] == [0, 1]
+
+
+@pytest.mark.parametrize(
+    ("cambio", "codigo", "error"),
+    [
+        ({"fecha_compra": "2026-12-15"}, 422, "fecha_compra: no puede ser una fecha futura"),
+        ({"fecha_compra": "2026-02-30"}, 422, "fecha_compra: debe ser una fecha como 2026-12-14"),
+        ({"cliente": " "}, 422, "cliente: no puede estar vacío"),
+        ({"cliente": "a" * 81}, 422, "cliente: no puede pasar de 80 caracteres"),
+        ({"forma_pago": "Cheque"}, 422, "forma_pago: debe ser 'Efectivo', 'Tarjeta' o 'Transferencia'"),
+        ({"total": 5}, 422, "total: no se puede indicar"),
+        ({"productos": []}, 422, "productos: debe traer al menos un producto"),
+        ({"productos": [PANTALLA | {"serie": f"TP55-{n:05}"} for n in range(21)]}, 422, "productos: no puede traer más de 20"),
+        ({"productos": [PANTALLA, PANTALLA | {"precio": 0}]}, 422, "productos 2 precio: debe ser mayor que 0"),
+        ({"productos": [PANTALLA | {"precio": 10.999}]}, 422, "productos 1 precio: admite hasta 2 decimales"),
+        ({"productos": [PANTALLA | {"precio": "caro"}]}, 422, "productos 1 precio: debe ser un número"),
+        ({"productos": [PANTALLA | {"tipo": "Dron"}]}, 422, "productos 1 tipo: debe ser 'Electrodoméstico'"),
+        ({"productos": [PANTALLA | {"serie": "TP 55"}]}, 422, "productos 1 serie: debe ser como LN14-48207"),
+        ({"productos": [PANTALLA, PANTALLA]}, 409, "productos 2 serie: TP55-00001"),
+        ({"productos": [PANTALLA | {"serie": "LN14-48207"}]}, 409, "productos 1 serie: LN14-48207"),
+        ({"factura": "FN-10482"}, 409, "factura: ya existe la FN-10482"),
+    ],
+)
+def test_ca51_una_factura_invalida_no_se_guarda(api, cambio, codigo, error):
+    antes = api.get("/api/facturas").json()
+    comprobar_error(api.post("/api/facturas", json=FACTURA | cambio), codigo, error)
+    assert api.get("/api/facturas").json() == antes
+
+
+@pytest.mark.parametrize("campo", FACTURA)
+def test_ca51_falta_un_dato_de_la_factura(api, campo):
+    datos = {clave: valor for clave, valor in FACTURA.items() if clave != campo}
+    comprobar_error(api.post("/api/facturas", json=datos), 422, f"{campo}: es obligatorio")
+
+
+@pytest.mark.parametrize("campo", PANTALLA)
+def test_ca51_falta_un_dato_del_producto(api, campo):
+    producto = {clave: valor for clave, valor in PANTALLA.items() if clave != campo}
+    comprobar_error(api.post("/api/facturas", json=FACTURA | {"productos": [producto]}), 422, f"productos 1 {campo}: es obligatorio")
 
 
 def test_ca29_metricas_sin_datos(api):
@@ -312,7 +444,7 @@ def test_ca29_metricas_sin_datos(api):
 
 
 def test_un_error_inesperado_responde_500_sin_mostrar_el_detalle(api, monkeypatch):
-    def fallar():
+    def fallar(dias):
         raise TypeError("detalle interno")
 
     monkeypatch.setattr(db, "metricas", fallar)

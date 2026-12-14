@@ -1,33 +1,58 @@
-"""Todas las lecturas y escrituras de la base. El diseño de sus dos tablas se explica en docs/modelo_datos.md."""
+"""Todas las lecturas y escrituras de la base. El diseño de sus tres tablas se explica en docs/modelo_datos.md."""
 
-import csv
+import json
 import os
 import sqlite3
 from contextlib import contextmanager
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from app import reglas
 
-# Las ventas de la tienda. En una empresa real saldrían de su sistema de facturación; aquí son ficticias.
-COMPRAS_FICTICIAS = Path(__file__).with_name("compras_ficticias.csv")
+# En una empresa real, las facturas saldrían de su sistema de facturación. Aquí son ficticias: estas vienen con la app
+# y el director ingresa otras en el portal.
+FACTURAS_FICTICIAS = Path(__file__).with_name("facturas_ficticias.json")
 
 TABLAS = """
-CREATE TABLE IF NOT EXISTS compras (
+CREATE TABLE IF NOT EXISTS facturas (
     factura             TEXT PRIMARY KEY NOT NULL
                         CONSTRAINT factura_no_vacia CHECK (trim(factura) <> ''),
+    fecha_compra        TEXT NOT NULL
+                        CONSTRAINT fecha_compra_real CHECK (fecha_compra IS date(fecha_compra)),
+    cliente             TEXT NOT NULL
+                        CONSTRAINT cliente_no_vacio CHECK (trim(cliente) <> ''),
     cedula              TEXT NOT NULL
                         CONSTRAINT cedula_no_vacia CHECK (trim(cedula) <> ''),
+    sucursal            TEXT NOT NULL
+                        CONSTRAINT sucursal_no_vacia CHECK (trim(sucursal) <> ''),
+    forma_pago          TEXT NOT NULL
+                        CONSTRAINT forma_pago_valida CHECK (forma_pago IN ('Efectivo', 'Tarjeta', 'Transferencia'))
+);
+
+CREATE TABLE IF NOT EXISTS productos (
+    serie               TEXT PRIMARY KEY NOT NULL
+                        CONSTRAINT serie_no_vacia CHECK (trim(serie) <> ''),
+    factura             TEXT NOT NULL REFERENCES facturas (factura),
+    codigo              TEXT NOT NULL
+                        CONSTRAINT codigo_no_vacio CHECK (trim(codigo) <> ''),
     producto            TEXT NOT NULL
                         CONSTRAINT producto_no_vacio CHECK (trim(producto) <> ''),
-    fecha_compra        TEXT NOT NULL
-                        CONSTRAINT fecha_compra_real CHECK (fecha_compra IS date(fecha_compra))
+    tipo                TEXT NOT NULL
+                        CONSTRAINT tipo_valido CHECK (tipo IN (
+                            'Electrodoméstico', 'Televisor', 'Laptop', 'Monitor', 'Celular',
+                            'Tableta', 'Impresora', 'Audio', 'Equipo de red', 'Accesorio')),
+    centavos            INTEGER NOT NULL
+                        CONSTRAINT precio_positivo CHECK (centavos > 0)
 );
 
 CREATE TABLE IF NOT EXISTS reclamos (
     id                  INTEGER PRIMARY KEY AUTOINCREMENT,
     cedula              TEXT NOT NULL,
-    factura             TEXT NOT NULL REFERENCES compras (factura),
+    factura             TEXT NOT NULL REFERENCES facturas (factura),
+    serie               TEXT NOT NULL REFERENCES productos (serie),
+    codigo              TEXT NOT NULL,
     producto            TEXT NOT NULL,
+    tipo                TEXT NOT NULL,
     fecha_compra        TEXT NOT NULL,
     descripcion         TEXT NOT NULL
                         CONSTRAINT descripcion_no_vacia CHECK (trim(descripcion) <> ''),
@@ -89,6 +114,22 @@ class CompraNoExiste(Exception):
         super().__init__("No encontramos una compra con esa cédula y esa factura. Revisa los dos datos.")
 
 
+class SerieNoFacturada(Exception):
+    """RN-02: la cédula y la factura ya coincidieron, así que decirlo no revela nada de otra persona."""
+
+    def __init__(self):
+        super().__init__("serie: ese número no está en tu factura. Revísalo en la etiqueta del producto")
+
+
+class FacturaRepetida(Exception):
+    """RN-36: el número de la factura o una serie ya están guardados."""
+
+
+class BaseAnterior(Exception):
+    def __init__(self):
+        super().__init__(f"{_ruta()} es de una versión anterior. Cámbiale el nombre y la app creará otra base.")
+
+
 def _ruta() -> Path:
     return Path(os.environ.get("DB_PATH") or "data/reclamos.db")
 
@@ -107,13 +148,17 @@ def _conexion():
 
 
 def crear_tablas() -> None:
-    """Prepara la base. Si ya existe, conserva sus datos y solo añade las compras que falten."""
+    """Prepara la base. Si ya existe, conserva sus datos y solo añade las facturas de ejemplo que falten."""
     _ruta().parent.mkdir(parents=True, exist_ok=True)
-    with COMPRAS_FICTICIAS.open(encoding="utf-8", newline="") as archivo:
-        compras = list(csv.DictReader(archivo))
     with _conexion() as con:
+        if con.execute("SELECT 1 FROM sqlite_master WHERE name = 'compras'").fetchone():
+            raise BaseAnterior
         con.executescript(TABLAS)
-        con.executemany("INSERT OR IGNORE INTO compras VALUES (:factura, :cedula, :producto, :fecha_compra)", compras)
+    for factura in json.loads(FACTURAS_FICTICIAS.read_text(encoding="utf-8")):
+        try:
+            _guardar_factura(factura)
+        except FacturaRepetida:  # Ya se cargó en un inicio anterior.
+            pass
 
 
 @contextmanager
@@ -147,35 +192,111 @@ def _cambiar(con: sqlite3.Connection, id: int, valores: dict) -> dict:
     return _leer(con, id)
 
 
-def crear(cedula: str, factura: str, descripcion: str) -> dict:
-    """RN-02: guarda un reclamo Pendiente con los datos de la compra. Si no hay compra, no se inserta nada."""
+def _guardar_factura(datos: dict) -> None:
+    """RN-36: guarda la factura con todos sus productos, o nada."""
     with _transaccion() as con:
+        if con.execute("SELECT 1 FROM facturas WHERE factura = :factura", datos).fetchone():
+            raise FacturaRepetida(f"factura: ya existe la {datos['factura']}")
+        con.execute(
+            "INSERT INTO facturas VALUES (:factura, :fecha_compra, :cliente, :cedula, :sucursal, :forma_pago)", datos
+        )
+        for numero, producto in enumerate(datos["productos"], 1):
+            if con.execute("SELECT 1 FROM productos WHERE serie = :serie", producto).fetchone():
+                raise FacturaRepetida(f"productos {numero} serie: {producto['serie']} ya está en una factura")
+            con.execute(
+                "INSERT INTO productos VALUES (:serie, :factura, :codigo, :producto, :tipo, :centavos)",
+                {**producto, "factura": datos["factura"], "centavos": round(producto["precio"] * 100)},
+            )
+
+
+def crear_factura(datos: dict) -> dict:
+    _guardar_factura(datos)
+    return next(factura for factura in listar_facturas() if factura["factura"] == datos["factura"])
+
+
+def listar_facturas() -> list[dict]:
+    """RN-38: cada factura con sus productos, sus totales y la garantía de cada producto a la fecha de hoy."""
+    with _conexion() as con:
+        facturas = [dict(f) for f in con.execute("SELECT * FROM facturas ORDER BY fecha_compra DESC, factura DESC")]
+        productos = [dict(p) for p in con.execute(
+            """
+            SELECT productos.*, (SELECT COUNT(*) FROM reclamos WHERE reclamos.serie = productos.serie) AS reclamos
+            FROM productos
+            ORDER BY productos.rowid
+            """
+        )]  # fmt: skip
+    for factura in facturas:
+        suyos = [producto for producto in productos if producto["factura"] == factura["factura"]]
+        totales = reglas.totales([producto["centavos"] for producto in suyos])
+        factura |= {nombre: centavos / 100 for nombre, centavos in totales.items()}
+        factura["productos"] = [
+            {
+                **{campo: producto[campo] for campo in ("serie", "codigo", "producto", "tipo", "reclamos")},
+                "precio": producto["centavos"] / 100,
+                "garantia": reglas.garantia(producto["tipo"], factura["fecha_compra"]),
+            }
+            for producto in suyos
+        ]
+    return facturas
+
+
+def _productos_comprados(con: sqlite3.Connection, cedula: str, factura: str) -> list[dict]:
+    """RN-02: los productos de una factura, solo si es de esa cédula."""
+    filas = con.execute(
+        """
+        SELECT productos.*, facturas.cedula, facturas.fecha_compra
+        FROM productos JOIN facturas USING (factura)
+        WHERE facturas.cedula = ? AND facturas.factura = ?
+        ORDER BY productos.rowid
+        """,
+        (cedula, factura),
+    ).fetchall()
+    if not filas:
+        raise CompraNoExiste
+    return [dict(fila) for fila in filas]
+
+
+def productos_comprados(cedula: str, factura: str) -> list[dict]:
+    with _conexion() as con:
+        return _productos_comprados(con, cedula, factura)
+
+
+def crear(cedula: str, factura: str, serie: str, descripcion: str) -> dict:
+    """RN-02: guarda un reclamo Pendiente con los datos de la factura. Si algo no coincide, no se inserta nada."""
+    with _transaccion() as con:
+        comprados = _productos_comprados(con, cedula, factura)
+        producto = next((p for p in comprados if p["serie"] == serie), None)
+        if producto is None:
+            raise SerieNoFacturada
         cursor = con.execute(
             """
             INSERT INTO reclamos
-                (cedula, factura, producto, fecha_compra, descripcion, created_at, updated_at)
-            SELECT cedula, factura, producto, fecha_compra, :descripcion, :hora, :hora
-            FROM compras
-            WHERE cedula = :cedula AND factura = :factura
+                (cedula, factura, serie, codigo, producto, tipo, fecha_compra, descripcion, created_at, updated_at)
+            VALUES (:cedula, :factura, :serie, :codigo, :producto, :tipo, :fecha_compra, :descripcion, :hora, :hora)
             """,
-            {"cedula": cedula, "factura": factura, "descripcion": descripcion, "hora": _hora()},
+            {**producto, "descripcion": descripcion, "hora": _hora()},
         )
-        if cursor.rowcount == 0:
-            raise CompraNoExiste
         return _leer(con, cursor.lastrowid)
 
 
-def listar(estado: str | None = None, area: str | None = None) -> list[dict]:
+def listar(estado=None, area=None, urgencia=None, tipo=None, tecnico=None, fecha=None) -> list[dict]:
     """RN-21: un filtro nulo no filtra. El id más alto es el reclamo más reciente."""
     with _conexion() as con:
         filas = con.execute(
             """
             SELECT * FROM reclamos
             WHERE (:estado IS NULL OR estado = :estado)
-              AND (:area IS NULL OR area = :area)
+              AND (:area IS NULL OR coalesce(area, :sin) = :area)
+              AND (:urgencia IS NULL OR coalesce(urgencia, :sin) = :urgencia)
+              AND (:tipo IS NULL OR tipo = :tipo)
+              AND (:tecnico IS NULL OR asignado_a = :tecnico)
+              AND (:fecha IS NULL OR substr(created_at, 1, 10) = :fecha)
             ORDER BY id DESC
             """,
-            {"estado": estado, "area": area},
+            {
+                "estado": estado, "area": area, "urgencia": urgencia, "tipo": tipo, "tecnico": tecnico,
+                "fecha": fecha, "sin": reglas.SIN_CLASIFICAR,
+            },  # fmt: skip
         )
         return [dict(fila) for fila in filas]
 
@@ -228,13 +349,58 @@ def guardar_triage(id: int, vigente: bool, sugerencia: dict | None) -> dict:
         return _cambiar(con, id, valores)
 
 
-def metricas() -> dict:
-    """RN-23 y RN-24. Todas las claves aparecen, aunque valgan 0."""
-    por_estado = dict.fromkeys(reglas.ESTADOS, 0)
-    por_area = dict.fromkeys((*reglas.AREAS, "Sin clasificar"), 0)
+def metricas(dias: int | None = None) -> dict:
+    """RN-23, RN-24 y RN-34. Con `dias`, solo los reclamos registrados en ese periodo, contando hoy."""
+    hoy = reglas.ahora().date()
+    inicio = hoy - timedelta(days=dias - 1) if dias else None
     with _conexion() as con:
-        # Una sola consulta, para que los dos desgloses cuenten los mismos datos.
-        for fila in con.execute("SELECT estado, area, COUNT(*) AS cantidad FROM reclamos GROUP BY estado, area"):
-            por_estado[fila["estado"]] += fila["cantidad"]
-            por_area[fila["area"] or "Sin clasificar"] += fila["cantidad"]
-    return {"total": sum(por_estado.values()), "por_estado": por_estado, "por_area": por_area}
+        # Una sola consulta, para que todos los desgloses cuenten los mismos datos.
+        filas = con.execute(
+            """
+            SELECT substr(created_at, 1, 10) AS fecha, estado, area, urgencia, tipo, asignado_a,
+                   aplica_garantia, created_at, updated_at
+            FROM reclamos
+            WHERE :inicio IS NULL OR substr(created_at, 1, 10) >= :inicio
+            """,
+            {"inicio": inicio and inicio.isoformat()},
+        ).fetchall()
+
+    if inicio is None:
+        primero = min((date.fromisoformat(fila["fecha"]) for fila in filas), default=hoy)
+        inicio = min(primero, hoy - timedelta(days=13))
+
+    # Todas las claves aparecen, aunque valgan 0.
+    por_estado = dict.fromkeys(reglas.ESTADOS, 0)
+    por_area = dict.fromkeys((*reglas.AREAS, reglas.SIN_CLASIFICAR), 0)
+    por_urgencia = dict.fromkeys((*reglas.URGENCIAS, reglas.SIN_CLASIFICAR), 0)
+    por_tipo = dict.fromkeys(reglas.MESES_DE_GARANTIA, 0)
+    por_dia = {(inicio + timedelta(days=n)).isoformat(): 0 for n in range((hoy - inicio).days + 1)}
+    cobertura = {"Cubre": 0, "No cubre": 0, "Sin evaluar": 0}
+    por_tecnico = {}
+    horas = []
+    for fila in filas:
+        por_estado[fila["estado"]] += 1
+        por_area[fila["area"] or reglas.SIN_CLASIFICAR] += 1
+        por_urgencia[fila["urgencia"] or reglas.SIN_CLASIFICAR] += 1
+        por_tipo[fila["tipo"]] += 1
+        por_dia[fila["fecha"]] += 1
+        cobertura[{1: "Cubre", 0: "No cubre", None: "Sin evaluar"}[fila["aplica_garantia"]]] += 1
+        if fila["asignado_a"]:
+            suyos = por_tecnico.setdefault(fila["asignado_a"], {"Asignado": 0, "Atendido": 0, "Descartado": 0})
+            suyos[fila["estado"]] += 1
+        if fila["estado"] == "Atendido":  # RN-12: ya no cambia, así que su último cambio fue el cierre.
+            abierto = datetime.fromisoformat(fila["updated_at"]) - datetime.fromisoformat(fila["created_at"])
+            horas.append(abierto.total_seconds() / 3600)
+
+    tecnicos = sorted(por_tecnico.items(), key=lambda par: (-sum(par[1].values()), par[0]))
+    return {
+        "total": len(filas),
+        "por_estado": por_estado,
+        "por_area": por_area,
+        "por_urgencia": por_urgencia,
+        "por_tipo": por_tipo,
+        "por_tecnico": [{"tecnico": tecnico, **estados} for tecnico, estados in tecnicos],
+        "por_dia": [{"fecha": fecha, "cantidad": cantidad} for fecha, cantidad in por_dia.items()],
+        "cobertura": cobertura,
+        "horas_atencion": round(sum(horas) / len(horas), 2) if horas else None,
+    }
