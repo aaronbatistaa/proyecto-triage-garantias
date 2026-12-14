@@ -40,10 +40,10 @@ El proyecto cumple su objetivo si todos los criterios de [`acceptance-criteria.m
 - CRUD de reclamos, con descarte lógico.
 - Triage con Claude, apoyado en [`politicas_garantia.md`](../docs/politicas_garantia.md), y modo simulado como respaldo.
 - Flujo mínimo en n8n y servidor MCP propio.
-- Ejecución local.
+- Ejecución local, o publicada en Railway con inicio de sesión para el equipo.
 
 El comportamiento exacto está en [`business-rules.md`](business-rules.md).
 
 ## Fuera de alcance
 
-Autenticación, pagos, envíos, integración con ERP, reservas, adjuntos, notificaciones y despliegue en la nube. La IA tampoco cierra, asigna ni descarta reclamos.
+Usuarios para los clientes, pagos, envíos, integración con ERP, reservas, adjuntos y notificaciones. La IA tampoco cierra, asigna ni descarta reclamos.

@@ -2,27 +2,43 @@
 
 Contratos de la app, del webhook de n8n, de la respuesta de Claude y de las herramientas MCP. Las reglas `RN` están en [`business-rules.md`](business-rules.md) y los campos en [`modelo_datos.md`](../docs/modelo_datos.md).
 
-Dirección base: `http://127.0.0.1:8000`. Sin autenticación. Todo es JSON en UTF-8.
+Dirección base en la computadora: `http://127.0.0.1:8000`. Publicada, la que asigna Railway. Todo es JSON en UTF-8.
 
-| Método | Ruta | Uso |
-|---|---|---|
-| `POST` | `/api/reclamos` | [Crear](#crear) |
-| `GET` | `/api/reclamos` | [Listar y filtrar](#listar) |
-| `GET` | `/api/reclamos/{id}` | [Obtener](#obtener) |
-| `PATCH` | `/api/reclamos/{id}` | [Actualizar](#actualizar) |
-| `DELETE` | `/api/reclamos/{id}` | [Descartar](#descartar) |
-| `POST` | `/api/reclamos/{id}/triage` | [Ejecutar el triage](#ejecutar-el-triage) |
-| `GET` | `/api/metricas` | [Métricas](#métricas) |
-| `POST` | `/api/garantia` | [Consultar el plazo](#consultar-el-plazo) |
-| `GET` | `/api/plazos` | [Plazos por tipo](#plazos-por-tipo) |
-| `POST` | `/api/facturas` | [Ingresar una factura](#ingresar-una-factura) |
-| `GET` | `/api/facturas` | [Listar las facturas](#listar-las-facturas) |
-| `GET` | `/` | La página pública, con el formulario |
-| `GET` | `/equipo` | El portal del equipo |
+| Método | Ruta | Uso | Quién |
+|---|---|---|---|
+| `POST` | `/api/reclamos` | [Crear](#crear) | Público |
+| `GET` | `/api/reclamos` | [Listar y filtrar](#listar) | Equipo; un técnico, solo los suyos |
+| `GET` | `/api/reclamos/{id}` | [Obtener](#obtener) | Equipo; un técnico, solo los suyos |
+| `PATCH` | `/api/reclamos/{id}` | [Actualizar](#actualizar) | Equipo; un técnico, los suyos y sin asignar ni descartar |
+| `DELETE` | `/api/reclamos/{id}` | [Descartar](#descartar) | Supervisor |
+| `POST` | `/api/reclamos/{id}/triage` | [Ejecutar el triage](#ejecutar-el-triage) | Equipo; un técnico, solo los suyos |
+| `GET` | `/api/metricas` | [Métricas](#métricas) | Supervisor |
+| `POST` | `/api/garantia` | [Consultar el plazo](#consultar-el-plazo) | Público |
+| `GET` | `/api/plazos` | [Plazos por tipo](#plazos-por-tipo) | Público |
+| `POST` | `/api/facturas` | [Ingresar una factura](#ingresar-una-factura) | Supervisor |
+| `GET` | `/api/facturas` | [Listar las facturas](#listar-las-facturas) | Supervisor |
+| `GET` | `/api/acceso` | [Saber si hay que iniciar sesión](#saber-si-hay-que-iniciar-sesión) | Público |
+| `GET` | `/api/yo` | [Quién soy](#quién-soy) | Equipo |
+| `GET` | `/` | La página pública, con el formulario | Público |
+| `GET` | `/equipo` | El portal del equipo. La página no trae datos: los pide a la API | Público |
+
+También son públicos los archivos de `/static` y la documentación que genera FastAPI en `/docs`, `/redoc` y `/openapi.json`. Describen la API, sin datos.
+
+## Acceso
+
+Si la app tiene las claves de Clerk, las rutas de "Equipo" y "Supervisor" piden la sesión de la persona en cada pedido (RN-39):
+
+```text
+Authorization: Bearer <token de sesión de Clerk>
+```
+
+La app comprueba la firma, quién emitió el token y su vencimiento. Después busca a la persona en la lista de usuarios de Clerk y toma su rol, `supervisor` o `tecnico`, de `public_metadata.rol` (RN-40). La lista se recuerda 60 segundos. El token no dice el rol.
+
+Sin las claves de Clerk no se mira esa cabecera: todo pedido tiene los permisos de un supervisor. Solo sirve en la computadora propia.
 
 ## El reclamo
 
-Al consultar o cambiar un reclamo, la respuesta es siempre el mismo objeto, con los 22 campos de la tabla; la del triage omite `cedula`, `factura` y `serie`. Este es un reclamo ya evaluado por Claude:
+Al consultar o cambiar un reclamo, la respuesta es siempre el mismo objeto, con los 24 campos de la tabla; la del triage omite `cedula`, `factura` y `serie`. Este es un reclamo ya evaluado por Claude:
 
 ```json
 {
@@ -40,6 +56,8 @@ Al consultar o cambiar un reclamo, la respuesta es siempre el mismo objeto, con 
   "area_manual": 0,
   "urgencia_manual": 0,
   "asignado_a": null,
+  "tecnico_id": null,
+  "decidido_por": null,
   "estado": "Pendiente",
   "aplica_garantia": 1,
   "politica_citada": "Defectos cubiertos",
@@ -51,6 +69,8 @@ Al consultar o cambiar un reclamo, la respuesta es siempre el mismo objeto, con 
 }
 ```
 
+`tecnico_id` es el id de Clerk del técnico y `decidido_por`, el nombre de quien hizo el último cambio. Sin inicio de sesión, los dos son nulos (RN-40, RN-42).
+
 ## Errores
 
 Todos tienen la misma forma, con un texto en español que explica el motivo:
@@ -61,12 +81,22 @@ Todos tienen la misma forma, con un texto en español que explica el motivo:
 
 | Código | Cuándo |
 |---|---|
-| 404 | El reclamo no existe (RN-22), ninguna factura tiene ese número y esa cédula, o la serie no está en ella (RN-02) |
+| 401 | Falta la sesión, venció o no es válida (RN-39) |
+| 403 | El usuario no tiene un rol en el portal, o su rol no permite la operación (RN-40, RN-41) |
+| 404 | El reclamo no existe (RN-22) o es de otro técnico (RN-41), ninguna factura tiene ese número y esa cédula, o la serie no está en ella (RN-02) |
 | 409 | Los datos son válidos, pero el estado del reclamo no permite la operación (RN-11 a RN-13, RN-28), o la factura o una serie ya existen (RN-36) |
 | 422 | Los datos son inválidos: falta un campo, sobra uno, el valor no se acepta o el JSON está mal formado. El texto nombra el campo |
 | 500 | Error inesperado. No se guarda nada y el detalle queda en el log |
+| 503 | Clerk no responde y no se puede comprobar quién hace el pedido |
 
-Se comprueban en este orden: 422, 404, 409. Por defecto, FastAPI devuelve el 422 como una lista en inglés; la app lo convierte a esta forma.
+Se comprueban en este orden: la sesión y el rol (401, 503 y 403), 422, 404 y 409. Hay dos excepciones:
+
+- Un JSON mal formado da 422 antes de mirar la sesión.
+- Lo que un técnico no puede pedir en [actualizar](#actualizar) se rechaza con 403 después de validar los datos y antes de buscar el reclamo.
+
+Los 401, 403 y 503 solo ocurren con inicio de sesión y en las rutas que no son públicas. Por eso las secciones siguientes solo nombran los 403 propios de cada una.
+
+Por defecto, FastAPI devuelve el 422 como una lista en inglés; la app lo convierte a esta forma.
 
 Los textos se guardan sin espacios al inicio ni al final.
 
@@ -151,11 +181,13 @@ El triage empieza después de responder. Para ver el resultado, el portal consul
 ]
 ```
 
-El ejemplo está abreviado: cada elemento trae los 22 campos.
+El ejemplo está abreviado: cada elemento trae los 24 campos.
+
+Un técnico recibe solo los reclamos que tiene asignados, con cualquier filtro. Se comparan por `tecnico_id`, no por el nombre.
 
 **Errores:** 422 si un filtro tiene un valor que no está en la tabla.
 
-**Reglas:** RN-21, RN-31.
+**Reglas:** RN-21, RN-31, RN-41.
 
 ## Obtener
 
@@ -163,9 +195,9 @@ El ejemplo está abreviado: cada elemento trae los 22 campos.
 
 **200.** [El reclamo](#el-reclamo).
 
-**Errores:** 404.
+**Errores:** 404. Para un técnico, el reclamo de otro o sin asignar da el mismo 404 que uno que no existe.
 
-**Reglas:** RN-21, RN-22, RN-31.
+**Reglas:** RN-21, RN-22, RN-31, RN-41.
 
 ## Actualizar
 
@@ -176,12 +208,14 @@ Se envían solo los campos que cambian. Debe haber al menos uno.
 | Campo | Valor | Efecto adicional |
 |---|---|---|
 | `recomendacion_final` | Texto no vacío | Ninguno |
-| `asignado_a` | Texto no vacío | Un `Pendiente` pasa a `Asignado` (RN-10) |
+| `asignado_a` | Con inicio de sesión, el id de un técnico de [`/api/yo`](#quién-soy). Sin él, su nombre: texto no vacío | Un `Pendiente` pasa a `Asignado` (RN-10). Con el id, se guardan `tecnico_id` y el nombre en `asignado_a` (RN-40) |
 | `area` | Una de las cuatro áreas | `area_manual` pasa a 1 (RN-07) |
 | `urgencia` | `Baja`, `Media` o `Alta` | `urgencia_manual` pasa a 1 (RN-07) |
 | `estado` | Uno de los cuatro estados | Ver la tabla siguiente |
 
 `null` se rechaza en todos: ningún campo se puede vaciar. Enviar `area` o `urgencia` con el mismo valor que sugirió la IA cuenta como confirmación de la persona y también la marca como manual.
+
+Con inicio de sesión, cada edición guarda en `decidido_por` el nombre de quien la hizo (RN-42). `tecnico_id` y `decidido_por` no se pueden enviar.
 
 Ejemplo: atender y guardar la recomendación en la misma edición.
 
@@ -210,9 +244,9 @@ El resultado depende del estado guardado antes de la edición:
 
 **200.** El reclamo actualizado.
 
-**Errores:** 404, 409 y 422. Los demás campos del reclamo, como `cedula` o `recomendacion_ia`, dan 422. Si hay un error, no se guarda ningún campo.
+**Errores:** 403 si un técnico envía `asignado_a` o el estado `Descartado`; 404, 409 y 422. Con inicio de sesión, un `asignado_a` que no es el id de un técnico da 422: `asignado_a: elige un técnico de la lista`. Los demás campos del reclamo, como `cedula` o `recomendacion_ia`, dan 422. Si hay un error, no se guarda ningún campo.
 
-**Reglas:** RN-04 a RN-08, RN-10 a RN-13, RN-18, RN-20, RN-22.
+**Reglas:** RN-04 a RN-08, RN-10 a RN-13, RN-18, RN-20, RN-22, RN-40 a RN-42.
 
 ## Descartar
 
@@ -220,13 +254,13 @@ El resultado depende del estado guardado antes de la edición:
 
 **200.** El reclamo con `"estado": "Descartado"` y el resto de sus datos.
 
-**Errores:** 404; 409 si ya está `Atendido` o `Descartado`.
+**Errores:** 403 si no es un supervisor; 404; 409 si ya está `Atendido` o `Descartado`.
 
-**Reglas:** RN-12, RN-20, RN-22.
+**Reglas:** RN-12, RN-20, RN-22, RN-41, RN-42.
 
 ## Ejecutar el triage
 
-`POST /api/reclamos/{id}/triage`, sin cuerpo. Lo usan n8n y el botón "Ejecutar triage". Responde cuando el triage termina; puede tardar hasta 50 segundos.
+`POST /api/reclamos/{id}/triage`, sin cuerpo. Lo usan el botón "Ejecutar triage" y, sin inicio de sesión, n8n. Responde cuando el triage termina; puede tardar hasta 50 segundos.
 
 **200.** El reclamo y un aviso:
 
@@ -249,7 +283,7 @@ Una sugerencia simulada, con `recomendacion_ia` de ejemplo: `"[Simulado] Área H
 
 **Errores:** 404; 409 si el reclamo está en un estado final, o si llegó a uno mientras el triage corría. En ese caso no se guarda nada. Los fallos de Claude u Ollama que describe RN-29 no son un error de este endpoint: responde 200 y el motivo queda en el log. Cualquier otro error es un 500 y no activa el modo simulado.
 
-**Reglas:** RN-07, RN-12, RN-14 a RN-17, RN-22, RN-27 a RN-32.
+**Reglas:** RN-07, RN-12, RN-14 a RN-17, RN-22, RN-27 a RN-32, RN-41.
 
 ## Métricas
 
@@ -277,9 +311,9 @@ Una sugerencia simulada, con `recomendacion_ia` de ejemplo: `"[Simulado] Área H
 
 `por_dia` está abreviado. `horas_atencion` es nulo si no hay reclamos atendidos.
 
-**Errores:** 422 si `dias` tiene otro valor.
+**Errores:** 403 si no es un supervisor; 422 si `dias` tiene otro valor.
 
-**Reglas:** RN-23, RN-24, RN-34.
+**Reglas:** RN-23, RN-24, RN-34, RN-41.
 
 ## Consultar el plazo
 
@@ -333,9 +367,9 @@ El ejemplo está abreviado: `garantia` trae todos sus campos.
 
 **201.** La factura como en [listar](#listar-las-facturas).
 
-**Errores:** 409 si el número de factura o una serie ya existen; 422 si un dato falta, sobra o no es válido. Si el problema está en un producto, el texto lo numera desde 1: `productos 2 precio: debe ser mayor que 0`.
+**Errores:** 403 si no es un supervisor; 409 si el número de factura o una serie ya existen; 422 si un dato falta, sobra o no es válido. Si el problema está en un producto, el texto lo numera desde 1: `productos 2 precio: debe ser mayor que 0`.
 
-**Reglas:** RN-03, RN-14, RN-36, RN-37.
+**Reglas:** RN-03, RN-14, RN-36, RN-37, RN-41.
 
 ## Listar las facturas
 
@@ -372,7 +406,40 @@ El ejemplo está abreviado: `garantia` trae todos sus campos.
 
 `garantia` está abreviada. `reclamos` cuenta los reclamos de esa serie, en cualquier estado.
 
-**Reglas:** RN-37, RN-38.
+**Errores:** 403 si no es un supervisor.
+
+**Reglas:** RN-37, RN-38, RN-41.
+
+## Saber si hay que iniciar sesión
+
+`GET /api/acceso`. Es lo primero que pide el portal.
+
+**200.** `{ "clerk": "<clave pública de Clerk>" }`. Con ella, el navegador carga el inicio de sesión de Clerk. Esa clave no es secreta. Si la app no tiene Clerk, es `{ "clerk": null }` y el portal entra directo.
+
+**Reglas:** RN-39.
+
+## Quién soy
+
+`GET /api/yo`. El portal la usa para mostrar el nombre, ocultar lo que el rol no permite y llenar la lista de técnicos.
+
+**200.** Para un supervisor:
+
+```json
+{
+  "nombre": "Ana Vega",
+  "rol": "supervisor",
+  "tecnicos": [
+    { "id": "user_iris", "nombre": "Iris Castillo" },
+    { "id": "user_luis", "nombre": "Luis Gómez" }
+  ]
+}
+```
+
+Los ids del ejemplo son inventados. `nombre` es el de Clerk o, si no tiene, el correo. `tecnicos` va en orden alfabético y es nulo para un técnico. Sin inicio de sesión responde `{ "nombre": null, "rol": "supervisor", "tecnicos": null }`, y el nombre del técnico se escribe a mano.
+
+**Errores:** 403 si el usuario no tiene un rol.
+
+**Reglas:** RN-39 a RN-41.
 
 ## Webhook de n8n
 
@@ -404,6 +471,8 @@ La otra rama responde `"prioridad": "normal"`. La separación se ve en el histor
 
 **Lo que espera la app:** una respuesta en 60 segundos. No usa el contenido: comprueba en la base si el reclamo tiene triage y, si no lo tiene, lo ejecuta. Si el nodo HTTP Request falla, n8n responde con un error y la app actúa igual.
 
+**Con inicio de sesión, este flujo no sirve.** `triage_url` pide una sesión y n8n no tiene: recibe un 401 y la app ejecuta el triage sola. Por eso n8n es solo para la versión local sin Clerk, y en las demás `N8N_WEBHOOK_URL` va vacía.
+
 ## Respuesta de Claude
 
 Formato que se le pide a Claude con `output_config.format` y que la app valida (RN-27). La Skill describe cómo decidir cada campo.
@@ -431,6 +500,8 @@ No hay campos opcionales ni adicionales. Si algo no cumple, o la respuesta qued�
 ## Herramientas MCP
 
 El servidor corre por `stdio` y se registra en `.mcp.json`. Trabaja sobre la misma base y con las mismas reglas que la API, aunque la app esté cerrada. En estas herramientas, el reclamo no trae `cedula`, `factura` ni `serie` (RN-32). Si algo falla, la herramienta devuelve un error MCP con el mismo texto que usaría la API.
+
+No pide sesión ni distingue roles: lee la base directamente, así que solo lo usa quien tiene acceso a esa computadora. No forma parte de la versión publicada.
 
 ### `buscar_politica`
 
@@ -510,3 +581,8 @@ Guarda el texto en `recomendacion_ia`, actualiza `updated_at` y devuelve el recl
 | CA-50 a CA-52 | `POST /api/facturas`, `GET /api/facturas` y la sección Facturas del portal |
 | CA-53, CA-54 | `GET /api/metricas` y la sección Dashboards |
 | CA-55 | `GET /api/reclamos` con sus filtros, y la sección Dashboards |
+| CA-56 | Todas las rutas que no son públicas, sin sesión, con una inválida y con un usuario sin rol |
+| CA-57 | `GET /api/yo` y `PATCH /api/reclamos/{id}` con el id del técnico |
+| CA-58 | `GET /api/reclamos`, `GET` y `PATCH /api/reclamos/{id}`, y `POST .../triage` con la sesión de un técnico |
+| CA-59 | `PATCH`, `DELETE`, `GET /api/metricas` y `/api/facturas` con la sesión de un técnico, y el portal |
+| CA-60 | `decidido_por` en `PATCH`, `DELETE` y `GET`, y el detalle del portal |

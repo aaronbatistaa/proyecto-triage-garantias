@@ -6,7 +6,7 @@ Salvo que se diga otra cosa, hoy es 2026-12-14 y la cédula `8-000-1001` tiene l
 
 Algunos criterios necesitan una comprobación a mano, cuyo resultado se anota en `specs/ai-log.md`:
 
-- **CA-07, CA-27 a CA-29, CA-42, CA-48, CA-49 y CA-55:** los datos se comprueban en la API con pruebas automáticas; lo que muestra la pantalla, a mano.
+- **CA-07, CA-27 a CA-29, CA-42, CA-48, CA-49, CA-55, CA-59 y CA-60:** los datos se comprueban en la API con pruebas automáticas; lo que muestra la pantalla, a mano.
 - **CA-35:** se comprueba a mano con la API real de Claude.
 
 ## Crear

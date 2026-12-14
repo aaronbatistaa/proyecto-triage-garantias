@@ -145,6 +145,14 @@ def test_ca57_si_se_reasigna_cambia_de_manos(api):
     assert api.get("/api/reclamos/1", headers=IRIS).status_code == 200
 
 
+def test_ca57_un_nombre_escrito_a_mano_quita_al_tecnico_anterior(api, monkeypatch):
+    """Si la misma base se abre sin Clerk y se reasigna, el técnico de antes no puede seguir viendo el reclamo."""
+    with monkeypatch.context() as sin_clerk:
+        sin_clerk.setenv("CLERK_PUBLISHABLE_KEY", "")
+        assert api.patch("/api/reclamos/1", json={"asignado_a": "Iris Castillo"}).json()["tecnico_id"] is None
+    assert api.get("/api/reclamos/1", headers=LUIS).status_code == 404
+
+
 def test_ca58_el_tecnico_solo_ve_sus_casos(api):
     assert [r["id"] for r in api.get("/api/reclamos", headers=LUIS).json()] == [1]
     assert [r["id"] for r in api.get("/api/reclamos", headers=ANA).json()] == [3, 2, 1]

@@ -252,12 +252,16 @@ def actualizar(id: int, edicion: Edicion, persona: Actual):
     cambios = edicion.model_dump(exclude_unset=True)
     if persona.rol == "tecnico" and ("asignado_a" in cambios or cambios.get("estado") == "Descartado"):
         raise personas.SinAcceso(403, "Solo un supervisor puede asignar o descartar reclamos")
-    if "asignado_a" in cambios and (tecnicos := personas.tecnicos()) is not None:
-        # RN-40: con usuarios, llega el id. Se guarda también el nombre, que es lo que se muestra.
-        elegido = next((t for t in tecnicos if t.id == cambios["asignado_a"]), None)
-        if elegido is None:
-            return JSONResponse({"detail": "asignado_a: elige un técnico de la lista"}, 422)
-        cambios |= {"asignado_a": elegido.nombre, "tecnico_id": elegido.id}
+    if "asignado_a" in cambios:
+        tecnicos = personas.tecnicos()
+        if tecnicos is None:
+            cambios["tecnico_id"] = None  # Un nombre escrito a mano no es de ningún usuario.
+        else:
+            # RN-40: con usuarios, llega el id. Se guarda también el nombre, que es lo que se muestra.
+            elegido = next((t for t in tecnicos if t.id == cambios["asignado_a"]), None)
+            if elegido is None:
+                return JSONResponse({"detail": "asignado_a: elige un técnico de la lista"}, 422)
+            cambios |= {"asignado_a": elegido.nombre, "tecnico_id": elegido.id}
     return db.actualizar(id, cambios, persona.nombre, persona.solo_lo_suyo)
 
 

@@ -9,7 +9,7 @@ web
 ## Users
 
 - **Clientes** de Electrónica Narval, una empresa ficticia. Tienen un producto que falla, la factura a mano y quieren saber si la garantía responde. Llegan una vez, muchas veces desde el teléfono.
-- **Equipo de soporte.** Revisa los reclamos desde una computadora, corrige lo que sugirió la IA, decide y cierra el caso. Un supervisor consulta los indicadores.
+- **Equipo de soporte.** Revisa los reclamos desde una computadora, corrige lo que sugirió la IA, decide y cierra el caso. Son dos roles: el **supervisor** ve todo, asigna, descarta, ingresa facturas y consulta los indicadores; el **técnico** ve y atiende solo sus casos.
 
 ## Product Purpose
 
@@ -22,17 +22,17 @@ El cliente no escribe qué compró ni cuándo: lo dice su factura. Sabe en el mo
 ## Operating Context
 
 - El cliente consulta su plazo con la cédula y la factura, y reclama con esos datos, el número de serie y la falla. Todo en la página pública, en `/`.
-- El equipo trabaja en `/equipo`, con tres secciones: Reclamos (lista, detalle y decisión), Dashboards y Facturas.
+- El equipo trabaja en `/equipo`, con tres secciones: Reclamos (lista, detalle y decisión), Dashboards y Facturas. Un técnico solo ve la primera, con el nombre "Mis casos".
 - Facturas simula el sistema de facturación, que en la empresa sería otro programa.
-- Es un proyecto universitario que se presenta en vivo, proyectado, en unos 4 minutos, y se ejecuta en una sola computadora.
+- Es un proyecto universitario que se presenta en vivo, proyectado, en unos 4 minutos, y se ejecuta en una sola computadora o publicado en Railway.
 
 ## Capabilities and Constraints
 
 - Python, FastAPI y SQLite. HTML, CSS y JavaScript sin framework ni compilación. Chart.js se sirve localmente.
-- Debe funcionar sin Internet salvo la llamada a Claude: las fuentes y los recursos van en el repositorio.
+- En la computadora y sin inicio de sesión, debe funcionar sin Internet salvo la llamada a Claude: las fuentes y los recursos van en el repositorio. El inicio de sesión sí se carga desde Clerk.
 - El director debe poder explicar cada archivo.
 - Una sugerencia simulada siempre se identifica como `Simulado`.
-- El portal del equipo no tiene contraseña. Es un límite conocido: la app solo atiende en la propia computadora.
+- El portal del equipo pide iniciar sesión con Clerk. En la computadora puede usarse sin él, y entonces la app solo atiende ahí. El cliente nunca necesita un usuario.
 - El cliente no recibe correos ni puede consultar el estado después.
 
 ## Brand Commitments
