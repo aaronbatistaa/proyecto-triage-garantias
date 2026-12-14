@@ -2,11 +2,23 @@
 
 Cómo se construye lo que piden [`business-rules.md`](business-rules.md) (`RN`) y [`acceptance-criteria.md`](acceptance-criteria.md) (`CA`). El contrato de cada endpoint está en [`api.md`](api.md) y la tabla en [`modelo_datos.md`](../docs/modelo_datos.md).
 
+## Vista general
+
+El plan con el que empezó el proyecto estaba solo en texto, en [`descripcion-inicial.md`](../docs/referencia/descripcion-inicial.md). Este diagrama lo representa y se dibujó el 2026-12-14, al terminar:
+
+![Arquitectura original: el portal envía el reclamo a n8n, que usa una IA local o gratuita, Skills y RAG](../docs/diagrama_arquitectura_original.png)
+
+Y esta es la arquitectura final, con lo que cambió:
+
+![Arquitectura final: la app Python hace el triage con la API de Claude, n8n es opcional y hay una página para el cliente](../docs/diagrama_arquitectura_final.png)
+
+Los dos diagramas siguientes son los detallados.
+
 ## Arquitectura inicial
 
 Fecha: 2026-12-14.
 
-Es el primer diagrama de arquitectura del proyecto, hecho antes de programar. No hubo uno anterior: la descripción que aprobó el profesor era solo texto.
+Es el primer diagrama técnico del proyecto, hecho por el Agente #2 antes de programar.
 
 ```mermaid
 flowchart LR
@@ -191,6 +203,7 @@ Cuatro detalles del portal:
 │   ├── prueba_claude.md        Prueba con Claude real
 │   ├── cobertura_criterios.md  Qué prueba comprueba cada criterio
 │   ├── capturas/               Imágenes de la página
+│   ├── diagrama_arquitectura_original.png y _final.png
 │   └── referencia/             Enunciado y descripción inicial
 └── specs/
     ├── outcome.md

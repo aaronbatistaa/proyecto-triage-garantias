@@ -168,7 +168,7 @@ El servidor no lee `.env`. Si cambias `DB_PATH` u `OLLAMA_URL`, añade `--env-fi
 | Sistema visual | [`DESIGN.md`](DESIGN.md) |
 | Historial de cambios | [`CHANGELOG.md`](CHANGELOG.md) |
 | Modelo de datos | [`docs/modelo_datos.md`](docs/modelo_datos.md) |
-| Diagramas de arquitectura, inicial y final | [`specs/architecture.md`](specs/architecture.md) |
+| Diagramas de arquitectura, original y final | [`specs/architecture.md`](specs/architecture.md#vista-general) |
 | AI Development Log | [`specs/ai-log.md`](specs/ai-log.md) |
 | Specs | [Resultado esperado](specs/outcome.md), [arquitectura](specs/architecture.md), [reglas de negocio](specs/business-rules.md), [API](specs/api.md), [criterios de aceptación](specs/acceptance-criteria.md) y [ai-log](specs/ai-log.md) |
 | Además | [Constitución](constitution.md), [prompts](specs/prompts), [política de garantía](docs/politicas_garantia.md), [medición del RAG](docs/evaluacion_rag.md) y [prueba con Claude](docs/prueba_claude.md) |
