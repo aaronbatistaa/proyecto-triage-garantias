@@ -1,0 +1,378 @@
+# API
+
+Contratos de la app, del webhook de n8n, de la respuesta de Claude y de las herramientas MCP. Las reglas `RN` están en [`business-rules.md`](business-rules.md) y los campos en [`modelo_datos.md`](../docs/modelo_datos.md).
+
+Dirección base: `http://127.0.0.1:8000`. Sin autenticación. Todo es JSON en UTF-8.
+
+| Método | Ruta | Uso |
+|---|---|---|
+| `POST` | `/api/reclamos` | [Crear](#crear) |
+| `GET` | `/api/reclamos` | [Listar y filtrar](#listar) |
+| `GET` | `/api/reclamos/{id}` | [Obtener](#obtener) |
+| `PATCH` | `/api/reclamos/{id}` | [Actualizar](#actualizar) |
+| `DELETE` | `/api/reclamos/{id}` | [Descartar](#descartar) |
+| `POST` | `/api/reclamos/{id}/triage` | [Ejecutar el triage](#ejecutar-el-triage) |
+| `GET` | `/api/metricas` | [Métricas](#métricas) |
+| `GET` | `/` | La página web |
+
+## El reclamo
+
+Todas las respuestas usan el mismo objeto, con los 18 campos de la tabla. Este es un reclamo ya evaluado por Claude:
+
+```json
+{
+  "id": 12,
+  "cliente": "Ana Pérez",
+  "producto": "Laptop N14",
+  "fecha_compra": "2026-03-10",
+  "descripcion": "La pantalla parpadea",
+  "area": "Hardware",
+  "urgencia": "Media",
+  "area_manual": 0,
+  "urgencia_manual": 0,
+  "asignado_a": null,
+  "estado": "Pendiente",
+  "aplica_garantia": 1,
+  "politica_citada": "Defectos cubiertos",
+  "recomendacion_ia": "Revisar la pantalla y repararla sin costo, porque el parpadeo es un defecto cubierto.",
+  "recomendacion_final": null,
+  "triage_origen": "claude",
+  "created_at": "2026-12-14T18:30:00.123456-05:00",
+  "updated_at": "2026-12-14T18:30:06.654321-05:00"
+}
+```
+
+## Errores
+
+Todos tienen la misma forma, con un texto en español que explica el motivo:
+
+```json
+{ "detail": "fecha_compra: no puede ser posterior a hoy" }
+```
+
+| Código | Cuándo |
+|---|---|
+| 404 | El reclamo no existe (RN-22) |
+| 409 | Los datos son válidos, pero el estado del reclamo no permite la operación (RN-11 a RN-13, RN-28) |
+| 422 | Los datos son inválidos: falta un campo, sobra uno, el valor no se acepta o el JSON está mal formado. El texto nombra el campo |
+| 500 | Error inesperado. No se guarda nada y el detalle queda en el log |
+
+Se comprueban en este orden: 422, 404, 409. Por defecto, FastAPI devuelve el 422 como una lista en inglés; la app lo convierte a esta forma.
+
+Los textos se guardan sin espacios al inicio ni al final.
+
+## Crear
+
+`POST /api/reclamos`
+
+| Campo | Obligatorio | Valor |
+|---|---|---|
+| `cliente` | Sí | Texto no vacío |
+| `producto` | Sí | Texto no vacío |
+| `fecha_compra` | Sí | `AAAA-MM-DD`, hasta hoy |
+| `descripcion` | Sí | Texto no vacío |
+| `area` | No | Una de las cuatro áreas. Ausente o `null`: sin área |
+
+```json
+{
+  "cliente": "Ana Pérez",
+  "producto": "Laptop N14",
+  "fecha_compra": "2026-03-10",
+  "descripcion": "La pantalla parpadea"
+}
+```
+
+**201.** El reclamo, antes de su triage:
+
+```json
+{
+  "id": 12,
+  "cliente": "Ana Pérez",
+  "producto": "Laptop N14",
+  "fecha_compra": "2026-03-10",
+  "descripcion": "La pantalla parpadea",
+  "area": null,
+  "urgencia": null,
+  "area_manual": 0,
+  "urgencia_manual": 0,
+  "asignado_a": null,
+  "estado": "Pendiente",
+  "aplica_garantia": null,
+  "politica_citada": null,
+  "recomendacion_ia": null,
+  "recomendacion_final": null,
+  "triage_origen": null,
+  "created_at": "2026-12-14T18:30:00.123456-05:00",
+  "updated_at": "2026-12-14T18:30:00.123456-05:00"
+}
+```
+
+El triage empieza después de responder. Para ver el resultado, se consulta `GET /api/reclamos/{id}` hasta que `triage_origen` tenga valor.
+
+**Errores:** 422. Cualquier otro campo, como `estado` o `urgencia`, también da 422.
+
+**Reglas:** RN-01, RN-02, RN-03, RN-06, RN-07, RN-09, RN-25, RN-26.
+
+## Listar
+
+`GET /api/reclamos?estado=Pendiente&area=Hardware`
+
+| Parámetro | Obligatorio | Valor |
+|---|---|---|
+| `estado` | No | `Pendiente`, `Asignado`, `Atendido` o `Descartado` |
+| `area` | No | `Hardware`, `Software`, `Garantía` o `Facturación` |
+
+**200.** Una lista de reclamos completos, del más reciente al más antiguo. Sin resultados, es `[]`. No hay paginación.
+
+```json
+[
+  { "id": 12, "cliente": "Ana Pérez", "estado": "Pendiente", "area": "Hardware", "triage_origen": "claude" }
+]
+```
+
+El ejemplo está abreviado: cada elemento trae los 18 campos.
+
+**Errores:** 422 si un filtro tiene un valor que no está en la tabla.
+
+**Reglas:** RN-21, RN-31.
+
+## Obtener
+
+`GET /api/reclamos/{id}`
+
+**200.** [El reclamo](#el-reclamo).
+
+**Errores:** 404.
+
+**Reglas:** RN-21, RN-22, RN-31.
+
+## Actualizar
+
+`PATCH /api/reclamos/{id}`
+
+Se envían solo los campos que cambian. Debe haber al menos uno.
+
+| Campo | Valor | Efecto adicional |
+|---|---|---|
+| `recomendacion_final` | Texto no vacío | Ninguno |
+| `asignado_a` | Texto no vacío | Un `Pendiente` pasa a `Asignado` (RN-10) |
+| `area` | Una de las cuatro áreas | `area_manual` pasa a 1 (RN-07) |
+| `urgencia` | `Baja`, `Media` o `Alta` | `urgencia_manual` pasa a 1 (RN-07) |
+| `estado` | Uno de los cuatro estados | Ver la tabla siguiente |
+
+`null` se rechaza en todos: ningún campo se puede vaciar. Enviar `area` o `urgencia` con el mismo valor que sugirió la IA cuenta como confirmación de la persona y también la marca como manual.
+
+Ejemplo: atender y guardar la recomendación en la misma edición.
+
+```json
+{
+  "recomendacion_final": "Reemplazar la pantalla sin costo",
+  "estado": "Atendido"
+}
+```
+
+El resultado depende del estado guardado antes de la edición:
+
+| Estado guardado | `estado` enviado | Resultado |
+|---|---|---|
+| `Pendiente` | Ninguno o `Asignado`, con `asignado_a` | `Asignado` |
+| `Pendiente` | `Asignado`, sin `asignado_a` | 409 |
+| `Pendiente` | Ninguno o `Pendiente`, sin `asignado_a` | Sigue `Pendiente` |
+| `Pendiente` | `Pendiente`, con `asignado_a` | 409: las dos cosas se contradicen |
+| `Pendiente` | `Atendido`, con o sin `asignado_a` | 409. Primero se asigna y después se atiende |
+| `Asignado` | Ninguno o `Asignado` | Sigue `Asignado` |
+| `Asignado` | `Atendido`, con `recomendacion_final` guardada o enviada | `Atendido` |
+| `Asignado` | `Atendido`, sin `recomendacion_final` | 409 |
+| `Asignado` | `Pendiente` | 409 |
+| `Pendiente` o `Asignado` | `Descartado` | `Descartado`, igual que [descartar](#descartar) |
+| `Atendido` o `Descartado` | Cualquier edición | 409 |
+
+**200.** El reclamo actualizado.
+
+**Errores:** 404, 409 y 422. Los demás campos del reclamo, como `cliente` o `recomendacion_ia`, dan 422. Si hay un error, no se guarda ningún campo.
+
+**Reglas:** RN-04 a RN-08, RN-10 a RN-13, RN-18, RN-20, RN-22.
+
+## Descartar
+
+`DELETE /api/reclamos/{id}`, sin cuerpo. Cambia el estado; no borra la fila.
+
+**200.** El reclamo con `"estado": "Descartado"` y el resto de sus datos.
+
+**Errores:** 404; 409 si ya está `Atendido` o `Descartado`.
+
+**Reglas:** RN-12, RN-20, RN-22.
+
+## Ejecutar el triage
+
+`POST /api/reclamos/{id}/triage`, sin cuerpo. Lo usan n8n y el botón "Ejecutar triage". Responde cuando el triage termina; puede tardar hasta 50 segundos.
+
+**200.** El reclamo y un aviso:
+
+```json
+{
+  "reclamo": { "id": 12, "area": "Hardware", "urgencia": "Media", "triage_origen": "claude" },
+  "aviso": null
+}
+```
+
+El ejemplo está abreviado: `reclamo` trae los 18 campos.
+
+| Resultado | `triage_origen` | `aviso` |
+|---|---|---|
+| Sugerencia de Claude guardada | `claude` | `null` |
+| Sugerencia simulada guardada | `simulado` | `null` |
+| Claude u Ollama fallaron y se conservó la sugerencia anterior de Claude | `claude` | `"Claude no está disponible. Se conservó la sugerencia anterior."` |
+
+Una sugerencia simulada, con `recomendacion_ia` de ejemplo: `"[Simulado] Área Hardware, urgencia Media. La garantía cubre el producto según «Defectos cubiertos». Una persona debe revisar el caso."`. El área y la urgencia del texto son las que quedan guardadas, también si son manuales (RN-30).
+
+**Errores:** 404; 409 si el reclamo está en un estado final, o si llegó a uno mientras el triage corría. En ese caso no se guarda nada. Los fallos de Claude u Ollama que describe RN-29 no son un error de este endpoint: responde 200 y el motivo queda en el log. Cualquier otro error es un 500 y no activa el modo simulado.
+
+**Reglas:** RN-07, RN-12, RN-14 a RN-17, RN-22, RN-27 a RN-31.
+
+## Métricas
+
+`GET /api/metricas`
+
+**200.** Siempre están todas las claves, aunque valgan 0.
+
+```json
+{
+  "total": 10,
+  "por_estado": { "Pendiente": 4, "Asignado": 3, "Atendido": 2, "Descartado": 1 },
+  "por_area": { "Hardware": 5, "Software": 2, "Garantía": 0, "Facturación": 1, "Sin clasificar": 2 }
+}
+```
+
+**Reglas:** RN-23, RN-24.
+
+## Webhook de n8n
+
+Lo llama la app después de crear un reclamo, si `N8N_WEBHOOK_URL` tiene valor (RN-26).
+
+`POST {N8N_WEBHOOK_URL}`
+
+```json
+{
+  "reclamo_id": 12,
+  "triage_url": "http://127.0.0.1:8000/api/reclamos/12/triage"
+}
+```
+
+`triage_url` se arma con `APP_URL`. Así el flujo de n8n no guarda ninguna dirección y la exportación funciona en cualquier equipo.
+
+El flujo tiene estos nodos:
+
+1. **Webhook**: recibe el aviso. Responde al final, con el nodo "Respond to Webhook".
+2. **HTTP Request**: hace `POST` a `triage_url`.
+3. **IF**: compara `reclamo.urgencia` con `Alta`.
+4. **Respond to Webhook**, uno por rama: responde 200 con la prioridad.
+
+```json
+{ "reclamo_id": 12, "prioridad": "alta" }
+```
+
+La otra rama responde `"prioridad": "normal"`. La separación se ve en el historial de ejecuciones de n8n; no envía notificaciones, que están fuera de alcance.
+
+**Lo que espera la app:** una respuesta en 60 segundos. No usa el contenido: comprueba en la base si el reclamo tiene triage y, si no lo tiene, lo ejecuta. Si el nodo HTTP Request falla, n8n responde con un error y la app actúa igual.
+
+## Respuesta de Claude
+
+Formato que se le pide a Claude con `output_config.format` y que la app valida (RN-27). La Skill describe cómo decidir cada campo.
+
+```json
+{
+  "area": "Hardware",
+  "urgencia": "Media",
+  "excluida": false,
+  "politica_citada": "Defectos cubiertos",
+  "recomendacion": "Revisar la pantalla y repararla sin costo, porque el parpadeo es un defecto cubierto."
+}
+```
+
+| Campo | Válido si |
+|---|---|
+| `area` | Es una de las cuatro áreas (RN-06) |
+| `urgencia` | Es `Baja`, `Media` o `Alta` (RN-08) |
+| `excluida` | Es `true` o `false` (RN-15) |
+| `politica_citada` | Es el título exacto de una de las secciones enviadas a Claude en esa consulta (RN-17, RN-27). El esquema ya lista solo esos títulos |
+| `recomendacion` | Es un texto no vacío; se guarda en `recomendacion_ia` (RN-17) |
+
+No hay campos opcionales ni adicionales. Si algo no cumple, o la respuesta quedó cortada o fue rechazada por el modelo, se descarta completa (RN-29). Claude no devuelve `aplica_garantia`: lo calcula el código con `excluida` y la vigencia (RN-16).
+
+## Herramientas MCP
+
+El servidor corre por `stdio` y se registra en `.mcp.json`. Trabaja sobre la misma base y con las mismas reglas que la API, aunque la app esté cerrada. Si algo falla, la herramienta devuelve un error MCP con el mismo texto que usaría la API.
+
+### `buscar_politica`
+
+Devuelve las 6 secciones más parecidas al texto, de mayor a menor similitud. Es la misma búsqueda del triage; este añade además "Plazo de la garantía" si el producto no está vigente.
+
+| Parámetro | Tipo | Valor |
+|---|---|---|
+| `consulta` | Texto | No vacío |
+
+```json
+[
+  {
+    "seccion": "Exclusión por líquidos y humedad",
+    "texto": "La garantía no cubre daños causados por líquidos, derrames o humedad. [...]",
+    "similitud": 0.37
+  }
+]
+```
+
+El ejemplo muestra una de las 6 secciones para la consulta "Se mojó y no enciende".
+
+**Errores:** consulta vacía; Ollama no disponible.
+
+### `listar_reclamos`
+
+| Parámetro | Tipo | Valor |
+|---|---|---|
+| `estado` | Texto, opcional | Igual que en [listar](#listar) |
+| `area` | Texto, opcional | Igual que en [listar](#listar) |
+
+Devuelve la misma lista que `GET /api/reclamos`. **Errores:** filtro inválido. **Reglas:** RN-21.
+
+### `obtener_reclamo`
+
+| Parámetro | Tipo | Valor |
+|---|---|---|
+| `id` | Entero | Número del reclamo |
+
+Devuelve [el reclamo](#el-reclamo). **Errores:** no existe. **Reglas:** RN-21, RN-22.
+
+### `proponer_recomendacion`
+
+| Parámetro | Tipo | Valor |
+|---|---|---|
+| `id` | Entero | Número del reclamo |
+| `texto` | Texto | No vacío |
+
+Guarda el texto en `recomendacion_ia`, actualiza `updated_at` y devuelve el reclamo. No cambia nada más: `triage_origen` sigue describiendo el último triage, no este texto (RN-31). Funciona también si el reclamo aún no tiene triage.
+
+**Errores:** no existe; está en un estado final; texto vacío. **Reglas:** RN-12, RN-17, RN-19, RN-22.
+
+## Qué criterio se cumple con qué contrato
+
+| Criterios | Se cumplen con |
+|---|---|
+| CA-01 a CA-05 | `POST /api/reclamos` |
+| CA-06, CA-07 | `GET /api/reclamos` y `GET /api/reclamos/{id}` |
+| CA-08 | `GET`, `PATCH`, `DELETE` y `POST .../triage` con un `id` que no existe |
+| CA-09 a CA-18 | `PATCH /api/reclamos/{id}` |
+| CA-19 | `PATCH`, `DELETE` y `proponer_recomendacion` |
+| CA-20 | `DELETE`, después `GET` y `GET /api/metricas` |
+| CA-21 | `proponer_recomendacion` |
+| CA-22 a CA-26 | `POST .../triage`, con la fecha y la respuesta de Claude controladas |
+| CA-27 a CA-29 | `GET /api/metricas` y la página |
+| CA-30 | `POST /api/reclamos` |
+| CA-31 a CA-33 | `POST .../triage` |
+| CA-34 | `POST .../triage` y `DELETE` durante el triage |
+| CA-35 | `POST .../triage` con la API real, a mano |
+| CA-36, CA-37 | `POST /api/reclamos` y el webhook de n8n |
+| CA-38 a CA-41 | `POST .../triage`, con Claude u Ollama controlados |
+| CA-42 | `triage_origen` en la lista y el detalle, y la página, que lo rotula "Origen del triage" |
+| CA-43 | `POST /api/reclamos` y `PATCH` |
+| CA-44 | `POST .../triage` y su `aviso` |

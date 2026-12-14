@@ -1,0 +1,14 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.db
+*.db-*
+data/
+.DS_Store
+node_modules/
+test-results/
+.playwright-mcp/
+.claude/settings.local.json
