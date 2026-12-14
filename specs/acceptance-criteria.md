@@ -347,5 +347,5 @@ En CA-22 a CA-25 el producto es un celular, con 12 meses de garantía.
 
 **CA-55. De la gráfica a la lista** (RN-21)
 - **Dado** los reclamos de CA-53
-- **Cuando** se filtra la lista por técnico `Luis Gómez`, por día `2026-12-14`, por tipo `Laptop` o por urgencia `Sin clasificar`, o se pulsa ese dato en una gráfica
+- **Cuando** se filtra la lista por técnico `Luis Gómez`, por día `2026-12-14`, por tipo `Laptop`, por urgencia `Sin clasificar` o por cobertura `Cubre`, o se pulsa ese dato en una gráfica
 - **Entonces** se ven solo los reclamos que cumplen el filtro, y la cantidad es la que mostraba la gráfica.

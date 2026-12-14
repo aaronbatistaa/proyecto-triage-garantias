@@ -135,8 +135,10 @@ function ponerFiltros(filtros) {
   // Estos solo llegan desde los dashboards, así que se dicen con palabras.
   const otros = [];
   if (filtros.get("tecnico")) otros.push(`Técnico: ${filtros.get("tecnico")}`);
-  if (filtros.get("fecha")) otros.push(`Registrados el ${FECHA.format(leerFecha(filtros.get("fecha")))}`);
+  const dia = filtros.get("fecha") && leerFecha(filtros.get("fecha"));
+  if (dia && !isNaN(dia)) otros.push(`Registrados el ${FECHA.format(dia)}`); // Si no es una fecha, lo dice la API.
   if (filtros.get("dias")) otros.push(`Últimos ${filtros.get("dias")} días`);
+  if (filtros.get("cobertura")) otros.push(`Garantía: ${filtros.get("cobertura").toLowerCase()}`);
   $("otros-filtros").textContent = otros.map((texto) => `${texto} · `).join("");
   $("quitar-filtros").hidden = filtros.size === 0;
 }

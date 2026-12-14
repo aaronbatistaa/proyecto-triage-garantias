@@ -1,7 +1,7 @@
 """Reglas de negocio sin red ni base de datos."""
 
 import time
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 import pytest
 
@@ -59,7 +59,8 @@ def test_ca04_cedulas_con_formato_invalido(cedula):
         ("También compré el de FN-10571.", "También compré el de [factura]."),  # Otra compra suya.
         ("modelo 104821, serie 18-000-1001", "modelo 104821, serie 18-000-1001"),  # Son otros números.
         ("serie LN14-48207, o ln14 48207, o LN1448207", "serie [serie], o [serie], o [serie]"),
-        ("mi LN14 y la XLN14-48207", "mi LN14 y la XLN14-48207"),  # El modelo solo, y otra serie.
+        ("SNLN14-48207, S/NLN14-48207, LN14-48207no enciende", "SN[serie], S/N[serie], [serie]no enciende"),
+        ("mi LN14 y la LN14-482071", "mi LN14 y la LN14-482071"),  # El modelo solo, y otra serie.
     ],
 )
 def test_ca45_tapa_la_identidad_escrita_de_otras_formas(texto, limpio):
@@ -122,6 +123,11 @@ def test_ca47_cada_tipo_tiene_su_plazo(tipo):
     assert ultimo.isoformat() == ULTIMO_DIA[tipo]
     assert reglas.esta_vigente(tipo, "2026-08-31", f"{ultimo}T23:59:59-05:00")
     assert not reglas.esta_vigente(tipo, "2026-08-31", f"{ultimo + timedelta(days=1)}T00:00:00-05:00")
+
+
+def test_rn35_un_mes_completo_puede_terminar_en_un_dia_menor():
+    assert reglas.meses_completos(date(2027, 1, 31), date(2027, 2, 28)) == 1  # Febrero no tiene día 31.
+    assert reglas.meses_completos(date(2027, 1, 31), date(2027, 2, 27)) == 0
 
 
 def test_rn14_los_plazos_caben_en_el_sombrero():

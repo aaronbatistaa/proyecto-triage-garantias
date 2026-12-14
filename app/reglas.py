@@ -21,6 +21,7 @@ ESTADOS_FINALES = ("Atendido", "Descartado")
 SIN_CLASIFICAR = "Sin clasificar"  # Cómo se nombra un área o una urgencia que todavía es nula.
 FiltroArea = Literal[Area, "Sin clasificar"]
 FiltroUrgencia = Literal[Urgencia, "Sin clasificar"]
+FiltroCobertura = Literal["Cubre", "No cubre", "Sin evaluar"]
 
 # RN-14: los plazos en meses. Los mismos números están en la política que lee la IA; una prueba compara los dos.
 MESES_DE_GARANTIA: dict[str, int] = {
@@ -92,8 +93,9 @@ def sin_identidad(reclamo: dict) -> dict:
     cifras = sep.join(reclamo["factura"].removeprefix("FN-"))
     una_factura = rf"FN{sep}\d({sep}\d){{4}}"  # La persona puede mencionar también otra de sus compras.
     serie = sep.join(reclamo["serie"].replace("-", ""))
+    # Los tres pueden ir pegados a una letra, como SNLN14-48207. Pegados a otra cifra son otro número.
     tapar = [
-        (re.compile(rf"(?<![A-Z0-9]){serie}(?![A-Z0-9])", re.IGNORECASE), "[serie]"),
+        (re.compile(rf"(?<!\d){serie}(?!\d)", re.IGNORECASE), "[serie]"),
         (re.compile(rf"(?<!\d){cedula}(?!\d)", re.IGNORECASE), "[cédula]"),
         (re.compile(rf"({una_factura}|(?<!\d){cifras})(?!\d)", re.IGNORECASE), "[factura]"),
     ]

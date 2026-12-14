@@ -488,6 +488,24 @@ def test_ca54_limitar_el_periodo(reclamos_ca53):
     assert db.metricas(30)["total"] == 3  # Hace 24 días.
 
 
+def test_rn34_un_descartado_no_cuenta_en_el_tiempo_de_atencion(reclamos_ca53, reloj):
+    reloj.momento += timedelta(hours=40)
+    db.actualizar(2, {"estado": "Descartado"})
+    assert db.metricas()["horas_atencion"] == 6.0
+
+
+def test_rn34_si_el_reloj_se_atrasa_los_dashboards_siguen(reloj):
+    reloj.poner("2026-12-16")
+    crear()
+    reloj.poner("2026-12-14")
+    assert [(dia["fecha"], dia["cantidad"]) for dia in db.metricas()["por_dia"]][-3:] == [
+        ("2026-12-14", 0),
+        ("2026-12-15", 0),
+        ("2026-12-16", 1),
+    ]
+    assert db.metricas(7)["total"] == 1
+
+
 def test_rn34_el_tecnico_con_mas_reclamos_va_primero():
     for tecnico in ("Ana", "Zoe", "Zoe", "Beto"):
         db.actualizar(crear()["id"], {"asignado_a": tecnico})
@@ -510,6 +528,9 @@ def test_rn34_el_tecnico_con_mas_reclamos_va_primero():
         ({"area": "Hardware"}, [3]),
         ({"dias": 7}, [3, 2]),
         ({"dias": 30, "tipo": "Accesorio"}, [1]),
+        ({"cobertura": "Cubre"}, [3]),
+        ({"cobertura": "No cubre"}, []),
+        ({"cobertura": "Sin evaluar", "dias": 7}, [2]),
         ({"urgencia": "Sin clasificar", "fecha": "2026-11-20"}, [1]),
     ],
 )

@@ -44,7 +44,7 @@ function mostrarDashboards(metricas) {
   dibujar("area", unaSerie(metricas.por_area), porCampo("area"));
   dibujar("tipo", unaSerie(metricas.por_tipo), porCampo("tipo"));
   dibujar("urgencia", unaSerie(metricas.por_urgencia), porCampo("urgencia"));
-  dibujar("cobertura", unaSerie(metricas.cobertura), {});
+  dibujar("cobertura", unaSerie(metricas.cobertura), porCampo("cobertura"));
 
   const horas = metricas.horas_atencion;
   $("atencion").textContent = horas === null ? "Sin datos" : enHoras(horas);

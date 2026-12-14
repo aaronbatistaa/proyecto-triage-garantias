@@ -1,5 +1,6 @@
 """API HTTP. El contrato de cada endpoint está en specs/api.md."""
 
+import re
 from contextlib import asynccontextmanager
 from datetime import date
 from decimal import Decimal
@@ -10,7 +11,7 @@ from fastapi import BackgroundTasks, FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints, model_validator
 
 from app import db, reglas, triage
 
@@ -35,6 +36,16 @@ Serie = Annotated[Texto, AfterValidator(reglas.validar_serie)]
 Codigo = Annotated[Texto, AfterValidator(reglas.validar_codigo)]
 TextoCorto = Annotated[Texto, StringConstraints(max_length=80)]
 Periodo = Literal["7", "30", "90"]  # RN-23: días. Llega como texto, en la dirección.
+
+
+def solo_dia(texto):
+    """Sin esto, Pydantic también acepta un número y lo toma como segundos desde 1970."""
+    if not isinstance(texto, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", texto):
+        raise ValueError("debe ser una fecha como 2026-12-14")
+    return texto
+
+
+Fecha = Annotated[date, BeforeValidator(solo_dia)]
 
 
 def no_futura(fecha: date) -> date:
@@ -64,7 +75,7 @@ class ProductoNuevo(BaseModel):
     producto: TextoCorto
     tipo: reglas.Tipo
     serie: Serie
-    precio: Annotated[Decimal, Field(gt=0, max_digits=9, decimal_places=2)]
+    precio: Annotated[Decimal, Field(gt=0, le=Decimal("9999999.99"), decimal_places=2)]
 
 
 class FacturaNueva(BaseModel):
@@ -73,7 +84,7 @@ class FacturaNueva(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     factura: Factura
-    fecha_compra: Annotated[date, AfterValidator(no_futura)]
+    fecha_compra: Annotated[Fecha, AfterValidator(no_futura)]
     cliente: TextoCorto
     cedula: Cedula
     sucursal: TextoCorto
@@ -133,6 +144,8 @@ def describir(error: dict) -> str:
         mensaje = "debe ser " + error["ctx"]["expected"].replace(" or ", " o ")
     elif tipo == "string_too_long":
         mensaje = f"no puede pasar de {error['ctx']['max_length']} caracteres"
+    elif tipo == "less_than_equal":
+        mensaje = f"no puede pasar de {error['ctx']['le']}"
     elif tipo == "value_error":  # Los ValueError de nuestras validaciones ya están en español.
         mensaje = str(error["ctx"]["error"])
     else:
@@ -194,10 +207,12 @@ def listar(
     urgencia: reglas.FiltroUrgencia | None = None,
     tipo: reglas.Tipo | None = None,
     tecnico: str | None = None,
-    fecha: date | None = None,
+    fecha: Fecha | None = None,
     dias: Periodo | None = None,
+    cobertura: reglas.FiltroCobertura | None = None,
 ):
-    return db.listar(estado, area, urgencia, tipo, tecnico, fecha and fecha.isoformat(), dias and int(dias))
+    dia = fecha and fecha.isoformat()
+    return db.listar(estado, area, urgencia, tipo, tecnico, dia, dias and int(dias), cobertura)
 
 
 @app.get("/api/reclamos/{id}")

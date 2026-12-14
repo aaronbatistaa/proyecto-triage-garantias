@@ -201,8 +201,10 @@ def _guardar_factura(datos: dict) -> None:
             "INSERT INTO facturas VALUES (:factura, :fecha_compra, :cliente, :cedula, :sucursal, :forma_pago)", datos
         )
         for numero, producto in enumerate(datos["productos"], 1):
-            if con.execute("SELECT 1 FROM productos WHERE serie = :serie", producto).fetchone():
-                raise FacturaRepetida(f"productos {numero} serie: {producto['serie']} ya está en una factura")
+            otra = con.execute("SELECT factura FROM productos WHERE serie = :serie", producto).fetchone()
+            if otra:
+                donde = "está repetida en esta factura" if otra["factura"] == datos["factura"] else "ya está en otra factura"
+                raise FacturaRepetida(f"productos {numero} serie: {producto['serie']} {donde}")
             con.execute(
                 "INSERT INTO productos VALUES (:serie, :factura, :codigo, :producto, :tipo, :centavos)",
                 {**producto, "factura": datos["factura"], "centavos": round(producto["precio"] * 100)},
@@ -284,7 +286,9 @@ def _primer_dia(dias: int | None) -> str | None:
     return (reglas.ahora().date() - timedelta(days=dias - 1)).isoformat() if dias else None
 
 
-def listar(estado=None, area=None, urgencia=None, tipo=None, tecnico=None, fecha=None, dias=None) -> list[dict]:
+def listar(
+    estado=None, area=None, urgencia=None, tipo=None, tecnico=None, fecha=None, dias=None, cobertura=None
+) -> list[dict]:  # fmt: skip
     """RN-21: un filtro nulo no filtra. El id más alto es el reclamo más reciente."""
     with _conexion() as con:
         filas = con.execute(
@@ -297,11 +301,13 @@ def listar(estado=None, area=None, urgencia=None, tipo=None, tecnico=None, fecha
               AND (:tecnico IS NULL OR asignado_a = :tecnico)
               AND (:fecha IS NULL OR substr(created_at, 1, 10) = :fecha)
               AND (:inicio IS NULL OR substr(created_at, 1, 10) >= :inicio)
+              AND (:cobertura IS NULL OR :cobertura =
+                   CASE aplica_garantia WHEN 1 THEN 'Cubre' WHEN 0 THEN 'No cubre' ELSE 'Sin evaluar' END)
             ORDER BY id DESC
             """,
             {
                 "estado": estado, "area": area, "urgencia": urgencia, "tipo": tipo, "tecnico": tecnico,
-                "fecha": fecha, "inicio": _primer_dia(dias), "sin": reglas.SIN_CLASIFICAR,
+                "fecha": fecha, "inicio": _primer_dia(dias), "cobertura": cobertura, "sin": reglas.SIN_CLASIFICAR,
             },  # fmt: skip
         )
         return [dict(fila) for fila in filas]
@@ -370,7 +376,8 @@ def metricas(dias: int | None = None) -> dict:
             {"inicio": primer_dia},
         ).fetchall()
 
-    hoy = reglas.ahora().date()
+    # Termina hoy. Si se atrasó el reloj del equipo, puede haber reclamos de un día posterior.
+    ultimo = date.fromisoformat(max([reglas.ahora().date().isoformat(), *(fila["fecha"] for fila in filas)]))
     # Sin límite, desde el reclamo más antiguo y al menos 14 días.
     primer_dia = primer_dia or min([_primer_dia(14), *(fila["fecha"] for fila in filas)])
     inicio = date.fromisoformat(primer_dia)
@@ -380,7 +387,7 @@ def metricas(dias: int | None = None) -> dict:
     por_area = dict.fromkeys((*reglas.AREAS, reglas.SIN_CLASIFICAR), 0)
     por_urgencia = dict.fromkeys((*reglas.URGENCIAS, reglas.SIN_CLASIFICAR), 0)
     por_tipo = dict.fromkeys(reglas.MESES_DE_GARANTIA, 0)
-    por_dia = {(inicio + timedelta(days=n)).isoformat(): 0 for n in range((hoy - inicio).days + 1)}
+    por_dia = {(inicio + timedelta(days=n)).isoformat(): 0 for n in range((ultimo - inicio).days + 1)}
     cobertura = {"Cubre": 0, "No cubre": 0, "Sin evaluar": 0}
     por_tecnico = {}
     horas = []

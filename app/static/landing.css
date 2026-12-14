@@ -152,7 +152,7 @@ footer nav { display: flex; flex-wrap: wrap; gap: 8px 28px; }
 
 @media (max-width: 800px) {
   .ancho-pagina { padding-inline: 20px; }
-  header { font-size: 0.95rem; white-space: nowrap; }
+  header { flex-wrap: wrap; gap: 4px 20px; font-size: 0.95rem; white-space: nowrap; }
   .marca { font-size: 1.1rem; }
   .escena { display: block; }
   .inicio { min-height: 0; padding-block: 8px 24px; }
@@ -170,6 +170,8 @@ footer nav { display: flex; flex-wrap: wrap; gap: 8px 28px; }
 }
 
 @media (max-width: 480px) {
+  header { font-size: 0.85rem; }
+  .marca { font-size: 1rem; }
   #formulario-plazo { grid-template-columns: 1fr; }
 }
 

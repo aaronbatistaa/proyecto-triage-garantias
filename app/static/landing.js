@@ -89,7 +89,11 @@ function crearProducto({ producto, tipo, garantia }, compra) {
 
   const reclamar = crearElemento("a", "", "Reclamar este producto");
   reclamar.href = "#reclamo";
-  reclamar.addEventListener("click", () => rellenar(compra));
+  reclamar.addEventListener("click", (evento) => {
+    evento.preventDefault(); // El navegador, al ir a la sección, quitaría el foco que pone rellenar().
+    $("reclamo").scrollIntoView();
+    rellenar({ ...compra, serie: "" });
+  });
   const fila = crearElemento("li");
   fila.append(boton, reclamar);
   return fila;

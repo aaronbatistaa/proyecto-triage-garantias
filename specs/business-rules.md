@@ -88,7 +88,7 @@ No se aceptan otros tipos. El último día es el mismo día del mes en que se cu
 
 **RN-20. Descartar.** Un reclamo `Pendiente` o `Asignado` puede pasar a `Descartado`. Es un borrado lógico: la fila y sus datos se conservan, se puede consultar y cuenta en las métricas. No existe el borrado físico.
 
-**RN-21. Listar y filtrar.** La lista incluye los reclamos de todos los estados. Se puede filtrar por estado, área, urgencia, tipo de producto, técnico, día de registro y últimos 7, 30 o 90 días, como en RN-23; con varios filtros, se muestran los que cumplen todos. `Sin clasificar` filtra los que no tienen área o urgencia. El detalle muestra todos los campos.
+**RN-21. Listar y filtrar.** La lista incluye los reclamos de todos los estados. Se puede filtrar por estado, área, urgencia, tipo de producto, técnico, día de registro, cobertura (RN-34) y últimos 7, 30 o 90 días, como en RN-23; con varios filtros, se muestran los que cumplen todos. `Sin clasificar` filtra los que no tienen área o urgencia. El detalle muestra todos los campos.
 
 **RN-22. Reclamo inexistente.** Consultar, editar, descartar o hacer triage de un `id` que no existe devuelve "no encontrado" y no crea nada.
 
@@ -100,7 +100,7 @@ No se aceptan otros tipos. El último día es el mismo día del mes en que se cu
 
 **RN-34. Otras métricas.** Se calculan sobre los mismos reclamos que RN-23:
 
-- **Por día:** cuántos se registraron en cada fecha local, sin saltar los días con 0. Con límite, desde su primer día; sin él, desde el reclamo más antiguo y al menos los últimos 14 días. Termina hoy.
+- **Por día:** cuántos se registraron en cada fecha local, sin saltar los días con 0. Con límite, desde su primer día; sin él, desde el reclamo más antiguo y al menos los últimos 14 días. Termina hoy o, si el reloj del equipo se atrasó, en el reclamo más reciente.
 - **Por técnico:** cuántos tiene cada uno en `Asignado`, `Atendido` y `Descartado`, del que más tiene al que menos. Los que no tienen técnico no aparecen.
 - **Por tipo de producto** y **por urgencia:** con todos los valores posibles, aunque valgan 0. La urgencia incluye `Sin clasificar`.
 - **Cobertura:** cuántos cubre la garantía, cuántos no y cuántos están `Sin evaluar`.
@@ -151,7 +151,7 @@ Es un respaldo aproximado: no entiende negaciones ni contexto ("no se mojó" cue
 
 ## Datos de la persona
 
-**RN-32. La IA no recibe la identidad.** La cédula, la factura y el número de serie no se envían a Claude durante el triage, y no están en la respuesta del triage, que también recibe n8n, ni en lo que devuelven las herramientas MCP. Si la persona las repite en un texto del reclamo, ahí aparecen como `[cédula]`, `[factura]` y `[serie]`, aunque las escriba con otros separadores o sin ellos. También se tapa cualquier otra factura escrita con `FN`. En la base y en el portal el texto queda como se escribió. No se detectan escritas con palabras, con ceros añadidos, ni la cédula o la serie de otra compra. El nombre del cliente está solo en la factura, pero si lo escribe en la descripción, no se tapa.
+**RN-32. La IA no recibe la identidad.** La cédula, la factura y el número de serie no se envían a Claude durante el triage, y no están en la respuesta del triage, que también recibe n8n, ni en lo que devuelven las herramientas MCP. Si la persona las repite en un texto del reclamo, ahí aparecen como `[cédula]`, `[factura]` y `[serie]`, aunque las escriba con otros separadores, sin ellos o pegadas a otras letras. También se tapa cualquier otra factura escrita con `FN`. En la base y en el portal el texto queda como se escribió. No se detectan escritas con palabras, con ceros añadidos, ni la cédula o la serie de otra compra. El nombre del cliente está solo en la factura, pero si lo escribe en la descripción, no se tapa.
 
 **RN-33. Lo que ve el cliente.** Al registrar su reclamo, el cliente ve el número de reclamo, el producto, su tipo, la fecha de compra y su garantía (RN-35). No ve la sugerencia de la IA ni los datos internos. Un reclamo fuera de plazo también se registra, y la página lo avisa.
 
@@ -164,10 +164,10 @@ Es un respaldo aproximado: no entiende negaciones ni contexto ("no se mojó" cue
 | Dato | Se acepta |
 |---|---|
 | `factura`, `cedula` | El formato de RN-03 |
-| `fecha_compra` | Una fecha real que no sea futura |
+| `fecha_compra` | Un texto como `2026-12-14`, con una fecha real que no sea futura |
 | `cliente`, `sucursal` | Texto de hasta 80 caracteres |
 | `forma_pago` | `Efectivo`, `Tarjeta` o `Transferencia` |
-| `productos` | De 1 a 20 unidades, cada una con `codigo`, `producto` (hasta 80 caracteres), `tipo`, `serie` y `precio` mayor que 0, con dos decimales como máximo |
+| `productos` | De 1 a 20 unidades, cada una con `codigo`, `producto` (hasta 80 caracteres), `tipo`, `serie` y `precio` mayor que 0 y hasta 9999999.99, con dos decimales como máximo |
 
 Se rechaza si el número de factura ya existe o si una serie ya está en otra factura o se repite en esta. Se guarda entera o no se guarda.
 

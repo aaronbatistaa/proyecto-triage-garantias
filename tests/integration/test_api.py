@@ -335,12 +335,12 @@ def test_ca54_el_periodo_llega_a_las_metricas(api):
 
 @pytest.mark.parametrize(
     "filtro",
-    [{"tecnico": "Luis Gómez"}, {"fecha": "2026-12-14"}, {"dias": "7", "area": "Software"}, {"tipo": "Laptop"}, {"urgencia": "Baja"}, {"area": "Software"}],
+    [{"tecnico": "Luis Gómez"}, {"fecha": "2026-12-14"}, {"dias": "7", "area": "Software"}, {"tipo": "Laptop"}, {"urgencia": "Baja"}, {"area": "Software"}, {"cobertura": "Sin evaluar"}],
 )
 def test_ca55_los_filtros_llegan_a_la_lista(api, asignado, filtro):
     api.patch("/api/reclamos/1", json={"area": "Software", "urgencia": "Baja"})
     assert len(api.get("/api/reclamos", params=filtro).json()) == 1
-    otro = {campo: {"fecha": "2026-12-13", "tipo": "Audio", "dias": "7"}.get(campo, "Sin clasificar") for campo in filtro}
+    otro = {campo: {"fecha": "2026-12-13", "tipo": "Audio", "dias": "7", "cobertura": "Cubre"}.get(campo, "Sin clasificar") for campo in filtro}
     assert api.get("/api/reclamos", params=otro).json() == []
 
 
@@ -403,6 +403,8 @@ def test_ca50_ingresar_una_factura_y_reclamar_con_ella(api):
     [
         ({"fecha_compra": "2026-12-15"}, 422, "fecha_compra: no puede ser una fecha futura"),
         ({"fecha_compra": "2026-02-30"}, 422, "fecha_compra: debe ser una fecha como 2026-12-14"),
+        ({"fecha_compra": 0}, 422, "fecha_compra: debe ser una fecha como 2026-12-14"),
+        ({"fecha_compra": "0"}, 422, "fecha_compra: debe ser una fecha como 2026-12-14"),
         ({"cliente": " "}, 422, "cliente: no puede estar vacío"),
         ({"cliente": "a" * 81}, 422, "cliente: no puede pasar de 80 caracteres"),
         ({"forma_pago": "Cheque"}, 422, "forma_pago: debe ser 'Efectivo', 'Tarjeta' o 'Transferencia'"),
@@ -411,11 +413,13 @@ def test_ca50_ingresar_una_factura_y_reclamar_con_ella(api):
         ({"productos": [PANTALLA | {"serie": f"TP55-{n:05}"} for n in range(21)]}, 422, "productos: no puede traer más de 20"),
         ({"productos": [PANTALLA, PANTALLA | {"precio": 0}]}, 422, "productos 2 precio: debe ser mayor que 0"),
         ({"productos": [PANTALLA | {"precio": 10.999}]}, 422, "productos 1 precio: admite hasta 2 decimales"),
+        ({"productos": [PANTALLA | {"precio": 10_000_000}]}, 422, "productos 1 precio: no puede pasar de 9999999.99"),
+        ({"productos": [PANTALLA | {"precio": 10_000_000.55}]}, 422, "productos 1 precio: no puede pasar de 9999999.99"),
         ({"productos": [PANTALLA | {"precio": "caro"}]}, 422, "productos 1 precio: debe ser un número"),
         ({"productos": [PANTALLA | {"tipo": "Dron"}]}, 422, "productos 1 tipo: debe ser 'Electrodoméstico'"),
         ({"productos": [PANTALLA | {"serie": "TP 55"}]}, 422, "productos 1 serie: debe ser como LN14-48207"),
-        ({"productos": [PANTALLA, PANTALLA]}, 409, "productos 2 serie: TP55-00001"),
-        ({"productos": [PANTALLA | {"serie": "LN14-48207"}]}, 409, "productos 1 serie: LN14-48207"),
+        ({"productos": [PANTALLA, PANTALLA]}, 409, "productos 2 serie: TP55-00001 está repetida en esta factura"),
+        ({"productos": [PANTALLA | {"serie": "LN14-48207"}]}, 409, "productos 1 serie: LN14-48207 ya está en otra factura"),
         ({"factura": "FN-10482"}, 409, "factura: ya existe la FN-10482"),
     ],
 )
