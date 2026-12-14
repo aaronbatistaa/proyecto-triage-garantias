@@ -47,6 +47,7 @@ Una sola tabla, `reclamos`:
 | `producto`, `fecha_compra`, `descripcion` | Obligatorios. La fecha no puede ser futura |
 | `area` | `Hardware`, `Software`, `Garantía`, `Facturación`, o nulo hasta clasificar |
 | `urgencia` | `Baja`, `Media`, `Alta`, o nulo hasta clasificar |
+| `area_manual`, `urgencia_manual` | 1 si el valor lo puso una persona; 0 si no. La IA no cambia un valor manual |
 | `asignado_a` | Nombre del técnico, o nulo |
 | `estado` | `Pendiente`, `Asignado`, `Atendido`, `Descartado` |
 | `aplica_garantia` | 1, 0, o nulo hasta evaluar |
@@ -60,7 +61,7 @@ Una sola tabla, `reclamos`:
 
 `Hardware`: falla física. `Software`: falla de programa, configuración o firmware. `Facturación`: cobros, facturas o comprobantes. `Garantía`: disputa sobre cobertura, reemplazo o reembolso, no la falla en sí.
 
-Si la persona indica el área al crear el reclamo, la IA no la cambia.
+Si una persona indica o corrige el área o la urgencia, la IA no la cambia.
 
 ### Estados
 
@@ -68,12 +69,14 @@ Si la persona indica el área al crear el reclamo, la IA no la cambia.
 - `Pendiente` pasa a `Asignado` al asignar un técnico.
 - `Asignado` pasa a `Atendido` solo si hay `recomendacion_final`.
 - `Pendiente` y `Asignado` pueden pasar a `Descartado`.
-- `Atendido` y `Descartado` son finales: no admiten cambios.
+- `Atendido` y `Descartado` son finales: no admiten cambios, tampoco un triage.
+- Antes de un estado final, la persona puede editar `recomendacion_final`, `asignado_a`, `area` y `urgencia`. En `Asignado` se puede cambiar de técnico, pero no dejarlo vacío.
+- `cliente`, `producto`, `fecha_compra` y `descripcion` no se editan: si hay un error, se descarta y se crea otro reclamo.
 - Descartar es siempre un borrado lógico. `DELETE` cambia el estado y conserva la fila.
 
 ### Cobertura
 
-- El plazo es de 12 meses desde `fecha_compra`, con el último día incluido. Lo calcula el código.
+- El plazo es de 12 meses desde `fecha_compra`, con el último día incluido. Lo calcula el código comparando con la fecha local de creación del reclamo.
 - La IA evalúa solo si la falla está excluida por la política.
 - `aplica_garantia` es 1 solo si está vigente y la falla no está excluida.
 
@@ -88,7 +91,8 @@ Total, Pendientes, Asignados, Atendidos y Descartados, más reclamos por área. 
 3. n8n llama a `POST /api/reclamos/{id}/triage` y separa los casos de urgencia alta.
 4. Si n8n no está configurado o no responde, la app ejecuta el triage directamente.
 5. El triage recupera las secciones relevantes de la política, calcula la vigencia, consulta a Claude con una salida JSON validada y guarda la sugerencia.
-6. Si Claude no está disponible, usa el modo simulado y guarda `triage_origen = simulado`.
+6. Si falla Claude u Ollama, o la respuesta de Claude no cumple el formato, usa el modo simulado y guarda `triage_origen = simulado`. Este modo aplica reglas fijas por palabras clave y su texto empieza con `[Simulado]`.
+7. El triage se puede repetir y reemplaza la sugerencia anterior.
 
 La lógica vive en Python, donde se puede probar. n8n solo orquesta.
 
