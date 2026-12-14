@@ -6,6 +6,8 @@ Cómo se construye lo que piden [`business-rules.md`](business-rules.md) (`RN`) 
 
 Fecha: 2026-12-14.
 
+Es el primer diagrama de arquitectura del proyecto, hecho antes de programar. No hubo uno anterior: la descripción que aprobó el profesor era solo texto.
+
 ```mermaid
 flowchart LR
     persona(["Equipo de soporte"])
@@ -24,7 +26,7 @@ flowchart LR
         bd[("SQLite<br/>reclamos")]
         docs["politicas_garantia.md"]
         skill["SKILL.md<br/>evaluador-garantias"]
-        ollama["Ollama<br/>nomic-embed-text"]
+        ollama["Ollama<br/>bge-m3"]
     end
     claude["API de Claude"]
 
@@ -57,7 +59,7 @@ La app son seis módulos de Python y una página.
 | Pieza | Responsabilidad | No hace |
 |---|---|---|
 | `app/main.py` | Define los endpoints, valida el formato de lo que entra, traduce los errores a códigos HTTP, lanza el triage en segundo plano y sirve la página | Reglas de negocio ni SQL |
-| `app/reglas.py` | Reglas sin red ni base de datos: listas de valores, vigencia (RN-14), transiciones (RN-10 a RN-13, RN-20) y modo simulado (RN-30). También da la hora actual con `ahora()` | Leer ni guardar datos |
+| `app/reglas.py` | Reglas sin red ni base de datos: listas de valores, vigencia (RN-14), transiciones (RN-10 a RN-13, RN-20) y modo simulado (RN-30). También da la hora actual con `ahora()` y define la excepción `FallaIA` | Leer ni guardar datos |
 | `app/db.py` | Crea la tabla y hace todas las lecturas y escrituras. Cada cambio lee la fila, aplica las reglas y guarda en una sola transacción. Calcula las métricas (RN-23, RN-24) | Llamar a servicios |
 | `app/politica.py` | Divide la política por secciones, pide los embeddings a Ollama y devuelve las secciones relevantes | Decidir la cobertura |
 | `app/triage.py` | Avisa a n8n, consulta a Claude, valida su respuesta, recurre al modo simulado y entrega el resultado a `db.py` | Calcular fechas ni cambiar el estado |
@@ -66,7 +68,11 @@ La app son seis módulos de Python y una página.
 | `n8n/flujo-triage.json` | Recibe el aviso, pide el triage a la app y separa los casos de urgencia alta | Clasificar ni guardar datos |
 | `.claude/skills/evaluador-garantias/SKILL.md` | Instrucciones de evaluación para Claude. Es la única copia: la app la lee en cada triage | — |
 
-Dos detalles de la página: muestra los textos de las personas y de la IA con `textContent`, nunca como HTML, porque son texto libre; y al editar envía solo los campos que la persona cambió, porque enviar `area` o `urgencia` las marca como manuales (RN-07).
+Tres detalles de la página:
+
+- Muestra los textos de las personas y de la IA con `textContent`, nunca como HTML, porque son texto libre.
+- Al editar envía solo los campos que la persona cambió, porque enviar `area` o `urgencia` las marca como manuales (RN-07).
+- En la lista y en el detalle rotula `triage_origen` como "Origen del triage", no como origen del texto: una recomendación propuesta después por MCP no lo cambia (RN-19, RN-31).
 
 ## Carpetas
 
@@ -94,9 +100,23 @@ Dos detalles de la página: muestra los textos de las personas y de la IA con `t
 ├── .env.example                Variables sin secretos
 ├── pyproject.toml
 ├── uv.lock
+├── README.md                   Instalación y uso
+├── CHANGELOG.md                Historial de cambios
+├── constitution.md             Principios y decisiones; es la autoridad
 ├── data/reclamos.db            Se crea al iniciar; no se versiona
 ├── docs/
+│   ├── politicas_garantia.md   Fuente de la búsqueda
+│   ├── modelo_datos.md
+│   ├── evaluacion_rag.md       Medición de la búsqueda
+│   └── referencia/             Enunciado y descripción inicial
 └── specs/
+    ├── outcome.md
+    ├── business-rules.md
+    ├── acceptance-criteria.md
+    ├── architecture.md
+    ├── api.md
+    ├── ai-log.md               Registro del trabajo con agentes
+    └── prompts/                Prompts enviados a cada agente
 ```
 
 ## Flujo de creación y triage
@@ -151,27 +171,22 @@ Es una sola función, `triage.ejecutar_triage(id)`. La usan n8n, el respaldo dir
 2. Calcula la vigencia con `fecha_compra` y la fecha local de `created_at` (RN-14).
 3. `politica.py` busca las secciones relevantes (ver [Búsqueda en la política](#búsqueda-en-la-política)).
 4. Llama a Claude con `SKILL.md` como instrucciones y con la descripción, la vigencia y las secciones como datos. Pide la salida en JSON con el esquema de [`api.md`](api.md#respuesta-de-claude).
-5. Valida la respuesta (RN-27) y calcula `aplica_garantia` en código (RN-16).
-6. Si algo de los pasos 3 a 5 falla, arma la sugerencia con el modo simulado (RN-29 a RN-31).
-7. Guarda en una transacción que **vuelve a leer la fila**. En ese momento comprueba que el reclamo no esté en un estado final (RN-28), respeta los valores manuales (RN-07) y, si el resultado es simulado y ya hay una sugerencia de Claude, conserva la anterior (RN-28).
+5. Valida la respuesta, incluida la cita contra las secciones enviadas (RN-27), y calcula `aplica_garantia` en código (RN-16).
+6. Si los pasos 3 a 5 lanzan `FallaIA`, anota el motivo en el log y marca el resultado como simulado (RN-29). Cualquier otro error no se captura aquí (ver [Cuando algo falla](#cuando-algo-falla)).
+7. Guarda en una transacción que **vuelve a leer la fila**. En ese momento comprueba que el reclamo no esté en un estado final (RN-28), respeta los valores manuales (RN-07) y, si el resultado es simulado y ya hay una sugerencia de Claude, conserva la anterior (RN-28). Si no la hay, arma aquí la sugerencia simulada (RN-30, RN-31).
 
 El paso 7 vuelve a leer porque el triage tarda varios segundos y una persona puede editar o descartar el reclamo mientras tanto.
+
+La sugerencia simulada se arma dentro de esa misma transacción, con la fila recién leída. Primero se fijan el área y la urgencia que quedarán guardadas: la manual si existe o, si no, la de las tablas de RN-30. Con ellas se arman la cita y el texto. Así, si la persona cambia el área durante el triage, la sugerencia ya usa la nueva; y si lo intenta justo mientras se guarda, su edición espera a que termine. Es posible porque `reglas.simular(reclamo, vigente)` no usa la red y tarda muy poco. Una edición hecha después del triage no recalcula la cita: para eso se repite el triage.
 
 ### Búsqueda en la política
 
 1. El documento se divide por sus títulos `##`: hoy son 11 secciones.
-2. "Plazo de la garantía" y "Defectos cubiertos" van siempre, porque son la base de cualquier evaluación de cobertura.
-3. Del resto se añaden las 4 más parecidas a la descripción. La similitud de una sección es la de su oración más parecida, y cada oración se envía a Ollama como `Título: oración`. Se compara por oración porque una sección mezcla varias ideas y un reclamo suele tener una sola.
+2. Ollama convierte en vectores la descripción y cada sección completa, con su título, usando `bge-m3`.
+3. Se eligen las 6 secciones más parecidas a la descripción, por similitud coseno.
+4. Si el producto no está vigente, el triage añade "Plazo de la garantía" cuando no está entre las 6. La descripción del problema casi nunca habla del plazo, y sin esa sección Claude no podría citarla.
 
-Esto se midió el 2026-12-14 con `nomic-embed-text` y 26 descripciones escritas para la prueba, cada una con la sección que se esperaba recuperar:
-
-| Variante | Sección esperada entre las 6 enviadas |
-|---|---|
-| Sección completa | 24 de 26. Falla "Me cobraron dos veces", un ejemplo de los criterios de aceptación |
-| Por oración, con los prefijos `search_query:` y `search_document:` | 24 de 26. Falla el mismo ejemplo |
-| **Por oración, sin prefijos** | 24 de 26. Fallan "Me negaron la garantía y no estoy de acuerdo" y "Le cambiaron la pantalla en una tienda del barrio" |
-
-El modelo de embeddings es pequeño y no rinde igual en español, así que a veces falta una sección útil. Claude solo puede citar lo que recibe, y una persona revisa la sugerencia.
+Claude solo puede citar una de las secciones que recibió (RN-27). La elección del modelo y de las 6 secciones se midió con 36 frases: ver [`evaluacion_rag.md`](../docs/evaluacion_rag.md).
 
 ## Cuando algo falla
 
@@ -183,18 +198,36 @@ El reclamo ya está guardado antes de que intervenga cualquier servicio, así qu
 | n8n apagado, con error o sin respuesta en 60 s | Lo anota en el log y ejecuta el triage directamente | La sugerencia tarda más | CA-37 |
 | n8n responde, pero no hizo el triage | Lo detecta al leer el reclamo y lo ejecuta | Nada distinto | CA-37 |
 | Ollama apagado, sin el modelo o sin respuesta en 10 s | No llama a Claude; usa el modo simulado | Sugerencia marcada como simulada | CA-40 |
-| Falta la clave de Claude | Usa el modo simulado sin intentar la llamada | Igual | CA-38 |
+| Falta la clave de Claude | `consultar_claude` lanza `FallaIA` sin crear el cliente; usa el modo simulado | Igual | CA-38 |
 | Claude da error, no responde en 40 s o rechaza la solicitud | Usa el modo simulado | Igual | CA-38 |
 | Claude responde algo inválido | Descarta toda la respuesta y usa el modo simulado | Igual | CA-39 |
 | Falla Ollama o Claude y ya había una sugerencia de Claude | Conserva la anterior | Aviso de que Claude no está disponible | CA-44 |
-| Error inesperado en el triage | Lo anota en el log; no guarda nada | El reclamo sin sugerencia, editable, con el botón "Ejecutar triage" | CA-43 |
-| La app se cierra durante un triage | Nada: la tarea se pierde y no se retoma sola | Igual que el caso anterior | — |
+| Error inesperado en el triage | Anota el error completo en el log y no guarda nada. `POST .../triage` responde 500 | El reclamo como estaba, editable, con el botón "Ejecutar triage" | CA-43 |
+| La app se cierra durante un triage | Nada: la tarea se pierde y no se retoma sola | El reclamo sin sugerencia, editable, con el botón "Ejecutar triage" | — |
 
 Los tiempos están elegidos para que un triage completo quepa en la espera de n8n: 10 s de Ollama más 40 s de Claude son menos que 60 s. Por eso el cliente de Claude va sin reintentos (`max_retries=0`): un reintento podría pasar del límite y la app lanzaría un segundo triage. Si aun así coinciden dos, no se daña nada: cada uno guarda en su propia transacción y se aplican las mismas comprobaciones del paso 7.
 
+### Qué cuenta como falla de la IA
+
+El modo simulado no puede ocultar un error de programación. Por eso hay una sola excepción propia, `reglas.FallaIA`, y `ejecutar_triage` captura solo esa. Se lanza con un motivo en estos casos, los de RN-29:
+
+| Dónde | Causa |
+|---|---|
+| `triage.consultar_claude` | `ANTHROPIC_API_KEY` está vacía. Se comprueba antes de crear el cliente |
+| `triage.consultar_claude` | El SDK lanza `anthropic.APIError`: error de la API, sin conexión o tiempo agotado |
+| `triage.consultar_claude` | La respuesta fue rechazada por el modelo o quedó cortada (`stop_reason` distinto de `end_turn`) |
+| Validación en `triage.py` | La respuesta no es válida según RN-27 |
+| `politica.calcular_embeddings` | Ollama no responde, agota el tiempo o devuelve un error, por ejemplo porque falta el modelo |
+
+Cada vez que se captura, se anota una advertencia en el log con el número del reclamo y el motivo, también cuando se conserva una sugerencia anterior (RN-28). La clave nunca se escribe en el log.
+
+Cualquier otra excepción sigue la fila "Error inesperado": no activa el modo simulado.
+
 ## Variables de entorno
 
-Van en `.env`, que no se versiona; `.env.example` muestra los nombres. La app y el servidor MCP se inician con `uv run --env-file .env`, así que no hace falta otra dependencia para leerlas.
+Antes de iniciar hay que descargar el modelo de embeddings una vez, con `ollama pull bge-m3` (1,2 GB).
+
+Las variables van en `.env`, que no se versiona; `.env.example` muestra los nombres. La app y el servidor MCP se inician con `uv run --env-file .env`, así que no hace falta otra dependencia para leerlas.
 
 | Variable | Por defecto | Uso |
 |---|---|---|
@@ -213,8 +246,8 @@ Todo lo externo pasa por cuatro funciones normales. No hay interfaces ni clases 
 
 | Función | Devuelve | En las pruebas |
 |---|---|---|
-| `triage.consultar_claude(instrucciones, mensaje)` | El texto de la respuesta, sin validar | Un JSON fijo, un texto inválido o una excepción |
-| `politica.calcular_embeddings(textos)` | Una lista de vectores | Vectores fijos o una excepción |
+| `triage.consultar_claude(instrucciones, mensaje)` | El texto de la respuesta, sin validar; lanza `FallaIA` si no la consigue | Un JSON fijo, un texto inválido, `FallaIA` u otra excepción |
+| `politica.calcular_embeddings(textos)` | Una lista de vectores; lanza `FallaIA` si Ollama falla | Vectores fijos, `FallaIA` u otra excepción |
 | `triage.avisar_n8n(reclamo_id)` | Nada; lanza una excepción si falla | Ejecuta el triage, no hace nada o falla |
 | `reglas.ahora()` | Fecha y hora local con zona | La fecha que pide el criterio |
 
@@ -222,7 +255,9 @@ Reglas para que funcione:
 
 - Estas funciones se llaman siempre a través de su módulo, por ejemplo `politica.calcular_embeddings(...)`. Con `from app.politica import calcular_embeddings`, el reemplazo no tendría efecto.
 - `consultar_claude` devuelve texto sin validar para que las pruebas cubran también la validación (CA-39).
-- Una fixture automática deja las cuatro con un reemplazo seguro y usa una base temporal. Así, una prueba que olvide sustituirlas tampoco llama a un servicio real.
+- Una fixture automática deja las cuatro con un reemplazo seguro, vacía `ANTHROPIC_API_KEY` y usa una base temporal. Así, una prueba que olvide sustituirlas tampoco llama a un servicio real.
+- **CA-38 usa la función real `consultar_claude`**, para probar que traduce los fallos a `FallaIA`. Con la clave vacía, la prueba comprueba además que no se crea el cliente. Para el error y la falta de respuesta, pone una clave falsa y reemplaza `anthropic.Anthropic` por un cliente que lanza el error del SDK.
+- Otra prueba hace que `consultar_claude` lance un error cualquiera, como `TypeError`, y comprueba que no se guarda nada simulado.
 - `TestClient` espera a que terminen las tareas en segundo plano. Es útil para casi todas las pruebas, pero CA-30 necesita un servidor `uvicorn` real en un puerto libre para medir que la respuesta llega antes que el triage.
 
 ## Decisiones
@@ -237,9 +272,14 @@ Reglas para que funcione:
 | La página pregunta cada 2 s | WebSocket o eventos del servidor | Es una consulta simple a un endpoint que ya existe |
 | Una conexión por operación, y `BEGIN IMMEDIATE` al escribir | Una conexión global compartida | El triage, la página y el servidor MCP pueden escribir a la vez; así cada cambio lee y guarda sin que otro se meta en medio |
 | Funciones reemplazables con `monkeypatch` | Clases abstractas o inyección de dependencias | Mismo resultado con menos piezas |
-| Salida JSON con esquema, y además validación en código | Confiar solo en el esquema | El esquema no garantiza que la sección citada exista ni que el texto no esté vacío |
-| Claude recibe seis secciones | Enviar la política completa | La política actual cabría entera, pero la constitución pide RAG y así funciona igual si el documento crece |
-| Calcular los embeddings en cada triage | Guardarlos en caché o en una base vectorial | Son 35 oraciones cortas y Ollama tarda menos de un segundo; sin caché no hay nada que invalidar si cambia la política |
+| Salida JSON con esquema, y además validación en código | Confiar solo en el esquema | El esquema ya limita la cita a los títulos enviados, pero no garantiza un texto con contenido, y en las pruebas la respuesta no pasa por él |
+| API de Claude para evaluar y redactar | Un LLM local o gratuito, como decía la descripción inicial ("IA local/gratuita") | La tarea pide entender español libre, aplicar criterios, redactar y devolver un JSON exacto, y los LLM que caben en una computadora personal son mucho más pequeños. No se midió un LLM local en este proyecto. El costo es que necesita clave, internet y pago por uso; sin ellos queda el modo simulado. El enunciado permite combinar IA local y en la nube |
+| Embeddings locales con Ollama | Un servicio de embeddings en la nube | Comparar textos es una tarea más simple: un modelo local encontró la sección esperada en las 36 frases de la medición, sin clave ni costo por uso. Además, Claude no ofrece embeddings, así que haría falta otro proveedor |
+| `bge-m3` como modelo de embeddings | `nomic-embed-text`, el elegido al principio; `embeddinggemma` | Es multilingüe y acertó más con una búsqueda más simple. `embeddinggemma` no cargó en Ollama 0.40.19. El costo es una descarga de 1,2 GB en vez de 274 MB ([medición](../docs/evaluacion_rag.md)) |
+| Comparar por sección completa | Comparar por oración, con dos secciones fijas | Era más difícil de explicar y solo hacía falta para compensar a `nomic-embed-text` |
+| Una excepción propia, `FallaIA` | Capturar cualquier error y pasar al modo simulado | Un error de programación quedaría oculto detrás de una sugerencia simulada |
+| Claude recibe las 6 secciones más parecidas | Enviar la política completa | La política actual cabría entera, pero la constitución pide RAG y así funciona igual si el documento crece |
+| Calcular los embeddings en cada triage | Guardarlos en caché o en una base vectorial | Son 12 textos cortos y Ollama tarda unos 0,2 s, o menos de 1 s si debe cargar el modelo; sin caché no hay nada que invalidar si cambia la política |
 | El servidor MCP usa `db.py` directamente | Que llame a la API HTTP | Funciona con la app cerrada y aplica las mismas reglas |
 | Esfuerzo `low` en la llamada a Claude | El valor por defecto del modelo, `medium` | Es una clasificación corta y debe terminar en menos de 40 s. Se revisa si CA-35 no se cumple |
 | Chart.js guardado en el repo | Cargarlo desde un CDN | La gráfica funciona sin internet durante la demo |

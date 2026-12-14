@@ -55,7 +55,7 @@ Todos tienen la misma forma, con un texto en español que explica el motivo:
 | 404 | El reclamo no existe (RN-22) |
 | 409 | Los datos son válidos, pero el estado del reclamo no permite la operación (RN-11 a RN-13, RN-28) |
 | 422 | Los datos son inválidos: falta un campo, sobra uno, el valor no se acepta o el JSON está mal formado. El texto nombra el campo |
-| 500 | Error inesperado. No se guarda nada |
+| 500 | Error inesperado. No se guarda nada y el detalle queda en el log |
 
 Se comprueban en este orden: 422, 404, 409. Por defecto, FastAPI devuelve el 422 como una lista en inglés; la app lo convierte a esta forma.
 
@@ -224,9 +224,9 @@ El ejemplo está abreviado: `reclamo` trae los 18 campos.
 | Sugerencia simulada guardada | `simulado` | `null` |
 | Claude u Ollama fallaron y se conservó la sugerencia anterior de Claude | `claude` | `"Claude no está disponible. Se conservó la sugerencia anterior."` |
 
-Una sugerencia simulada, con `recomendacion_ia` de ejemplo: `"[Simulado] Área Hardware, urgencia Media. La garantía cubre el producto según «Defectos cubiertos». Una persona debe revisar el caso."`
+Una sugerencia simulada, con `recomendacion_ia` de ejemplo: `"[Simulado] Área Hardware, urgencia Media. La garantía cubre el producto según «Defectos cubiertos». Una persona debe revisar el caso."`. El área y la urgencia del texto son las que quedan guardadas, también si son manuales (RN-30).
 
-**Errores:** 404; 409 si el reclamo está en un estado final, o si llegó a uno mientras el triage corría. En ese caso no se guarda nada. Un fallo de Claude u Ollama no es un error de este endpoint.
+**Errores:** 404; 409 si el reclamo está en un estado final, o si llegó a uno mientras el triage corría. En ese caso no se guarda nada. Los fallos de Claude u Ollama que describe RN-29 no son un error de este endpoint: responde 200 y el motivo queda en el log. Cualquier otro error es un 500 y no activa el modo simulado.
 
 **Reglas:** RN-07, RN-12, RN-14 a RN-17, RN-22, RN-27 a RN-31.
 
@@ -295,7 +295,7 @@ Formato que se le pide a Claude con `output_config.format` y que la app valida (
 | `area` | Es una de las cuatro áreas (RN-06) |
 | `urgencia` | Es `Baja`, `Media` o `Alta` (RN-08) |
 | `excluida` | Es `true` o `false` (RN-15) |
-| `politica_citada` | Es el título exacto de una sección de la política (RN-17) |
+| `politica_citada` | Es el título exacto de una de las secciones enviadas a Claude en esa consulta (RN-17, RN-27). El esquema ya lista solo esos títulos |
 | `recomendacion` | Es un texto no vacío; se guarda en `recomendacion_ia` (RN-17) |
 
 No hay campos opcionales ni adicionales. Si algo no cumple, o la respuesta quedó cortada o fue rechazada por el modelo, se descarta completa (RN-29). Claude no devuelve `aplica_garantia`: lo calcula el código con `excluida` y la vigencia (RN-16).
@@ -306,7 +306,7 @@ El servidor corre por `stdio` y se registra en `.mcp.json`. Trabaja sobre la mis
 
 ### `buscar_politica`
 
-Devuelve las secciones que recibiría Claude en un triage con ese texto: las dos fijas y las cuatro más parecidas, ordenadas por similitud.
+Devuelve las 6 secciones más parecidas al texto, de mayor a menor similitud. Es la misma búsqueda del triage; este añade además "Plazo de la garantía" si el producto no está vigente.
 
 | Parámetro | Tipo | Valor |
 |---|---|---|
@@ -317,12 +317,12 @@ Devuelve las secciones que recibiría Claude en un triage con ese texto: las dos
   {
     "seccion": "Exclusión por líquidos y humedad",
     "texto": "La garantía no cubre daños causados por líquidos, derrames o humedad. [...]",
-    "similitud": 0.71
+    "similitud": 0.37
   }
 ]
 ```
 
-El ejemplo muestra una de las seis secciones, con un valor de similitud ilustrativo.
+El ejemplo muestra una de las 6 secciones para la consulta "Se mojó y no enciende".
 
 **Errores:** consulta vacía; Ollama no disponible.
 
@@ -350,7 +350,7 @@ Devuelve [el reclamo](#el-reclamo). **Errores:** no existe. **Reglas:** RN-21, R
 | `id` | Entero | Número del reclamo |
 | `texto` | Texto | No vacío |
 
-Guarda el texto en `recomendacion_ia`, actualiza `updated_at` y devuelve el reclamo. No cambia nada más. Funciona también si el reclamo aún no tiene triage.
+Guarda el texto en `recomendacion_ia`, actualiza `updated_at` y devuelve el reclamo. No cambia nada más: `triage_origen` sigue describiendo el último triage, no este texto (RN-31). Funciona también si el reclamo aún no tiene triage.
 
 **Errores:** no existe; está en un estado final; texto vacío. **Reglas:** RN-12, RN-17, RN-19, RN-22.
 
@@ -373,6 +373,6 @@ Guarda el texto en `recomendacion_ia`, actualiza `updated_at` y devuelve el recl
 | CA-35 | `POST .../triage` con la API real, a mano |
 | CA-36, CA-37 | `POST /api/reclamos` y el webhook de n8n |
 | CA-38 a CA-41 | `POST .../triage`, con Claude u Ollama controlados |
-| CA-42 | `triage_origen` en la lista y el detalle, y la página |
+| CA-42 | `triage_origen` en la lista y el detalle, y la página, que lo rotula "Origen del triage" |
 | CA-43 | `POST /api/reclamos` y `PATCH` |
 | CA-44 | `POST .../triage` y su `aviso` |
