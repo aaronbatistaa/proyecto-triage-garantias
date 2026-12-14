@@ -1,0 +1,85 @@
+{
+  "name": "Triage de reclamos",
+  "nodes": [
+    {
+      "name": "Recibir el aviso",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "triage-reclamo",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "name": "Pedir el triage",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [220, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.body.triage_url }}",
+        "options": {}
+      }
+    },
+    {
+      "name": "¿Urgencia alta?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [440, 0],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ $json.reclamo.urgencia }}",
+              "operator": { "type": "string", "operation": "equals" },
+              "rightValue": "Alta"
+            }
+          ],
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 }
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Prioridad alta",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [660, -100],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"reclamo_id\": {{ $json.reclamo.id }}, \"prioridad\": \"alta\" }",
+        "options": { "responseCode": 200 }
+      }
+    },
+    {
+      "name": "Prioridad normal",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [660, 100],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"reclamo_id\": {{ $json.reclamo.id }}, \"prioridad\": \"normal\" }",
+        "options": { "responseCode": 200 }
+      }
+    }
+  ],
+  "connections": {
+    "Recibir el aviso": {
+      "main": [[{ "node": "Pedir el triage", "type": "main", "index": 0 }]]
+    },
+    "Pedir el triage": {
+      "main": [[{ "node": "¿Urgencia alta?", "type": "main", "index": 0 }]]
+    },
+    "¿Urgencia alta?": {
+      "main": [
+        [{ "node": "Prioridad alta", "type": "main", "index": 0 }],
+        [{ "node": "Prioridad normal", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "settings": { "executionOrder": "v1" }
+}
