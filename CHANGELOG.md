@@ -1,0 +1,90 @@
+# Historial de cambios
+
+Cada entrega es una rama que se une a `main` con un PR. De la más reciente a la más antigua; todas son del 2026-12-14. Quién hizo cada una y cómo se revisó está en el [`ai-log`](specs/ai-log.md).
+
+## Documentación final · Issue [#9](https://github.com/aaronbatistaa/proyecto-triage-garantias/issues/9)
+
+- `README.md`, este historial y el registro del desarrollo con IA.
+- Diagrama de la arquitectura final y sus diferencias con la inicial.
+
+## Pruebas de integración y CI · [PR #16](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/16) · Issue [#8](https://github.com/aaronbatistaa/proyecto-triage-garantias/issues/8)
+
+**Agregado**
+- Recorridos completos con la app en un servidor real: la demo, el paso por n8n, la caída de cada servicio, una persona que decide durante el triage, y la API y MCP sobre la misma base.
+- CI que ejecuta la suite en cada PR y en cada push a `main`.
+- Tabla que relaciona los 44 criterios con sus pruebas, en [`docs/cobertura_criterios.md`](docs/cobertura_criterios.md).
+
+**Cambiado**
+- Las pruebas se separan en `tests/unit` y `tests/integration`.
+
+**Corregido en la revisión**
+- La CI falla si `uv.lock` no corresponde a `pyproject.toml`.
+- Pruebas nuevas o más estrictas para cuatro errores que la suite no detectaba.
+- La prueba del límite de 40 triages ya no acepta un bloqueo con menos.
+
+**Límite conocido**
+- Con 40 triages a la vez, la app deja de responder hasta que termina alguno.
+
+## Evidencia con Claude real · [`2b54fb4`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/2b54fb4) y [`5f473f8`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/5f473f8)
+
+- Resultado de 10 casos con la API real, en [`docs/prueba_claude.md`](docs/prueba_claude.md).
+- Capturas con sugerencias reales en lugar de los textos de ejemplo.
+
+## Servidor MCP y flujo de n8n · [PR #14](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/14) · Issues [#6](https://github.com/aaronbatistaa/proyecto-triage-garantias/issues/6) y [#7](https://github.com/aaronbatistaa/proyecto-triage-garantias/issues/7)
+
+**Agregado**
+- Servidor MCP con cuatro herramientas: buscar en la política, listar y obtener reclamos, y proponer una recomendación.
+- Flujo de n8n que pide el triage y separa los casos de urgencia alta.
+- La búsqueda en la política informa la similitud de cada sección.
+
+**Corregido en la revisión**
+- MCP rechaza los argumentos que no existen, en vez de ignorarlos.
+- Un `id` que no es entero da el mismo error que la API.
+- El servidor avisa al asistente que los textos de los reclamos son datos, no órdenes.
+- Una prueba compara los parámetros de los nodos de n8n con la spec.
+
+## Página web · [PR #13](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/13) · Issue [#5](https://github.com/aaronbatistaa/proyecto-triage-garantias/issues/5)
+
+**Agregado**
+- Dashboard con indicadores y gráfica por área, lista con filtros, formulario y detalle.
+- La sugerencia de la IA y la decisión de la persona van en paneles separados, y lo simulado se identifica.
+
+**Corregido en la revisión**
+- Atender pide confirmación y muestra la recomendación que se guardará. Antes, un doble clic en "Asignar" cerraba el reclamo.
+- El detalle se actualiza al volver a la pestaña.
+- No se pierde texto sin guardar, y "Cancelar" vacía el formulario.
+- Los botones se reactivan después de un fallo y el foco del teclado no se pierde.
+- La lista no se desborda en el teléfono.
+
+## Triage con IA · [PR #12](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/12) · Issue [#4](https://github.com/aaronbatistaa/proyecto-triage-garantias/issues/4)
+
+**Agregado**
+- Búsqueda en la política con embeddings de Ollama (RAG).
+- Skill `evaluador-garantias`, consulta a Claude y validación de su respuesta.
+- Modo simulado si falta la clave o falla Claude u Ollama.
+- Triage en segundo plano al crear un reclamo, con aviso a n8n y respaldo directo.
+
+**Corregido en la revisión**
+- Una respuesta ilegible de Claude u Ollama activa el modo simulado. Antes daba un error 500.
+- La Skill aclara que un cobro duplicado se corrige aunque la garantía esté vencida.
+
+## CRUD de reclamos y métricas · [PR #11](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/11) · Issue [#3](https://github.com/aaronbatistaa/proyecto-triage-garantias/issues/3)
+
+**Agregado**
+- API para crear, listar, obtener, actualizar y descartar reclamos, y para ver las métricas.
+- Tabla `reclamos` en SQLite, con restricciones que rechazan datos inválidos.
+- Reglas de fecha de compra, plazo de garantía y cambios de estado.
+
+**Corregido en la revisión**
+- Dos pruebas, la de los indicadores y la de la hora local, que no detectaban el error que debían detectar.
+
+## Specs, arquitectura y modelo de datos · [PR #10](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/10) · Issues [#1](https://github.com/aaronbatistaa/proyecto-triage-garantias/issues/1) y [#2](https://github.com/aaronbatistaa/proyecto-triage-garantias/issues/2)
+
+**Agregado**
+- Constitución, resultado esperado, 31 reglas de negocio, 44 criterios de aceptación y política de garantía ficticia.
+- Arquitectura inicial, contrato de la API y modelo de datos.
+
+**Corregido en la revisión**
+- El modelo de embeddings pasó de `nomic-embed-text` a `bge-m3`, con una búsqueda más simple.
+- Claude solo puede citar las secciones de la política que recibió.
+- El modo simulado se usa solo si falla la IA, para no ocultar errores de programación.
