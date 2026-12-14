@@ -141,7 +141,7 @@ Se publica un contenedor con la app y Ollama. Publicada, la app no arranca sin l
    |---|---|
    | `CLERK_PUBLISHABLE_KEY` y `CLERK_SECRET_KEY` | Las de tu aplicación de Clerk. Obligatorias |
    | `ANTHROPIC_API_KEY` | Tu clave de Claude. Sin ella, el triage es simulado |
-   | `DATOS_DE_EJEMPLO` | Opcional. Con `1`, carga 23 reclamos ficticios si no hay ninguno |
+   | `DATOS_DE_EJEMPLO` | Opcional. Con `1`, carga 23 reclamos ficticios si no hay ninguno. Crea antes los usuarios: cada reclamo se asigna al técnico que se llame igual (`Luis Gómez`, `Marta Ríos` e `Iris Castillo`) |
 
 5. En la configuración de red del servicio, genera un dominio público.
 6. En la configuración del proyecto de Railway, crea un token de proyecto. Guárdalo en GitHub como secreto de Actions, con el nombre `RAILWAY_TOKEN`.
@@ -237,7 +237,7 @@ El servidor no lee `.env`. Si cambias `DB_PATH` u `OLLAMA_URL`, añade `--env-fi
 
 - Sin las claves de Clerk, cualquiera que abra `/equipo` en esa computadora entra como supervisor. Por eso ahí la app solo responde en `127.0.0.1`.
 - Con inicio de sesión, el portal necesita internet y depende de Clerk. La app lee hasta 100 usuarios.
-- Los reclamos asignados sin inicio de sesión, incluidos los de ejemplo, guardan solo el nombre del técnico. Ningún técnico los ve hasta que el supervisor se los asigna de la lista.
+- Los reclamos asignados sin inicio de sesión guardan solo el nombre del técnico, igual que los de ejemplo si nadie se llama así. Ningún técnico los ve hasta que el supervisor se los asigna de la lista.
 - La página pública no limita los intentos: nada impide probar cédulas y facturas hasta acertar.
 - Publicada, corre una sola copia de la app, porque la base es un archivo SQLite.
 - La cédula, la factura y la serie evitan que alguien reclame solo con saber un nombre, o con un producto que no está en su factura. Quien tenga los tres datos de otra persona sí podría hacerlo.

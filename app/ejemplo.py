@@ -2,6 +2,7 @@
 
     uv run python -m app.ejemplo
 
+Si la app tiene usuarios, cada reclamo queda asignado al técnico que se llame igual que en la tabla.
 No llama a Claude ni a n8n: todos los triages quedan marcados como "simulado". Si la base ya tiene
 reclamos, no hace nada.
 """
@@ -9,7 +10,7 @@ reclamos, no hace nada.
 import sys
 from datetime import datetime, time, timedelta
 
-from app import db, reglas
+from app import db, personas, reglas
 
 # (días atrás, número de serie, falla, técnico, estado en que quedó, horas hasta cerrarlo)
 RECLAMOS = [
@@ -44,6 +45,7 @@ def cargar() -> int:
     if db.listar():
         raise SystemExit("La base ya tiene reclamos. Para usar el ejemplo, indica otra con DB_PATH.")
     compras = {p["serie"]: (f["cedula"], f["factura"]) for f in db.listar_facturas() for p in f["productos"]}
+    ids = {tecnico.nombre: tecnico.id for tecnico in personas.tecnicos() or []}
     reloj = reglas.ahora
     hoy = reloj()
     for i, (dias, serie, falla, tecnico, estado, horas) in enumerate(RECLAMOS):
@@ -55,7 +57,7 @@ def cargar() -> int:
         reclamo = db.obtener(id)
         db.guardar_triage(id, reglas.esta_vigente(reclamo["tipo"], reclamo["fecha_compra"], reclamo["created_at"]), None)
         if tecnico:
-            db.actualizar(id, {"asignado_a": tecnico})
+            db.actualizar(id, {"asignado_a": tecnico, "tecnico_id": ids.get(tecnico)})
         if horas:
             momento = min(hora + timedelta(hours=horas), hoy)
             final = {"recomendacion_final": "Caso revisado."} if estado == "Atendido" else {}

@@ -171,6 +171,15 @@ def test_ca58_el_tecnico_atiende_su_caso(api):
     assert api.patch("/api/reclamos/1", json={"area": "Software"}, headers=ANA).status_code == 409
 
 
+def test_rn40_los_reclamos_de_ejemplo_son_del_tecnico_que_se_llama_igual(usuarios, monkeypatch):
+    monkeypatch.setenv("DATOS_DE_EJEMPLO", "1")
+    with TestClient(app) as cliente:
+        de_luis = cliente.get("/api/reclamos", headers=LUIS).json()
+        todos = cliente.get("/api/reclamos", headers=ANA).json()
+    assert de_luis and de_luis == [r for r in todos if r["asignado_a"] == "Luis Gómez"]
+    assert {r["tecnico_id"] for r in todos if r["asignado_a"] == "Marta Ríos"} == {None}  # No tiene usuario.
+
+
 @pytest.mark.parametrize("cambio", [{"asignado_a": "iris"}, {"asignado_a": "luis"}, {"estado": "Descartado"}, {"estado": "Descartado", "area": "Software"}])
 def test_ca59_el_tecnico_no_asigna_ni_descarta(api, cambio):
     antes = api.get("/api/reclamos/1", headers=ANA).json()
