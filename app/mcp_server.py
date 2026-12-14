@@ -44,6 +44,11 @@ servidor = Servidor(
 )
 
 
+def sin_identidad(reclamo: dict) -> dict[str, Any]:
+    """RN-32: lo que sale por aquí lo lee un asistente de IA, que no necesita saber quién reclama."""
+    return {campo: valor for campo, valor in reclamo.items() if campo not in ("cedula", "factura")}
+
+
 # El SDK describe cada herramienta al cliente con su nombre, su docstring y los tipos de sus parámetros y su resultado.
 
 
@@ -56,21 +61,21 @@ def buscar_politica(consulta: Texto) -> list[dict[str, Any]]:
 @servidor.tool()
 def listar_reclamos(estado: reglas.Estado | None = None, area: reglas.Area | None = None) -> list[dict[str, Any]]:
     """Lista los reclamos, del más reciente al más antiguo. Se puede filtrar por estado, por área o por ambos."""
-    return db.listar(estado, area)
+    return [sin_identidad(reclamo) for reclamo in db.listar(estado, area)]
 
 
 @servidor.tool()
 def obtener_reclamo(id: int) -> dict[str, Any]:
-    """Muestra todos los datos de un reclamo."""
-    return db.obtener(id)
+    """Muestra los datos de un reclamo, sin la cédula ni la factura de la persona."""
+    return sin_identidad(db.obtener(id))
 
 
 @servidor.tool()
 def proponer_recomendacion(id: int, texto: Texto) -> dict[str, Any]:
     """Guarda el texto como recomendación de la IA. La recomendación final y el estado los decide una persona."""
-    return db.proponer_recomendacion(id, texto)
+    return sin_identidad(db.proponer_recomendacion(id, texto))
 
 
 if __name__ == "__main__":
-    db.crear_tabla()  # Por si la app todavía no se inició nunca.
+    db.crear_tablas()  # Por si la app todavía no se inició nunca.
     servidor.run()  # Sin argumentos, el transporte es stdio.

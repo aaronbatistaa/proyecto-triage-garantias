@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from app import politica, reglas, triage
+from app import db, politica, reglas, triage
 
 
 class Reloj:
@@ -68,6 +68,21 @@ def claude(monkeypatch):
     for variable in ("ANTHROPIC_API_KEY", "N8N_WEBHOOK_URL"):
         monkeypatch.setenv(variable, "")
     return claude
+
+
+@pytest.fixture
+def comprar(base_temporal):
+    """Agrega una compra y devuelve lo que escribiría el cliente para reclamarla."""
+
+    def agregar(fecha_compra, factura="FN-20000", cedula="8-000-2000", producto="Laptop N14"):
+        db.crear_tablas()
+        con = sqlite3.connect(base_temporal)
+        with con:
+            con.execute("INSERT INTO compras VALUES (?, ?, ?, ?)", (factura, cedula, producto, fecha_compra))
+        con.close()
+        return {"cedula": cedula, "factura": factura}
+
+    return agregar
 
 
 @pytest.fixture

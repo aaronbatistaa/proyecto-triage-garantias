@@ -13,9 +13,8 @@ from app import db, politica, reglas, triage
 from app.main import app
 
 VALIDO = {
-    "cliente": "Ana Pérez",
-    "producto": "Laptop N14",
-    "fecha_compra": "2026-03-10",
+    "cedula": "8-000-1001",
+    "factura": "FN-10482",
     "descripcion": "La pantalla parpadea",
 }
 CAMPOS_DEL_TRIAGE = ("area", "urgencia", "aplica_garantia", "politica_citada", "recomendacion_ia", "triage_origen")
@@ -30,9 +29,15 @@ def api():
 
 
 @pytest.fixture
-def sin_triage(api):
-    """Crea reclamos directamente en la base, para pedir el triage a mano."""
-    return lambda **datos: db.crear(VALIDO | datos)
+def sin_triage(api, comprar):
+    """Crea reclamos directamente en la base, para pedir el triage a mano. Con otra fecha, registra antes la compra."""
+
+    def crear(fecha_compra=None, area=None, **datos):
+        compra = comprar(fecha_compra) if fecha_compra else {}
+        reclamo = db.crear(**(VALIDO | compra | datos))
+        return db.actualizar(reclamo["id"], {"area": area}) if area else reclamo
+
+    return crear
 
 
 def pedir_triage(api, id=1):
@@ -55,6 +60,14 @@ def apagar_ollama(claude, monkeypatch):
 
 
 # Triage con Claude
+
+
+def test_ca45_claude_no_recibe_la_cedula_ni_la_factura(api, claude):
+    api.post("/api/reclamos", json=VALIDO)
+    (consulta,) = claude.consultas
+    assert VALIDO["descripcion"] in str(consulta)
+    assert VALIDO["cedula"] not in str(consulta)
+    assert VALIDO["factura"] not in str(consulta)
 
 
 def test_ca31_triage_con_claude(api, sin_triage, claude):
@@ -246,7 +259,6 @@ def test_ca30_crear_no_espera_al_triage(claude, monkeypatch):
             url = f"http://127.0.0.1:{enchufe.getsockname()[1]}/api/reclamos"
             creado = httpx2.post(url, json=VALIDO, timeout=5)
             assert creado.status_code == 201
-            assert creado.json()["triage_origen"] is None
             assert empezo.wait(5)  # El triage ya corre y todavía no terminó.
             assert httpx2.get(f"{url}/1", timeout=5).json()["triage_origen"] is None
             terminar.set()
@@ -429,9 +441,9 @@ def test_un_error_inesperado_al_crear_no_se_oculta(claude):
 
 def test_ca43_un_fallo_del_triage_no_pierde_el_reclamo(api, claude):
     claude.respuesta = TypeError("error inesperado")
-    creado = api.post("/api/reclamos", json=VALIDO)
-    assert creado.status_code == 201
-    assert db.obtener(1) == creado.json()
+    assert api.post("/api/reclamos", json=VALIDO).status_code == 201
+    reclamo = db.obtener(1)
+    assert (reclamo["estado"], reclamo["triage_origen"]) == ("Pendiente", None)
 
     cambios = {"area": "Hardware", "recomendacion_final": "Reparar", "asignado_a": "Luis Gómez"}
     assert api.patch("/api/reclamos/1", json=cambios).status_code == 200

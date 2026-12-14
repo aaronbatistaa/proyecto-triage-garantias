@@ -91,7 +91,8 @@ def test_si_la_app_se_cierra_durante_el_triage_el_reclamo_sigue_ahi(ollama, clau
 
         proceso = iniciar_la_app(enchufe)
         try:
-            assert http.get("/api/reclamos").json() == [creado]
+            (guardado,) = http.get("/api/reclamos").json()
+            assert (guardado["id"], guardado["estado"], guardado["triage_origen"]) == (creado["id"], "Pendiente", None)
             resultado = http.post(f"/api/reclamos/{creado['id']}/triage").json()
             assert resultado["reclamo"]["triage_origen"] == "claude"
         finally:
@@ -110,7 +111,7 @@ def test_rn25_crear_responde_aunque_haya_40_triages_en_curso(portal, claude_http
     portal.http.timeout = 5  # Menos que los 10 s tras los que el Claude falso contesta solo.
     try:
         for _ in range(40):
-            portal.crear()
+            assert portal.http.post("/api/reclamos", json=VALIDO).status_code == 201
     except httpx2.ReadTimeout:
         pytest.fail("La app dejó de responder antes de tener 40 triages en curso")
     # Solo este pedido puede dar el fallo conocido.

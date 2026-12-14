@@ -24,12 +24,18 @@ def recorrer(servidor_mcp, pasos):
     asyncio.run(conectar())
 
 
+def visto(reclamo):
+    """RN-32: el asistente ve lo mismo que la persona, menos la cédula y la factura."""
+    return {campo: valor for campo, valor in reclamo.items() if campo not in ("cedula", "factura")}
+
+
 def test_la_persona_y_el_asistente_ven_y_respetan_lo_mismo(portal, claude_http, servidor_mcp):
     async def pasos(usar):
         id = portal.crear()["id"]
         reclamo = portal.esperar_sugerencia(id)
-        assert await usar("obtener_reclamo", id=id) == reclamo
-        assert await usar("listar_reclamos") == portal.http.get("/api/reclamos").json() == [reclamo]
+        assert await usar("obtener_reclamo", id=id) == visto(reclamo)
+        assert portal.http.get("/api/reclamos").json() == [reclamo]
+        assert await usar("listar_reclamos") == [visto(reclamo)]
 
         # El asistente encuentra las mismas secciones que recibió Claude en el triage.
         encontradas = await usar("buscar_politica", consulta=reclamo["descripcion"])
@@ -38,14 +44,14 @@ def test_la_persona_y_el_asistente_ven_y_respetan_lo_mismo(portal, claude_http, 
 
         # Propone, la persona lo ve y decide otra cosa.
         propuesto = await usar("proponer_recomendacion", id=id, texto="Reemplazar el cable de video")
-        assert propuesto == reclamo | {
+        assert propuesto == visto(reclamo) | {
             "recomendacion_ia": "Reemplazar el cable de video",
             "updated_at": propuesto["updated_at"],
         }
-        assert portal.ver(id) == propuesto
+        assert visto(portal.ver(id)) == propuesto
         portal.editar(id, asignado_a="Luis Gómez")
         atendido = portal.editar(id, recomendacion_final="Reemplazar la pantalla", estado="Atendido")
-        assert await usar("listar_reclamos", estado="Atendido", area="Hardware") == [atendido]
+        assert await usar("listar_reclamos", estado="Atendido", area="Hardware") == [visto(atendido)]
 
         # Cerrado para uno, cerrado para los dos, y con el mismo motivo.
         motivo = "El reclamo está Atendido y ya no admite cambios"
@@ -59,7 +65,8 @@ def test_la_persona_y_el_asistente_ven_y_respetan_lo_mismo(portal, claude_http, 
         ):
             respuesta = portal.http.request(metodo, f"/api/reclamos/{id}{ruta}", json=datos)
             assert (respuesta.status_code, respuesta.json()) == (409, {"detail": motivo})
-        assert await usar("obtener_reclamo", id=id) == portal.ver(id) == atendido
+        assert portal.ver(id) == atendido
+        assert await usar("obtener_reclamo", id=id) == visto(atendido)
 
     recorrer(servidor_mcp, pasos)
 

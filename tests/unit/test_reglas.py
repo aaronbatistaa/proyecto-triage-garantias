@@ -27,26 +27,30 @@ def test_ahora_es_la_hora_local_con_zona(zona_est5):
     assert abs(momento - datetime.now().astimezone()) < timedelta(seconds=5)
 
 
-# Fecha de compra
+# Cédula y factura
 
 
-def test_ca03_la_compra_de_hoy_es_valida():
-    assert reglas.validar_fecha_compra("2026-12-14") == "2026-12-14"
-
-
-def test_ca03_la_compra_de_manana_se_rechaza():
-    with pytest.raises(ValueError, match="no puede ser posterior a hoy"):
-        reglas.validar_fecha_compra("2026-12-15")
-
-
-# Las cuatro últimas son formatos que Python sabe leer, pero que no son AAAA-MM-DD.
 @pytest.mark.parametrize(
-    "texto",
-    ["2026-02-30", "10/03/2026", "", "20260310", "2026-W10-2", "2026-3-10", "2026-03-10T00:00:00"],
+    "cedula", ["8-000-1001", "13-1-1", "10-1234-123456", "PE-000-1005", "E-8-12345", "N-19-1234", "8AV-12-345", "1PI-1-23"]
 )
-def test_ca04_una_fecha_que_no_es_real_o_no_es_aaaa_mm_dd_se_rechaza(texto):
-    with pytest.raises(ValueError, match="AAAA-MM-DD"):
-        reglas.validar_fecha_compra(texto)
+def test_ca04_cedulas_con_formato_valido(cedula):
+    assert reglas.validar_cedula(cedula) == reglas.validar_cedula(cedula.lower()) == cedula
+
+
+@pytest.mark.parametrize(
+    "cedula",
+    ["80001001", "0-000-1001", "14-000-1001", "8-000", "8-000-1001-1", "8-000-1234567", "8 000 1001", "PEAV-1-1", "A-1-1", "8-٠٠٠-1001", "8-000-1001\n"],
+)
+def test_ca04_cedulas_con_formato_invalido(cedula):
+    with pytest.raises(ValueError, match="8-000-1001"):
+        reglas.validar_cedula(cedula)
+
+
+def test_ca04_formato_de_factura():
+    assert reglas.validar_factura("fn-10482") == "FN-10482"
+    for texto in ("10482", "FN10482", "FN-1048", "FN-104821", "FA-10482"):
+        with pytest.raises(ValueError, match="FN-10482"):
+            reglas.validar_factura(texto)
 
 
 # Vigencia (RN-14)
@@ -69,6 +73,11 @@ def test_vigencia(compra, creacion, vigente):
 def test_rn14_la_vigencia_usa_la_fecha_local_y_no_la_utc():
     # En UTC ya es 15 de diciembre, pero en el equipo sigue siendo el último día.
     assert reglas.esta_vigente("2025-12-14", "2026-12-14T22:15:00.000000-05:00") is True
+
+
+@pytest.mark.parametrize(("compra", "ultimo"), [("2026-03-10", "2027-03-10"), ("2024-02-29", "2025-02-28")])
+def test_rn14_ultimo_dia_cubierto(compra, ultimo):
+    assert reglas.ultimo_dia(compra).isoformat() == ultimo
 
 
 # Estados: la tabla de "Actualizar" en specs/api.md

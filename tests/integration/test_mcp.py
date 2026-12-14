@@ -13,11 +13,21 @@ from app.main import app
 
 RAIZ = Path(__file__).parents[2]
 VALIDO = {
-    "cliente": "Ana Pérez",
-    "producto": "Laptop N14",
-    "fecha_compra": "2026-03-10",
+    "cedula": "8-000-1001",
+    "factura": "FN-10482",
     "descripcion": "La pantalla parpadea",
 }
+
+def crear(area=None, **cambios):
+    """Crea el reclamo válido y, si se pide, le pone un área como lo haría una persona."""
+    reclamo = db.crear(**(VALIDO | cambios))
+    return db.actualizar(reclamo["id"], {"area": area}) if area else reclamo
+
+
+def visto(reclamo):
+    """CA-45: lo que el asistente recibe de un reclamo."""
+    return {campo: valor for campo, valor in reclamo.items() if campo not in ("cedula", "factura")}
+
 DE_CLAUDE = {
     "area": "Hardware",
     "urgencia": "Media",
@@ -30,7 +40,7 @@ DE_CLAUDE = {
 
 @pytest.fixture(autouse=True)
 def tabla():
-    db.crear_tabla()
+    db.crear_tablas()
 
 
 def usar(herramienta, **argumentos):
@@ -84,9 +94,9 @@ def test_buscar_politica_sin_ollama_informa_el_motivo(monkeypatch):
 
 
 def test_listar_reclamos_filtra_igual_que_la_api():
-    db.crear(VALIDO | {"area": "Hardware"})
-    db.crear(VALIDO | {"area": "Software"})
-    db.crear(VALIDO | {"area": "Hardware"})
+    crear(area="Hardware")
+    crear(area="Software")
+    crear(area="Hardware")
     db.actualizar(3, {"estado": "Descartado"})
 
     def ids(**filtros):
@@ -97,14 +107,28 @@ def test_listar_reclamos_filtra_igual_que_la_api():
     assert ids(area="Hardware") == [3, 1]
     assert ids(estado="Pendiente", area="Hardware") == [1]
     assert ids(estado="Atendido") == []
-    assert datos(usar("listar_reclamos")) == db.listar()  # Reclamos completos.
+    assert datos(usar("listar_reclamos")) == [visto(reclamo) for reclamo in db.listar()]
 
 
-def test_obtener_reclamo_devuelve_todos_sus_campos():
-    db.crear(VALIDO)
+def test_obtener_reclamo_devuelve_todos_sus_campos_menos_la_identidad():
+    crear()
     reclamo = db.guardar_triage(1, True, DE_CLAUDE)
-    assert datos(usar("obtener_reclamo", id=1)) == reclamo
-    assert len(reclamo) == 18
+    recibido = datos(usar("obtener_reclamo", id=1))
+    assert recibido == visto(reclamo)
+    assert len(recibido) == 17
+
+
+def test_ca45_ninguna_herramienta_muestra_la_cedula_ni_la_factura():
+    crear()
+    for resultado in (
+        usar("listar_reclamos"),
+        usar("obtener_reclamo", id=1),
+        usar("proponer_recomendacion", id=1, texto="Reparar"),
+    ):
+        assert "Laptop N14" in str(datos(resultado))
+        # El resultado completo: el SDK repite los datos como texto, además del contenido estructurado.
+        assert VALIDO["cedula"] not in str(resultado)
+        assert VALIDO["factura"] not in str(resultado)
 
 
 # proponer_recomendacion
@@ -112,26 +136,26 @@ def test_obtener_reclamo_devuelve_todos_sus_campos():
 
 @pytest.mark.parametrize("sugerencia", [DE_CLAUDE, None], ids=["claude", "simulado"])
 def test_ca21_proponer_una_recomendacion(sugerencia):
-    db.crear(VALIDO)
+    crear()
     db.guardar_triage(1, True, sugerencia)  # Sin sugerencia de Claude, guarda una simulada.
     antes = db.actualizar(1, {"asignado_a": "Luis Gómez", "recomendacion_final": "Reparar"})
 
     despues = datos(usar("proponer_recomendacion", id=1, texto=" Reemplazar el cargador "))
 
     assert despues["updated_at"] > antes["updated_at"]
-    assert despues == antes | {"recomendacion_ia": "Reemplazar el cargador", "updated_at": despues["updated_at"]}
-    assert db.obtener(1) == despues
+    assert despues == visto(antes) | {"recomendacion_ia": "Reemplazar el cargador", "updated_at": despues["updated_at"]}
+    assert visto(db.obtener(1)) == despues
 
 
 def test_se_puede_proponer_antes_del_primer_triage():
-    db.crear(VALIDO)
+    crear()
     reclamo = datos(usar("proponer_recomendacion", id=1, texto="Reemplazar el cargador"))
     assert (reclamo["recomendacion_ia"], reclamo["triage_origen"]) == ("Reemplazar el cargador", None)
 
 
 @pytest.mark.parametrize("final", ["Atendido", "Descartado"])
 def test_ca19_no_se_propone_en_un_estado_final(final):
-    db.crear(VALIDO)
+    crear()
     db.actualizar(1, {"asignado_a": "Luis Gómez", "recomendacion_final": "Reparar"})
     antes = db.actualizar(1, {"estado": final})
     comprobar_error(
@@ -158,7 +182,7 @@ def test_ca19_no_se_propone_en_un_estado_final(final):
     ],
 )
 def test_los_errores_explican_el_motivo(herramienta, argumentos, texto):
-    antes = db.crear(VALIDO)
+    antes = crear()
     comprobar_error(usar(herramienta, **argumentos), texto)
     assert db.listar() == [antes]
 

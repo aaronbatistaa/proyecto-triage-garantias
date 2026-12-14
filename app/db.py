@@ -1,5 +1,6 @@
-"""Todas las lecturas y escrituras de la tabla reclamos. Su diseño se explica en docs/modelo_datos.md."""
+"""Todas las lecturas y escrituras de la base. El diseño de sus dos tablas se explica en docs/modelo_datos.md."""
 
+import csv
 import os
 import sqlite3
 from contextlib import contextmanager
@@ -7,15 +8,27 @@ from pathlib import Path
 
 from app import reglas
 
-TABLA = """
-CREATE TABLE IF NOT EXISTS reclamos (
-    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
-    cliente             TEXT NOT NULL
-                        CONSTRAINT cliente_no_vacio CHECK (trim(cliente) <> ''),
+# Las ventas de la tienda. En una empresa real saldrían de su sistema de facturación; aquí son ficticias.
+COMPRAS_FICTICIAS = Path(__file__).with_name("compras_ficticias.csv")
+
+TABLAS = """
+CREATE TABLE IF NOT EXISTS compras (
+    factura             TEXT PRIMARY KEY NOT NULL
+                        CONSTRAINT factura_no_vacia CHECK (trim(factura) <> ''),
+    cedula              TEXT NOT NULL
+                        CONSTRAINT cedula_no_vacia CHECK (trim(cedula) <> ''),
     producto            TEXT NOT NULL
                         CONSTRAINT producto_no_vacio CHECK (trim(producto) <> ''),
     fecha_compra        TEXT NOT NULL
-                        CONSTRAINT fecha_compra_real CHECK (fecha_compra IS date(fecha_compra)),
+                        CONSTRAINT fecha_compra_real CHECK (fecha_compra IS date(fecha_compra))
+);
+
+CREATE TABLE IF NOT EXISTS reclamos (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    cedula              TEXT NOT NULL,
+    factura             TEXT NOT NULL REFERENCES compras (factura),
+    producto            TEXT NOT NULL,
+    fecha_compra        TEXT NOT NULL,
     descripcion         TEXT NOT NULL
                         CONSTRAINT descripcion_no_vacia CHECK (trim(descripcion) <> ''),
     area                TEXT
@@ -60,13 +73,20 @@ CREATE TABLE IF NOT EXISTS reclamos (
         OR (triage_origen IS NOT NULL AND aplica_garantia IS NOT NULL AND politica_citada IS NOT NULL
             AND area IS NOT NULL AND urgencia IS NOT NULL AND recomendacion_ia IS NOT NULL)
     )
-)
+);
 """
 
 
 class ReclamoNoExiste(Exception):
     def __init__(self, id: int):
         super().__init__(f"No existe el reclamo {id}")
+
+
+class CompraNoExiste(Exception):
+    """RN-02: el mensaje no dice qué dato falló, para no revelar las compras de otra persona."""
+
+    def __init__(self):
+        super().__init__("No encontramos una compra con esa cédula y esa factura. Revisa los dos datos")
 
 
 def _ruta() -> Path:
@@ -79,16 +99,21 @@ def _conexion():
     # Con isolation_level=None, sqlite3 no abre transacciones por su cuenta: solo las de _transaccion.
     con = sqlite3.connect(_ruta(), isolation_level=None)
     con.row_factory = sqlite3.Row
+    con.execute("PRAGMA foreign_keys = ON")  # SQLite no comprueba las claves foráneas si no se le pide.
     try:
         yield con
     finally:
         con.close()
 
 
-def crear_tabla() -> None:
+def crear_tablas() -> None:
+    """Prepara la base. Si ya existe, conserva sus datos y solo añade las compras que falten."""
     _ruta().parent.mkdir(parents=True, exist_ok=True)
+    with COMPRAS_FICTICIAS.open(encoding="utf-8", newline="") as archivo:
+        compras = list(csv.DictReader(archivo))
     with _conexion() as con:
-        con.execute(TABLA)
+        con.executescript(TABLAS)
+        con.executemany("INSERT OR IGNORE INTO compras VALUES (:factura, :cedula, :producto, :fecha_compra)", compras)
 
 
 @contextmanager
@@ -122,19 +147,21 @@ def _cambiar(con: sqlite3.Connection, id: int, valores: dict) -> dict:
     return _leer(con, id)
 
 
-def crear(datos: dict) -> dict:
-    """Guarda un reclamo Pendiente. `datos` trae los campos obligatorios y, si se indicó, el área."""
-    area = datos.get("area")
+def crear(cedula: str, factura: str, descripcion: str) -> dict:
+    """RN-02: guarda un reclamo Pendiente con los datos de la compra. Si no hay compra, no se inserta nada."""
     with _transaccion() as con:
         cursor = con.execute(
             """
             INSERT INTO reclamos
-                (cliente, producto, fecha_compra, descripcion, area, area_manual, created_at, updated_at)
-            VALUES
-                (:cliente, :producto, :fecha_compra, :descripcion, :area, :area_manual, :hora, :hora)
+                (cedula, factura, producto, fecha_compra, descripcion, created_at, updated_at)
+            SELECT cedula, factura, producto, fecha_compra, :descripcion, :hora, :hora
+            FROM compras
+            WHERE cedula = :cedula AND factura = :factura
             """,
-            {**datos, "area": area, "area_manual": int(area is not None), "hora": _hora()},
+            {"cedula": cedula, "factura": factura, "descripcion": descripcion, "hora": _hora()},
         )
+        if cursor.rowcount == 0:
+            raise CompraNoExiste
         return _leer(con, cursor.lastrowid)
 
 
