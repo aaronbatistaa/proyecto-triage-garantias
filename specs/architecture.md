@@ -227,7 +227,7 @@ Cualquier otra excepción sigue la fila "Error inesperado": no activa el modo si
 
 Antes de iniciar hay que descargar el modelo de embeddings una vez, con `ollama pull bge-m3` (1,2 GB).
 
-Las variables van en `.env`, que no se versiona; `.env.example` muestra los nombres. La app y el servidor MCP se inician con `uv run --env-file .env`, así que no hace falta otra dependencia para leerlas.
+Las variables van en `.env`, que no se versiona; `.env.example` muestra los nombres. La app se inicia con `uv run --env-file .env`, así que no hace falta otra dependencia para leerlas. El servidor MCP se inicia sin ese archivo, con `uv run python -m app.mcp_server`: usa solo `DB_PATH` y `OLLAMA_URL` con sus valores por defecto, funciona aunque no exista `.env` y no recibe la clave de Claude. Si alguien cambia una de esas dos variables, debe añadir `--env-file .env` en `.mcp.json` para que la app y el servidor usen la misma base.
 
 | Variable | Por defecto | Uso |
 |---|---|---|
