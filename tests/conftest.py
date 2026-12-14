@@ -1,3 +1,4 @@
+import sqlite3
 from datetime import datetime, timedelta
 
 import pytest
@@ -33,3 +34,17 @@ def base_temporal(monkeypatch, tmp_path):
     ruta = tmp_path / "datos" / "reclamos.db"
     monkeypatch.setenv("DB_PATH", str(ruta))
     return ruta
+
+
+@pytest.fixture
+def escribir_fila(base_temporal):
+    """Cambia una fila sin pasar por la app, para simular lo que guardaría el triage."""
+
+    def escribir(id, **valores):
+        columnas = ", ".join(f"{campo} = :{campo}" for campo in valores)
+        con = sqlite3.connect(base_temporal)
+        with con:
+            con.execute(f"UPDATE reclamos SET {columnas} WHERE id = :id", {**valores, "id": id})
+        con.close()
+
+    return escribir
