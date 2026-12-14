@@ -2,7 +2,7 @@
 
 Qué prueba comprueba cada criterio de [`acceptance-criteria.md`](../specs/acceptance-criteria.md). Cada fila se verificó leyendo la prueba, no su nombre.
 
-**Resumen al 2026-12-14:** 43 de 44 criterios se cumplen. Queda pendiente CA-35, que necesita la API real de Claude.
+**Resumen al 2026-12-14:** los 44 criterios se cumplen. 38 los comprueba por completo la suite, 5 necesitan además mirar la pantalla y uno, CA-35, se comprobó a mano con la API real de Claude.
 
 Los archivos están en `tests/unit/` (`test_reglas`, `test_db`, `test_politica`, `test_triage`, `test_flujo_n8n`) y en `tests/integration/` (los demás). Cuando un criterio tiene varias pruebas, la primera es la más directa.
 
@@ -10,7 +10,7 @@ Los archivos están en `tests/unit/` (`test_reglas`, `test_db`, `test_politica`,
 |---|---|
 | Pasa | Lo comprueba la suite, que corre en cada PR |
 | Pasa + pantalla | La suite comprueba los datos; lo que se ve se comprobó a mano el 2026-12-14 ([detalle](#comprobación-a-mano-de-la-pantalla)) |
-| Pendiente | Nadie lo ha comprobado todavía |
+| A mano | No se puede automatizar; el resultado está enlazado |
 
 ## Crear y consultar
 
@@ -65,7 +65,7 @@ Los archivos están en `tests/unit/` (`test_reglas`, `test_db`, `test_politica`,
 | CA-32 | `test_flujo_triage`: `test_ca32_el_triage_respeta_los_valores_manuales` | Pasa |
 | CA-33 | `test_flujo_triage`: `test_ca33_repetir_el_triage` | Pasa |
 | CA-34 | `test_flujo_triage`: `test_ca34_triage_en_un_estado_final` y `test_ca34_descartar_durante_el_triage` · `test_recorrido_decisiones`: `test_si_se_cierra_durante_el_triage_no_se_guarda_la_sugerencia` | Pasa |
-| CA-35 | Manual: mide cómo clasifica Claude, y las pruebas nunca llaman a la API real. Hace falta una clave y crear un reclamo por cada fila de la tabla | **Pendiente** |
+| CA-35 | Manual, porque mide cómo clasifica Claude y las pruebas nunca llaman a la API real. El Coordinador lo comprobó el 2026-12-14: las cinco descripciones dieron la urgencia esperada, con una ejecución por cada una. Ver [`prueba_claude.md`](prueba_claude.md), casos 1 a 5 | A mano |
 
 ## Fallos de los servicios
 
@@ -83,7 +83,7 @@ Los archivos están en `tests/unit/` (`test_reglas`, `test_db`, `test_politica`,
 
 ## Comprobación a mano de la pantalla
 
-La hizo el Agente #4 el 2026-12-14 en el navegador de Orca, con la app real sobre una base temporal y con Claude y Ollama sustituidos. Ninguna prueba automática ejecuta `app.js`, así que hay que repetirla si cambia la página.
+La hizo el Agente #4 el 2026-12-14 en el navegador de Orca, con la app real sobre una base temporal y con Claude y Ollama sustituidos. Fue antes de los últimos retoques de la página, que solo cambian el diálogo de atender y el foco. Ninguna prueba automática ejecuta `app.js`, así que hay que repetirla si cambia la página.
 
 | Criterio | Qué se vio |
 |---|---|
@@ -99,6 +99,6 @@ La hizo el Agente #4 el 2026-12-14 en el navegador de Orca, con la app real sobr
 
 ## Lo que la suite no cubre
 
-- Cómo clasifica el Claude real (CA-35), cómo busca el Ollama real (se midió en [`evaluacion_rag.md`](evaluacion_rag.md)) y el flujo importado en un n8n real. El n8n de las pruebas sigue los nodos del archivo exportado, pero no es n8n.
+- Cómo clasifica el Claude real (CA-35, a mano), cómo busca el Ollama real (se midió en [`evaluacion_rag.md`](evaluacion_rag.md)) y el flujo importado en un n8n real. El n8n de las pruebas sigue los nodos del archivo exportado, pero no es n8n.
 - El comportamiento de la página: formularios, avisos y consulta automática.
 - Las esperas completas de 10, 40 y 60 segundos. Se comprueba que se piden esos límites y qué pasa cuando se agotan.
