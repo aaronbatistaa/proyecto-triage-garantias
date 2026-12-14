@@ -52,7 +52,10 @@ El título exacto de una sola sección de las recibidas, la primera que correspo
 
 ### `recomendacion`
 
-De una a tres frases en español para la persona de soporte: qué hacer y por qué, según la sección citada. Debe ser coherente con los demás campos: propón una solución sin costo solo si `vigente` es `true` y `excluida` es `false`. Si falta un dato para confirmar la causa, di qué hay que revisar.
+De una a tres frases en español para la persona de soporte: qué hacer y por qué, según las secciones recibidas. Si falta un dato para confirmar la causa, di qué hay que revisar. Debe ser coherente con los demás campos:
+
+- **Reparación, reemplazo o reembolso por garantía:** proponlos sin costo solo si `vigente` es `true` y `excluida` es `false`.
+- **Error de facturación**, como un cobro duplicado, un monto incorrecto o un dato mal escrito en la factura: no depende de la garantía. Propón revisarlo con el comprobante de compra y, si se confirma, corregir la factura o devolver la diferencia, aunque `vigente` sea `false`. Con `vigente` en `false`, `politica_citada` sigue siendo "Plazo de la garantía", porque explica la cobertura, y la recomendación explica qué hacer con el cobro.
 
 ## Cómo respondes
 

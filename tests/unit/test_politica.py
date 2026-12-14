@@ -52,8 +52,9 @@ def responder(monkeypatch, respuesta):
     return pedidos
 
 
-def test_calcular_embeddings_pide_los_vectores_a_ollama(monkeypatch):
-    monkeypatch.setenv("OLLAMA_URL", "http://ollama.prueba:1234")
+@pytest.mark.parametrize("direccion", ["http://ollama.prueba:1234", "http://ollama.prueba:1234/"])
+def test_calcular_embeddings_pide_los_vectores_a_ollama(monkeypatch, direccion):
+    monkeypatch.setenv("OLLAMA_URL", direccion)
     pedidos = responder(monkeypatch, httpx2.Response(200, json={"embeddings": [[0.1, 0.2], [0.3, 0.4]]}))
     assert calcular_embeddings_real(["uno", "dos"]) == [[0.1, 0.2], [0.3, 0.4]]
     assert pedidos == [
@@ -67,6 +68,12 @@ def test_calcular_embeddings_pide_los_vectores_a_ollama(monkeypatch):
         (httpx2.ConnectError("conexión rechazada"), "conexión rechazada"),
         (httpx2.ReadTimeout("tiempo agotado"), "tiempo agotado"),
         (httpx2.Response(404, json={"error": 'model "bge-m3" not found'}), "not found"),
+        (httpx2.Response(301, headers={"location": "http://otra.prueba"}), "301"),
+        (httpx2.Response(200, text="<html>Otra página</html>"), "no son embeddings"),
+        (httpx2.Response(200, json={"otro": "contenido"}), "no son embeddings"),
+        (httpx2.Response(200, json={"embeddings": None}), "no son embeddings"),
+        (httpx2.Response(200, json=[]), "no son embeddings"),
+        (httpx2.Response(200, json={"embeddings": []}), "0 vectores para 1 textos"),
     ],
 )
 def test_ca40_si_ollama_falla_se_lanza_fallaia_con_el_motivo(monkeypatch, respuesta, motivo):

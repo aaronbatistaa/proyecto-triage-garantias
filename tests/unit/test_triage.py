@@ -79,6 +79,7 @@ def test_consultar_claude_envia_las_instrucciones_los_datos_y_el_esquema(api_de_
     # Claude solo puede citar una de las secciones que recibe.
     assert esquema["properties"]["politica_citada"]["enum"] == ["Defectos cubiertos", "Facturación"]
     assert set(esquema["required"]) == set(esquema["properties"])
+    assert esquema["additionalProperties"] is False
     assert pedido.extensions["timeout"]["read"] == 40
 
 
@@ -109,9 +110,38 @@ def test_ca38_una_falla_de_claude_lanza_fallaia_sin_reintentar(api_de_claude, re
     assert "clave-falsa" not in str(falla.value)
 
 
-def test_avisar_n8n_envia_el_numero_y_la_direccion_del_triage(monkeypatch):
+def mensaje_con_contenido(contenido):
+    return httpx2.Response(200, json={"type": "message", "stop_reason": "end_turn", "content": contenido})
+
+
+@pytest.mark.parametrize(
+    "respuesta",
+    [
+        pytest.param(httpx2.Response(200, text="<html>Otra página</html>"), id="html"),
+        pytest.param(
+            httpx2.Response(200, content=b"{mal", headers={"Content-Type": "application/json"}), id="json-mal-formado"
+        ),
+        pytest.param(httpx2.Response(200, json=[]), id="no-es-un-mensaje"),
+        pytest.param(mensaje_con_contenido(None), id="sin-contenido"),
+        pytest.param(mensaje_con_contenido([{"type": "text", "text": None}]), id="bloque-sin-texto"),
+    ],
+)
+def test_ca39_una_respuesta_de_claude_que_no_se_puede_leer_lanza_fallaia(api_de_claude, respuesta):
+    api_de_claude(respuesta)
+    with pytest.raises(reglas.FallaIA, match="no se pudo leer"):
+        consultar_claude_real("Evalúa el reclamo", MENSAJE)
+
+
+def test_un_error_al_armar_la_consulta_no_se_convierte_en_fallaia(api_de_claude):
+    api_de_claude(mensaje_de_claude("{}"))
+    with pytest.raises(TypeError):  # Un set no se puede pasar a JSON: sería un error nuestro, no de Claude.
+        consultar_claude_real("Evalúa el reclamo", MENSAJE | {"vigente": {True}})
+
+
+@pytest.mark.parametrize("app_url", ["http://app.prueba:8000", "http://app.prueba:8000/"])
+def test_avisar_n8n_envia_el_numero_y_la_direccion_del_triage(monkeypatch, app_url):
     monkeypatch.setenv("N8N_WEBHOOK_URL", "http://n8n.prueba/webhook/triage-reclamo")
-    monkeypatch.setenv("APP_URL", "http://app.prueba:8000")
+    monkeypatch.setenv("APP_URL", app_url)
     pedidos = []
 
     def post(url, **opciones):

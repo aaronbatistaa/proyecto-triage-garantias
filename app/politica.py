@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 
 import httpx2
+from pydantic import BaseModel, ValidationError
 
 from app import reglas
 
@@ -23,16 +24,26 @@ def leer_secciones() -> list[dict]:
     return secciones
 
 
+class RespuestaDeOllama(BaseModel):
+    embeddings: list[list[float]]
+
+
 def calcular_embeddings(textos: list[str]) -> list[list[float]]:
     """Pide a Ollama un vector por texto. Lanza FallaIA si no está disponible."""
-    url = os.environ.get("OLLAMA_URL") or "http://127.0.0.1:11434"
+    url = (os.environ.get("OLLAMA_URL") or "http://127.0.0.1:11434").rstrip("/")
     try:
         respuesta = httpx2.post(f"{url}/api/embed", json={"model": MODELO, "input": textos}, timeout=10)
     except httpx2.HTTPError as error:
         raise reglas.FallaIA(f"Ollama no respondió: {error}") from error
-    if respuesta.is_error:  # Por ejemplo, 404 si falta descargar el modelo.
+    if not respuesta.is_success:  # Por ejemplo, 404 si falta descargar el modelo.
         raise reglas.FallaIA(f"Ollama respondió {respuesta.status_code}: {respuesta.text}")
-    return respuesta.json()["embeddings"]
+    try:
+        embeddings = RespuestaDeOllama.model_validate_json(respuesta.content).embeddings
+    except ValidationError as error:
+        raise reglas.FallaIA("Ollama respondió, pero no son embeddings") from error
+    if len(embeddings) != len(textos):
+        raise reglas.FallaIA(f"Ollama devolvió {len(embeddings)} vectores para {len(textos)} textos")
+    return embeddings
 
 
 def _similitud(a: list[float], b: list[float]) -> float:
