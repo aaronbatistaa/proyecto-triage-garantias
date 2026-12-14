@@ -107,6 +107,11 @@ def test_si_la_app_se_cierra_durante_el_triage_el_reclamo_sigue_ahi(ollama, clau
 )
 def test_rn25_crear_responde_aunque_haya_40_triages_en_curso(portal, claude_http):
     claude_http.seguir.clear()
-    for _ in range(40):
-        portal.crear()
+    portal.http.timeout = 5  # Menos que los 10 s tras los que el Claude falso contesta solo.
+    try:
+        for _ in range(40):
+            portal.crear()
+    except httpx2.ReadTimeout:
+        pytest.fail("La app dejó de responder antes de tener 40 triages en curso")
+    # Solo este pedido puede dar el fallo conocido.
     portal.http.post("/api/reclamos", json=VALIDO, timeout=1)

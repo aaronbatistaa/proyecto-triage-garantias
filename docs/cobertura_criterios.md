@@ -41,7 +41,7 @@ Los archivos están en `tests/unit/` (`test_reglas`, `test_db`, `test_politica`,
 | CA-18 | `test_recorrido_demo`: `test_ca18_no_se_puede_saltar_ni_deshacer_un_paso` (las tres filas) | Pasa |
 | CA-19 | `test_reglas`: `test_ca19_un_estado_final_no_admite_cambios` (todos los cambios en ambos estados) · `test_api`: `test_ca19_los_estados_finales_no_cambian` (`Descartado`) · `test_recorrido_api_y_mcp`: `test_la_persona_y_el_asistente_ven_y_respetan_lo_mismo` (`Atendido`) · `test_mcp`: `test_ca19_no_se_propone_en_un_estado_final` | Pasa |
 | CA-20 | `test_api`: `test_ca20_descartar_conserva_el_reclamo` (`Asignado`) · `test_recorrido_demo`: `test_la_demo_de_principio_a_fin` (`Pendiente`) | Pasa |
-| CA-21 | `test_mcp`: `test_ca21_proponer_una_recomendacion` | Pasa |
+| CA-21 | `test_mcp`: `test_ca21_proponer_una_recomendacion` (sobre un triage `claude` y sobre uno `simulado`) | Pasa |
 
 ## Cobertura y dashboard
 
@@ -95,7 +95,7 @@ La hizo el Agente #4 el 2026-12-14 en el navegador de Orca, con la app real sobr
 
 ## Error conocido
 
-**Con 40 triages a la vez, la app deja de responder** (RN-25). FastAPI ejecuta los endpoints y las tareas en segundo plano en los mismos 40 hilos, y cada triage ocupa uno hasta que termina. Lo demuestra `test_recorrido_caidas`: `test_rn25_crear_responde_aunque_haya_40_triages_en_curso`, marcada con `xfail(strict=True)`: si alguien lo corrige, la suite avisa para quitar la marca.
+**Con 40 triages a la vez, la app deja de responder** (RN-25). FastAPI ejecuta los endpoints y las tareas en segundo plano en los mismos 40 hilos, y cada triage ocupa uno hasta que termina. Lo demuestra `test_recorrido_caidas`: `test_rn25_crear_responde_aunque_haya_40_triages_en_curso`, marcada con `xfail(strict=True)`: si alguien lo corrige, la suite avisa para quitar la marca; si la app se bloquea con menos de 40, falla. Se acepta como límite de un portal local.
 
 ## Lo que la suite no cubre
 
