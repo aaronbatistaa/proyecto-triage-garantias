@@ -4,6 +4,11 @@ Cada criterio indica entre paréntesis las reglas de [`business-rules.md`](busin
 
 Salvo que se diga otra cosa, hoy es 2026-12-14 y un **reclamo válido** tiene cliente `Ana Pérez`, producto `Laptop N14`, fecha de compra `2026-03-10` y descripción `La pantalla parpadea`. "Se rechaza" tiene el significado definido en las reglas. En las pruebas, Claude, Ollama y n8n se sustituyen por versiones controladas.
 
+Algunos criterios necesitan una comprobación a mano, cuyo resultado se anota en `specs/ai-log.md`:
+
+- **CA-07, CA-27 a CA-29 y CA-42:** los datos se comprueban en la API con pruebas automáticas; lo que muestra la pantalla, a mano.
+- **CA-35:** se comprueba a mano con la API real de Claude.
+
 ## Crear
 
 **CA-01. Crear un reclamo válido** (RN-01, RN-09)
@@ -122,7 +127,7 @@ Salvo que se diga otra cosa, hoy es 2026-12-14 y un **reclamo válido** tiene cl
 
 ## MCP
 
-**CA-21. Proponer una recomendación por MCP** (RN-19)
+**CA-21. Proponer una recomendación por MCP** (RN-19, RN-31)
 - **Dado** un reclamo `Asignado` con recomendación final "Reparar"
 - **Cuando** se usa `proponer_recomendacion` con "Reemplazar el cargador"
 - **Entonces** cambia `recomendacion_ia`, y el estado, la recomendación final, el área, la urgencia, la cobertura y `triage_origen` quedan iguales.
@@ -149,8 +154,8 @@ Salvo que se diga otra cosa, hoy es 2026-12-14 y un **reclamo válido** tiene cl
 - **Cuando** el triage se repite el `2026-12-20`
 - **Entonces** `aplica_garantia` es 1.
 
-**CA-26. Falla excluida dentro del plazo** (RN-15, RN-16)
-- **Dado** un producto vigente con la descripción `Se mojó y no enciende`
+**CA-26. Falla excluida dentro del plazo** (RN-15, RN-16, RN-27)
+- **Dado** un producto vigente con la descripción `Se mojó y no enciende`, y que a Claude se le envían las secciones "Defectos cubiertos" y "Exclusión por líquidos y humedad"
 - **Cuando** Claude responde que la falla está excluida y cita "Exclusión por líquidos y humedad"
 - **Entonces** `aplica_garantia` es 0 y `politica_citada` es ese título.
 
@@ -179,7 +184,7 @@ Salvo que se diga otra cosa, hoy es 2026-12-14 y un **reclamo válido** tiene cl
 - **Entonces** la respuesta llega antes de que el triage termine, con `triage_origen` nulo.
 
 **CA-31. Triage con Claude** (RN-17, RN-27)
-- **Dado** el reclamo válido y una respuesta de Claude con área `Hardware`, urgencia `Media`, falla no excluida, sección "Defectos cubiertos" y un texto de recomendación
+- **Dado** el reclamo válido y una respuesta de Claude con área `Hardware`, urgencia `Media`, falla no excluida, cita de "Defectos cubiertos", que es una de las secciones enviadas, y un texto de recomendación
 - **Cuando** corre el triage
 - **Entonces** se guardan esos valores, `aplica_garantia` es 1 y `triage_origen` es `claude`; el reclamo sigue `Pendiente`, sin técnico ni recomendación final.
 
@@ -231,7 +236,7 @@ Salvo que se diga otra cosa, hoy es 2026-12-14 y un **reclamo válido** tiene cl
 - **Entonces** en cada caso se guarda una sugerencia con `triage_origen` `simulado` y un texto que empieza con `[Simulado]`.
 
 **CA-39. Respuesta inválida de Claude** (RN-27, RN-29)
-- **Dado** tres respuestas de Claude: un texto que no es JSON, una con urgencia `Crítica` y una que cita la sección inexistente "Garantía extendida"
+- **Dado** que a Claude se le envían las secciones "Defectos cubiertos" y "Exclusión por golpes y caídas", y cuatro respuestas suyas: un texto que no es JSON, una con urgencia `Crítica`, una que cita la sección inexistente "Garantía extendida" y una que cita "Facturación", que existe pero no se envió
 - **Cuando** corre el triage con cada una
 - **Entonces** no se guarda ningún dato de esa respuesta y se usa el modo simulado.
 
@@ -240,20 +245,21 @@ Salvo que se diga otra cosa, hoy es 2026-12-14 y un **reclamo válido** tiene cl
 - **Cuando** corre el triage
 - **Entonces** `triage_origen` es `simulado`.
 
-**CA-41. Decisiones del modo simulado** (RN-30)
-- **Dado** el modo simulado y reclamos sin área manual, creados el `2026-12-14`
-- **Cuando** corre el triage de cada fila
+**CA-41. Decisiones del modo simulado** (RN-07, RN-30)
+- **Dado** el modo simulado y reclamos creados el `2026-12-14`
+- **Cuando** corre el triage de cada fila; "Área manual" es la que puso una persona, si la hay
 - **Entonces** el resultado es el indicado.
 
-| Compra | Descripción | Área | Urgencia | `aplica_garantia` | `politica_citada` |
-|---|---|---|---|---|---|
-| `2026-03-10` | `La pantalla parpadea` | `Hardware` | `Media` | 1 | Defectos cubiertos |
-| `2026-03-10` | `Se mojó y no enciende` | `Hardware` | `Alta` | 0 | Exclusión por líquidos y humedad |
-| `2026-03-10` | `Falla desde la última actualización` | `Software` | `Media` | 1 | Software y configuración |
-| `2026-03-10` | `Me cobraron dos veces` | `Facturación` | `Media` | 1 | Facturación |
-| `2026-03-10` | `Pido el reembolso del equipo` | `Garantía` | `Media` | 1 | Reparación, reemplazo o reembolso |
-| `2026-03-10` | `La tapa tiene un rayón` | `Hardware` | `Baja` | 0 | Exclusión por desgaste normal |
-| `2025-12-13` | `La pantalla parpadea` | `Hardware` | `Media` | 0 | Plazo de la garantía |
+| Compra | Descripción | Área manual | Área | Urgencia | `aplica_garantia` | `politica_citada` |
+|---|---|---|---|---|---|---|
+| `2026-03-10` | `La pantalla parpadea` | — | `Hardware` | `Media` | 1 | Defectos cubiertos |
+| `2026-03-10` | `Se mojó y no enciende` | — | `Hardware` | `Alta` | 0 | Exclusión por líquidos y humedad |
+| `2026-03-10` | `Falla desde la última actualización` | — | `Software` | `Media` | 1 | Software y configuración |
+| `2026-03-10` | `Me cobraron dos veces` | — | `Facturación` | `Media` | 1 | Facturación |
+| `2026-03-10` | `Pido el reembolso del equipo` | — | `Garantía` | `Media` | 1 | Reparación, reemplazo o reembolso |
+| `2026-03-10` | `La tapa tiene un rayón` | — | `Hardware` | `Baja` | 0 | Exclusión por desgaste normal |
+| `2025-12-13` | `La pantalla parpadea` | — | `Hardware` | `Media` | 0 | Plazo de la garantía |
+| `2026-03-10` | `La pantalla parpadea` | `Facturación` | `Facturación` | `Media` | 1 | Facturación |
 
 **CA-42. La pantalla identifica lo simulado** (RN-31)
 - **Dado** un reclamo con triage `simulado` y otro con triage `claude`

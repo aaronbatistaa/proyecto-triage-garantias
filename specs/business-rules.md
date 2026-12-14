@@ -92,7 +92,7 @@ Pendiente ──asignar técnico──> Asignado ──atender──> Atendido
 
 **RN-26. n8n y respaldo directo.** Si n8n está configurado, la app le avisa y espera su respuesta un máximo de 60 segundos. Si n8n falla, responde o agota ese tiempo y el reclamo sigue sin triage, la app lo ejecuta directamente. Si n8n no está configurado, lo ejecuta directamente desde el inicio.
 
-**RN-27. Triage con Claude.** Claude recibe la descripción, la vigencia ya calculada y las secciones relevantes de la política. Su respuesta solo es válida si cumple el formato esperado y las reglas RN-06, RN-08 y RN-17. Al guardarla, `triage_origen` es `claude`. El triage nunca cambia `estado`, `asignado_a` ni `recomendacion_final`.
+**RN-27. Triage con Claude.** Claude recibe la descripción, la vigencia ya calculada y las secciones relevantes de la política. Su respuesta solo es válida si cumple el formato esperado y las reglas RN-06, RN-08 y RN-17, y si cita una de las secciones que recibió en esa consulta; citar otra sección de la política no es válido. Al guardarla, `triage_origen` es `claude`. El triage nunca cambia `estado`, `asignado_a` ni `recomendacion_final`.
 
 **RN-28. Repetir el triage.** Se puede repetir en `Pendiente` y `Asignado`. El resultado nuevo reemplaza toda la sugerencia anterior, incluido `triage_origen`, salvo los valores manuales (RN-07). Excepción: si `triage_origen` ya es `claude` y el nuevo triage terminaría en modo simulado (RN-29), se conserva toda la sugerencia anterior y la operación informa que Claude no está disponible. En un estado final se rechaza; si el reclamo llegó a ese estado mientras el triage corría, el resultado no se guarda.
 
@@ -123,8 +123,8 @@ Pendiente ──asignar técnico──> Asignado ──atender──> Atendido
 | Exclusión por desgaste normal | desgaste, rayon |
 | No está excluida | Por defecto, si nada coincide |
 
-La cobertura sigue RN-14 y RN-16. `politica_citada` es, en este orden: "Plazo de la garantía" si no está vigente; la sección de la exclusión, si la hay; o la del área del reclamo: "Facturación", "Reparación, reemplazo o reembolso" para `Garantía`, "Software y configuración" para `Software`, y "Defectos cubiertos" para `Hardware`.
+Los valores manuales tienen prioridad (RN-07): la cita y el texto de la sugerencia usan el área y la urgencia que quedan guardadas, no las que darían las tablas. La cobertura sigue RN-14 y RN-16, así que no depende del área ni de la urgencia. `politica_citada` es, en este orden: "Plazo de la garantía" si no está vigente; la sección de la exclusión, si la hay; o la del área guardada: "Facturación", "Reparación, reemplazo o reembolso" para `Garantía`, "Software y configuración" para `Software`, y "Defectos cubiertos" para `Hardware`.
 
 Es un respaldo aproximado: no entiende negaciones ni contexto ("no se mojó" cuenta como líquido). Por eso se identifica (RN-31) y una persona lo revisa.
 
-**RN-31. Siempre identificado.** En modo simulado, `triage_origen` es `simulado` y `recomendacion_ia` empieza con `[Simulado]`. La lista y el detalle muestran el origen de la sugerencia junto a ella.
+**RN-31. Siempre identificado.** En modo simulado, `triage_origen` es `simulado` y `recomendacion_ia` empieza con `[Simulado]`. La lista y el detalle muestran `triage_origen`. Ese campo describe el último triage guardado, no un texto propuesto después por MCP (RN-19).
