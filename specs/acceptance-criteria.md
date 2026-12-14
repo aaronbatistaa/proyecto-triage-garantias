@@ -18,8 +18,8 @@ Algunos criterios necesitan una comprobación a mano, cuyo resultado se anota en
 
 **CA-02. Falta un campo obligatorio** (RN-01)
 - **Dado** el reclamo válido
-- **Cuando** se envía tres veces, cada vez sin uno de `cedula`, `factura` o `descripcion`, y una cuarta con `descripcion` igual a tres espacios
-- **Entonces** las cuatro se rechazan, el error nombra el campo y no se crea ningún reclamo.
+- **Cuando** se envía tres veces, cada vez sin uno de `cedula`, `factura` o `descripcion`, una cuarta con `descripcion` igual a tres espacios y una quinta con 1001 caracteres
+- **Entonces** las cinco se rechazan, el error nombra el campo y no se crea ningún reclamo.
 
 **CA-03. La cédula y la factura deben ser de la misma compra** (RN-02)
 - **Dado** que la cédula `8-000-1002` también tiene una compra, con otra factura
@@ -72,7 +72,7 @@ Algunos criterios necesitan una comprobación a mano, cuyo resultado se anota en
 
 **CA-12. Campos no editables** (RN-04, RN-17)
 - **Dado** un reclamo `Pendiente`
-- **Cuando** se intenta editar `cliente`, `producto`, `fecha_compra`, `descripcion`, `recomendacion_ia` o `politica_citada`
+- **Cuando** se intenta editar `cedula`, `factura`, `producto`, `fecha_compra`, `descripcion`, `recomendacion_ia` o `politica_citada`
 - **Entonces** se rechaza en cada caso.
 
 **CA-13. Una edición con un valor inválido no guarda nada** (RN-05, RN-08)
@@ -279,9 +279,9 @@ Algunos criterios necesitan una comprobación a mano, cuyo resultado se anota en
 ## Datos de la persona
 
 **CA-45. La IA no recibe la identidad** (RN-32)
-- **Dado** el reclamo válido
+- **Dado** el reclamo válido, con la descripción "Soy 8-000-1001, factura fn 10482: la pantalla parpadea"
 - **Cuando** se ejecuta su triage y se consulta con las herramientas MCP
-- **Entonces** ni la cédula ni la factura aparecen en lo que recibe Claude ni en los resultados de las herramientas.
+- **Entonces** ni la cédula ni la factura aparecen en lo que recibe Claude, en la respuesta del triage ni en los resultados de las herramientas; en su lugar se lee "Soy [cédula], factura [factura]: la pantalla parpadea".
 
 **CA-46. Lo que ve el cliente** (RN-33)
 - **Dado** una compra del `2025-12-13`, un día fuera de plazo

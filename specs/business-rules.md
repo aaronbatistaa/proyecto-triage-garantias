@@ -4,7 +4,7 @@ Cada regla está solo aquí; los demás archivos la citan por su código. "Se re
 
 ## Campos
 
-**RN-01. Campos obligatorios.** El cliente registra su reclamo con `cedula`, `factura` y `descripcion`, y nada más. Un texto vacío o con solo espacios cuenta como ausente. Si falta alguno o sobra otro, se rechaza y no se crea nada. El área la sugiere el triage o la corrige una persona del equipo.
+**RN-01. Campos obligatorios.** El cliente registra su reclamo con `cedula`, `factura` y `descripcion`, y nada más. Un texto vacío o con solo espacios cuenta como ausente. La descripción admite hasta 1000 caracteres. Si falta alguno o sobra otro, se rechaza y no se crea nada. El área la sugiere el triage o la corrige una persona del equipo.
 
 **RN-02. La compra debe coincidir.** El reclamo solo se crea si existe una compra con esa cédula y ese número de factura. `producto` y `fecha_compra` se copian de esa compra: el cliente no los escribe. Si no coinciden, el error es el mismo en todos los casos y no dice cuál de los dos datos falló, para no revelar las compras de otra persona.
 
@@ -131,6 +131,6 @@ Es un respaldo aproximado: no entiende negaciones ni contexto ("no se mojó" cue
 
 ## Datos de la persona
 
-**RN-32. La IA no recibe la identidad.** La cédula y la factura no se envían a Claude durante el triage, y las herramientas MCP no las devuelven.
+**RN-32. La IA no recibe la identidad.** La cédula y la factura no se envían a Claude durante el triage, y no están en la respuesta del triage, que también recibe n8n, ni en lo que devuelven las herramientas MCP. Si la persona las repite en un texto del reclamo, ahí aparecen como `[cédula]` y `[factura]`, aunque las escriba con otros separadores o sin ellos. En la base y en el portal el texto queda como se escribió. Escritas con palabras no se detectan.
 
 **RN-33. Lo que ve el cliente.** Al registrar su reclamo, el cliente ve el número de reclamo, el producto, la fecha de compra y el último día de su garantía. No ve la sugerencia de la IA ni los datos internos. Un reclamo fuera de plazo también se registra, y la página lo avisa.

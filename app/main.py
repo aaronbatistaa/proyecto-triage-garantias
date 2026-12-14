@@ -36,7 +36,7 @@ class ReclamoNuevo(BaseModel):
 
     cedula: Cedula
     factura: Factura
-    descripcion: Texto
+    descripcion: Annotated[Texto, StringConstraints(max_length=1000)]
 
 
 class Edicion(BaseModel):
@@ -63,6 +63,7 @@ MENSAJES = {
     "missing": "es obligatorio",
     "extra_forbidden": "no se puede indicar",
     "string_too_short": "no puede estar vacío",
+    "string_too_long": "no puede pasar de 1000 caracteres",
     "string_type": "debe ser un texto",
     "int_parsing": "debe ser un número entero",
     "int_type": "debe ser un número entero",
@@ -154,7 +155,8 @@ def descartar(id: int):
 
 @app.post("/api/reclamos/{id}/triage")
 def ejecutar_triage(id: int):
-    return triage.ejecutar_triage(id)
+    resultado = triage.ejecutar_triage(id)
+    return resultado | {"reclamo": reglas.sin_identidad(resultado["reclamo"])}  # RN-32: también lo recibe n8n.
 
 
 @app.get("/api/metricas")

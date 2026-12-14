@@ -17,7 +17,7 @@ Los archivos están en `tests/unit/` (`test_reglas`, `test_db`, `test_politica`,
 | Criterio | Prueba | Estado |
 |---|---|---|
 | CA-01 | `test_api`: `test_ca01_crear` · `test_db`: `test_ca01_crear_guarda_el_reclamo_pendiente` | Pasa |
-| CA-02 | `test_api`: `test_ca02_falta_un_campo_obligatorio` (los tres campos) y `test_ca02_un_texto_con_solo_espacios_cuenta_como_ausente` | Pasa |
+| CA-02 | `test_api`: `test_ca02_la_descripcion_tiene_un_maximo`, `test_ca02_falta_un_campo_obligatorio` (los tres campos) y `test_ca02_un_texto_con_solo_espacios_cuenta_como_ausente` | Pasa |
 | CA-03 | `test_db`: `test_ca03_la_cedula_y_la_factura_deben_ser_de_la_misma_compra` · `test_api`: `test_ca03_el_error_no_dice_que_dato_fallo` | Pasa |
 | CA-04 | `test_api`: `test_ca04_formato_de_cedula_y_factura` y `test_ca04_acepta_minusculas_y_espacios` · `test_reglas`: las tres que empiezan por `test_ca04` | Pasa |
 | CA-05 | `test_api`: `test_ca05_ca46_el_cliente_solo_recibe_lo_que_le_interesa` y `test_ca05_crear_no_admite_otros_campos` | Pasa |
@@ -32,7 +32,7 @@ Los archivos están en `tests/unit/` (`test_reglas`, `test_db`, `test_politica`,
 | CA-09 | `test_api`: `test_ca09_modificar_la_recomendacion` | Pasa |
 | CA-10 | `test_api`: `test_ca10_ca15_ningun_campo_se_puede_vaciar` | Pasa |
 | CA-11 | `test_api`: `test_ca11_corregir_area_y_urgencia` | Pasa |
-| CA-12 | `test_api`: `test_ca12_campos_no_editables` (los seis campos) | Pasa |
+| CA-12 | `test_api`: `test_ca12_campos_no_editables` (todos los campos del criterio) | Pasa |
 | CA-13 | `test_api`: `test_ca13_una_edicion_con_un_valor_invalido_no_guarda_nada` | Pasa |
 | CA-14 | `test_api`: `test_ca14_ca15_asignar_y_cambiar_de_tecnico` | Pasa |
 | CA-15 | `test_api`: `test_ca14_ca15_asignar_y_cambiar_de_tecnico` (cambiar) y `test_ca10_ca15_ningun_campo_se_puede_vaciar` (dejar vacío) | Pasa |
@@ -85,7 +85,7 @@ Los archivos están en `tests/unit/` (`test_reglas`, `test_db`, `test_politica`,
 
 | Criterio | Prueba | Estado |
 |---|---|---|
-| CA-45 | `test_flujo_triage`: `test_ca45_claude_no_recibe_la_cedula_ni_la_factura` · `test_mcp`: `test_ca45_ninguna_herramienta_muestra_la_cedula_ni_la_factura` | Pasa |
+| CA-45 | `test_flujo_triage`: `test_ca45_claude_no_recibe_la_cedula_ni_la_factura` · `test_reglas`: `test_ca45_tapa_la_identidad_escrita_de_otras_formas` · `test_mcp`: `test_ca45_ninguna_herramienta_muestra_la_cedula_ni_la_factura` | Pasa |
 | CA-46 | `test_api`: `test_ca05_ca46_el_cliente_solo_recibe_lo_que_le_interesa` | Pasa |
 
 ## Comprobación a mano de la pantalla

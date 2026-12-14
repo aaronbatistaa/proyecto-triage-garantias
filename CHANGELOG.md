@@ -12,7 +12,8 @@ Cada entrega es una rama que se une a `main` con un PR. De la más reciente a la
 **Cambiado**
 - El cliente se identifica con su cédula y su factura, no con su nombre. El producto y la fecha salen de la compra.
 - El portal del equipo pasa a `/equipo` y ya no crea reclamos.
-- Claude y las herramientas MCP no reciben la cédula ni la factura.
+- Claude, n8n y las herramientas MCP no reciben la cédula ni la factura. Si el cliente las repite en la descripción, se tapan antes de enviarla.
+- La descripción admite hasta 1000 caracteres.
 
 **Al actualizar**
 - Las bases anteriores no sirven: cambia de nombre `data/reclamos.db` y la app crea otra.

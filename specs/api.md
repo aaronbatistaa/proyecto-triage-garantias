@@ -202,7 +202,7 @@ El resultado depende del estado guardado antes de la edición:
 }
 ```
 
-El ejemplo está abreviado: `reclamo` trae los 19 campos.
+El ejemplo está abreviado: `reclamo` trae los demás campos, menos `cedula` y `factura`, porque esta respuesta también la recibe n8n (RN-32).
 
 | Resultado | `triage_origen` | `aviso` |
 |---|---|---|
@@ -214,7 +214,7 @@ Una sugerencia simulada, con `recomendacion_ia` de ejemplo: `"[Simulado] Área H
 
 **Errores:** 404; 409 si el reclamo está en un estado final, o si llegó a uno mientras el triage corría. En ese caso no se guarda nada. Los fallos de Claude u Ollama que describe RN-29 no son un error de este endpoint: responde 200 y el motivo queda en el log. Cualquier otro error es un 500 y no activa el modo simulado.
 
-**Reglas:** RN-07, RN-12, RN-14 a RN-17, RN-22, RN-27 a RN-31.
+**Reglas:** RN-07, RN-12, RN-14 a RN-17, RN-22, RN-27 a RN-32.
 
 ## Métricas
 

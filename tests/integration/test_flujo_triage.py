@@ -44,8 +44,9 @@ def pedir_triage(api, id=1):
     respuesta = api.post(f"/api/reclamos/{id}/triage")
     assert respuesta.status_code == 200
     assert list(respuesta.json()) == ["reclamo", "aviso"]
-    assert respuesta.json()["reclamo"] == db.obtener(id)
-    return respuesta.json()
+    guardado = db.obtener(id)
+    assert respuesta.json()["reclamo"] == reglas.sin_identidad(guardado)
+    return respuesta.json() | {"reclamo": guardado}  # El completo, para compararlo con lo que había antes.
 
 
 def apagar_claude(claude, monkeypatch):
@@ -62,12 +63,21 @@ def apagar_ollama(claude, monkeypatch):
 # Triage con Claude
 
 
-def test_ca45_claude_no_recibe_la_cedula_ni_la_factura(api, claude):
-    api.post("/api/reclamos", json=VALIDO)
-    (consulta,) = claude.consultas
-    assert VALIDO["descripcion"] in str(consulta)
-    assert VALIDO["cedula"] not in str(consulta)
-    assert VALIDO["factura"] not in str(consulta)
+def test_ca45_claude_no_recibe_la_cedula_ni_la_factura(api, claude, caplog):
+    caplog.set_level("DEBUG")
+    descripcion = "Soy 8-000-1001, factura fn 10482: la pantalla parpadea"
+    api.post("/api/reclamos", json=VALIDO | {"descripcion": descripcion})
+    respuesta = api.post("/api/reclamos/1/triage").json()  # La misma que recibe n8n.
+    claude.respuesta = reglas.FallaIA("Claude apagado")  # Una falla se anota en la terminal.
+    api.post("/api/reclamos/1/triage")
+    assert "Claude apagado" in caplog.text
+
+    sin_identidad = "Soy [cédula], factura [factura]: la pantalla parpadea"
+    assert [mensaje["descripcion"] for _, mensaje in claude.consultas] == [sin_identidad] * 3
+    assert respuesta["reclamo"]["descripcion"] == sin_identidad
+    for texto in (str(claude.consultas), str(respuesta), caplog.text):
+        assert "1001" not in texto and "10482" not in texto
+    assert api.get("/api/reclamos/1").json()["descripcion"] == descripcion  # El equipo lo ve como se escribió.
 
 
 def test_ca31_triage_con_claude(api, sin_triage, claude):

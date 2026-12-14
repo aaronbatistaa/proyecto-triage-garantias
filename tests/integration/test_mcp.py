@@ -119,7 +119,7 @@ def test_obtener_reclamo_devuelve_todos_sus_campos_menos_la_identidad():
 
 
 def test_ca45_ninguna_herramienta_muestra_la_cedula_ni_la_factura():
-    crear()
+    crear(descripcion="Soy 8-000-1001, factura fn 10482: la pantalla parpadea")
     for resultado in (
         usar("listar_reclamos"),
         usar("obtener_reclamo", id=1),
@@ -127,8 +127,8 @@ def test_ca45_ninguna_herramienta_muestra_la_cedula_ni_la_factura():
     ):
         assert "Laptop N14" in str(datos(resultado))
         # El resultado completo: el SDK repite los datos como texto, además del contenido estructurado.
-        assert VALIDO["cedula"] not in str(resultado)
-        assert VALIDO["factura"] not in str(resultado)
+        assert "Soy [cédula], factura [factura]: la pantalla parpadea" in str(resultado)
+        assert "1001" not in str(resultado) and "10482" not in str(resultado)
 
 
 # proponer_recomendacion

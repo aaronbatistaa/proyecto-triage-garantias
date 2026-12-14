@@ -33,6 +33,17 @@ def test_crear_las_tablas_dos_veces_conserva_los_datos():
     assert len(db.listar()) == 1
 
 
+def test_crear_las_tablas_repone_las_compras_que_faltan_y_no_cambia_las_demas(base_temporal):
+    con = sqlite3.connect(base_temporal)
+    with con:
+        con.execute("DELETE FROM compras WHERE factura = 'FN-10517'")
+        con.execute("UPDATE compras SET producto = 'Otro' WHERE factura = 'FN-10482'")
+    db.crear_tablas()
+    productos = dict(con.execute("SELECT factura, producto FROM compras"))
+    con.close()
+    assert (productos["FN-10517"], productos["FN-10482"]) == ("Router Enlace 5", "Otro")
+
+
 # Crear
 
 

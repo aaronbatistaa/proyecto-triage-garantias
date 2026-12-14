@@ -44,6 +44,25 @@ def validar_factura(texto: str) -> str:
     return factura
 
 
+def sin_identidad(reclamo: dict) -> dict:
+    """RN-32: el reclamo como sale hacia la IA y hacia n8n, sin decir quién reclama.
+
+    Quita los dos campos y los tapa en los textos, porque el cliente puede repetirlos al describir la falla.
+    """
+    separador = r"[\s.\-–—]*"  # También los encuentra con otros separadores o sin ellos.
+    cedula = separador.join(re.escape(parte) for parte in reclamo["cedula"].split("-"))
+    cifras = reclamo["factura"].removeprefix("FN-")
+    tapar = [
+        (re.compile(rf"(?<!\w){cedula}(?!\w)", re.IGNORECASE), "[cédula]"),
+        (re.compile(rf"(?<!\w)(FN{separador})?{cifras}(?!\w)", re.IGNORECASE), "[factura]"),
+    ]
+    limpio = {campo: valor for campo, valor in reclamo.items() if campo not in ("cedula", "factura")}
+    for campo in ("descripcion", "recomendacion_ia", "recomendacion_final"):
+        for patron, marca in tapar:
+            limpio[campo] = limpio[campo] and patron.sub(marca, limpio[campo])
+    return limpio
+
+
 def ultimo_dia(fecha_compra: str) -> date:
     """RN-14: último día cubierto, 12 meses después de la compra."""
     compra = date.fromisoformat(fecha_compra)

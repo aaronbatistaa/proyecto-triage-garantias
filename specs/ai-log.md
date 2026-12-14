@@ -5,8 +5,8 @@ Cómo se construyó el proyecto con agentes de IA. Todo lo que está aquí se pu
 ## En resumen
 
 - Un director humano, un coordinador y cinco roles de agente. Todos los agentes usaron Claude Opus 5.5.
-- Primero las specs, después el código. Los PRs #10 a #14 y el #16 los revisó un agente que no los había escrito.
-- Las revisiones de los seis PRs dejaron 43 hallazgos. Dos bloqueaban, ambos en la página, y se corrigieron antes de aprobar.
+- Primero las specs, después el código. Los PRs #10 a #14, el #16 y el #19 los revisó un agente que no los había escrito.
+- Las revisiones de los siete PRs dejaron 49 hallazgos. Tres bloqueaban, dos en la página y uno de privacidad, y se corrigieron antes de aprobar.
 - Lo más útil fue separar a quien escribe de quien revisa, y pedir que cada hallazgo viniera con los pasos para reproducirlo.
 
 ## Equipo y herramientas
@@ -19,7 +19,7 @@ Cómo se construyó el proyecto con agentes de IA. Todo lo que está aquí se pu
 | Agente #2, Architect | Arquitectura, contrato de la API, modelo de datos y medición del RAG |
 | Agente #3, Dev | API, triage, Skill, página, MCP y n8n |
 | Agente #4, QA | Pruebas de integración, tabla de cobertura y CI |
-| Agente #5, Reviewer & Docs | Revisión de los seis PRs y esta documentación |
+| Agente #5, Reviewer & Docs | Revisión de los siete PRs y esta documentación |
 
 | Herramienta | Para qué |
 |---|---|
@@ -68,8 +68,16 @@ Las revisiones del Agente #5 son comentarios en cada PR, no commits:
 | [PR #13](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/13) | [10](prompts/10-agente5-revision-interfaz.md), [10b](prompts/10b-agente5-confirmacion-interfaz.md) | **Corregir antes de aprobar:** 13 hallazgos, 2 bloqueaban. Aprobado en la segunda vuelta, con 2 nuevos |
 | [PR #14](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/14) | [11](prompts/11-agente5-revision-mcp-n8n.md) | Aprobado, 5 hallazgos. Las pruebas detectaron los 7 errores introducidos en el código de MCP |
 | [PR #16](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/16) | [14](prompts/14-agente5-revision-integracion-ci.md) | Aprobado, 5 hallazgos. Las pruebas detectaron 35 de 39 errores introducidos; desde [`9d0732d`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/9d0732d) detectan también los otros cuatro |
+| [PR #19](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/19) | [15](prompts/15-agente5-revision-pagina-publica.md), [15b](prompts/15b-agente5-confirmacion-pagina-publica.md) | **Corregir antes de aprobar:** 6 hallazgos, 1 bloqueaba. De 28 errores introducidos, las pruebas detectaron 22; de los demás, tres pasaron a ser pruebas |
 
 ## Errores de la IA y cómo se detectaron
+
+### La IA podía recibir la cédula
+
+La página prometía que Claude no recibe la cédula ni la factura. La app quitaba esos dos campos, pero si el cliente los escribía en la descripción ("soy 8-000-1001…"), llegaban igual. La prueba pasaba porque su descripción no los incluía.
+
+- **Detección:** el Agente #5, al registrar un reclamo con esa descripción ([PR #19](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/19)).
+- **Corrección:** la app los tapa en los textos antes de enviarlos a Claude, a n8n o por MCP, aunque estén escritos sin guiones. La página pide no repetirlos. Escritos con palabras no se detectan.
 
 ### Un doble clic cerraba el reclamo
 
@@ -170,7 +178,7 @@ Cada triage ocupa uno de los 40 hilos que FastAPI usa también para atender pedi
 
 ### Automáticas
 
-`uv run pytest`: 319 pruebas pasan y 1 falla de forma esperada, la de los [40 triages](#con-40-triages-a-la-vez-la-app-deja-de-responder). Ninguna llama a Claude, Ollama ni n8n.
+`uv run pytest`: 326 pruebas pasan y 1 falla de forma esperada, la de los [40 triages](#con-40-triages-a-la-vez-la-app-deja-de-responder). Ninguna llama a Claude, Ollama ni n8n.
 
 - **CI:** ejecuta la suite en Ubuntu 24.04, en cada PR y en cada push a `main`. Pasó en el [PR #16](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/16).
 - **Cobertura:** qué prueba comprueba cada uno de los 46 criterios está en [`cobertura_criterios.md`](../docs/cobertura_criterios.md).

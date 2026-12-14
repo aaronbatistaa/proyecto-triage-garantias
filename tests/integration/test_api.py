@@ -76,6 +76,13 @@ def test_ca02_falta_un_campo_obligatorio(api, campo):
     assert api.get("/api/reclamos").json() == []
 
 
+def test_ca02_la_descripcion_tiene_un_maximo(api):
+    error = "descripcion: no puede pasar de 1000 caracteres"
+    comprobar_error(api.post("/api/reclamos", json=VALIDO | {"descripcion": "a" * 1001}), 422, error)
+    assert api.get("/api/reclamos").json() == []
+    assert api.post("/api/reclamos", json=VALIDO | {"descripcion": "a" * 1000}).status_code == 201
+
+
 def test_ca02_un_texto_con_solo_espacios_cuenta_como_ausente(api):
     respuesta = api.post("/api/reclamos", json=VALIDO | {"descripcion": "   "})
     comprobar_error(respuesta, 422, "descripcion: no puede estar vacío")

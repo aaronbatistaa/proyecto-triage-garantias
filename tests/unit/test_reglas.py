@@ -46,6 +46,21 @@ def test_ca04_cedulas_con_formato_invalido(cedula):
         reglas.validar_cedula(cedula)
 
 
+@pytest.mark.parametrize(
+    ("texto", "limpio"),
+    [
+        ("8 000 1001", "[cédula]"),
+        ("80001001 y FN10482", "[cédula] y [factura]"),
+        ("factura N.º 10482.", "factura N.º [factura]."),
+        ("el 8.000.1001", "el [cédula]"),
+        ("modelo 104821, serie 18-000-1001", "modelo 104821, serie 18-000-1001"),  # Son otros números.
+    ],
+)
+def test_ca45_tapa_la_identidad_escrita_de_otras_formas(texto, limpio):
+    reclamo = {"cedula": "8-000-1001", "factura": "FN-10482", "descripcion": texto, "recomendacion_ia": None, "recomendacion_final": texto}
+    assert reglas.sin_identidad(reclamo) == {"descripcion": limpio, "recomendacion_ia": None, "recomendacion_final": limpio}
+
+
 def test_ca04_formato_de_factura():
     assert reglas.validar_factura("fn-10482") == "FN-10482"
     for texto in ("10482", "FN10482", "FN-1048", "FN-104821", "FA-10482"):

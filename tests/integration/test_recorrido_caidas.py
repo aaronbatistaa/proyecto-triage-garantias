@@ -8,6 +8,8 @@ import httpx2
 import pytest
 from portal import RAIZ, VALIDO
 
+from app import reglas
+
 
 def apagar_claude(claude, ollama, monkeypatch):
     claude.apagar()
@@ -43,7 +45,7 @@ def test_un_servicio_de_ia_se_cae_y_vuelve(portal, claude_http, ollama, monkeypa
 
     # El reclamo que ya tenía la de Claude la conserva.
     assert portal.pedir_triage(antes["id"]) == {
-        "reclamo": antes,
+        "reclamo": reglas.sin_identidad(antes),
         "aviso": "Claude no está disponible. Se conservó la sugerencia anterior.",
     }
 
@@ -59,7 +61,7 @@ def test_un_servicio_de_ia_se_cae_y_vuelve(portal, claude_http, ollama, monkeypa
     claude_http.sugerencia = {"area": "Facturación", "recomendacion": "Anular el segundo cobro"}
     despues = portal.pedir_triage(durante["id"])
     assert despues["aviso"] is None
-    assert despues["reclamo"] == decidido | {
+    assert despues["reclamo"] == reglas.sin_identidad(decidido) | {
         "recomendacion_ia": "Anular el segundo cobro",
         "politica_citada": despues["reclamo"]["politica_citada"],
         "triage_origen": "claude",
