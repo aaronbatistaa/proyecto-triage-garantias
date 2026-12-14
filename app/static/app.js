@@ -457,7 +457,10 @@ async function guardarDecision(estado) {
     // También va la recomendación que se ve, aunque no la haya cambiado: otra ventana pudo guardar otra,
     // y el reclamo se cierra con lo que leyó quien decide.
     enviado.recomendacion_final = $("recomendacion-final").value;
-    const seguir = await confirmar(`¿Atender el reclamo ${id}?`, "Quedará cerrado y ya no se podrá cambiar ni reabrir.", "Atender reclamo");
+    const cierre = enviado.recomendacion_final.trim()
+      ? `Se cerrará con esta recomendación: «${enviado.recomendacion_final.trim()}». Ya no se podrá cambiar ni reabrir.`
+      : "Quedará cerrado y ya no se podrá cambiar ni reabrir."; // Sin recomendación, la API lo rechaza y explica por qué.
+    const seguir = await confirmar(`¿Atender el reclamo ${id}?`, cierre, "Atender reclamo");
     if (!seguir) return;
   }
   await cambiar(id, () => pedir("PATCH", `/api/reclamos/${id}`, estado ? { ...enviado, estado } : enviado), enviado);
@@ -515,12 +518,12 @@ async function cambiar(id, peticion, enviado) {
 }
 
 // Un botón pierde el foco al deshabilitarse. Al terminar, el foco vuelve a él o al control útil más cercano,
-// salvo que la persona ya esté en otro campo.
+// salvo que la persona ya esté en otro campo. La página no se desplaza: puede estar leyendo otra parte.
 function devolverFoco(usado) {
   if (![document.body, usado].includes(document.activeElement)) return;
-  if (CERRADOS.includes(abierto.estado)) $("vista-detalle").querySelector("h1").focus(); // Los botones ya no están.
-  else if (usado.disabled) $("avanzar").focus();
-  else usado.focus();
+  let destino = usado.disabled ? $("avanzar") : usado;
+  if (CERRADOS.includes(abierto.estado)) destino = $("vista-detalle").querySelector("h1"); // Los botones ya no están.
+  destino.focus({ preventScroll: true });
 }
 
 async function ejecutarTriage() {

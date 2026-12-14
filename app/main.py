@@ -66,6 +66,8 @@ MENSAJES = {
     "string_too_short": "no puede estar vacío",
     "string_type": "debe ser un texto",
     "int_parsing": "debe ser un número entero",
+    "int_type": "debe ser un número entero",
+    "int_from_float": "debe ser un número entero",
     "json_invalid": "no es un JSON válido",
     "model_attributes_type": "debe ser un objeto JSON",
 }
