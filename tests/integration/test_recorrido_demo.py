@@ -43,3 +43,19 @@ def test_la_demo_de_principio_a_fin(portal, claude_http):
     # Todo sigue igual después de cerrar la app y volver a abrirla.
     portal.reiniciar()
     assert portal.http.get("/api/reclamos").json() == [descartado, atendido]
+
+
+def test_ca18_no_se_puede_saltar_ni_deshacer_un_paso(portal):
+    id = portal.crear()["id"]
+    portal.esperar_sugerencia(id)
+
+    def rechazar(estado):
+        antes = portal.ver(id)
+        assert portal.http.patch(f"/api/reclamos/{id}", json={"estado": estado}).status_code == 409
+        assert portal.ver(id) == antes
+
+    rechazar("Asignado")  # Sin técnico.
+    portal.editar(id, recomendacion_final="Reparar")
+    rechazar("Atendido")  # Sin asignar antes.
+    portal.editar(id, asignado_a="Luis Gómez")
+    rechazar("Pendiente")
