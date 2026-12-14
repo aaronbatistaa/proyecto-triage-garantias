@@ -174,3 +174,22 @@ Se rechaza si el número de factura ya existe o si una serie ya está en otra fa
 **RN-37. Totales.** El subtotal es la suma de los precios; el ITBMS, el 7 % del subtotal redondeado al centavo, con medio centavo hacia arriba; el total, la suma de los dos. Se calculan en centavos enteros.
 
 **RN-38. Consultar facturas.** El portal muestra todas, de la más reciente a la más antigua, con todos sus datos, la garantía de cada producto a la fecha de hoy y cuántos reclamos tiene cada uno. No se editan ni se borran: las del cliente llegarían de otro sistema.
+
+## Personas y roles
+
+**RN-39. Inicio de sesión.** El portal del equipo y sus datos piden iniciar sesión con Clerk cuando la app tiene sus claves. Sin ellas funciona sin inicio de sesión, solo para la computadora propia, y quien la abre hace de supervisor. Publicada en Railway, la app no arranca si falta alguna clave. La página pública, el registro del reclamo, la consulta de la garantía y los plazos no piden sesión.
+
+**RN-40. Roles.** El rol está en Clerk, en los metadatos públicos del usuario, que solo cambia quien administra Clerk: `supervisor` o `tecnico`. Un usuario sin uno de esos roles no entra al portal. Con inicio de sesión, el técnico de un reclamo se elige entre los usuarios con ese rol, y se guardan su id y su nombre. Un cambio en Clerk puede tardar un minuto en notarse.
+
+**RN-41. Lo que puede cada rol.**
+
+| Acción | Supervisor | Técnico |
+|---|---|---|
+| Ver reclamos | Todos | Solo los que tiene asignados |
+| Editar la recomendación final, el área y la urgencia; ejecutar el triage; atender | Sí | En los suyos |
+| Asignar, reasignar y descartar | Sí | No |
+| Dashboards y facturas | Sí | No |
+
+Para un técnico, el reclamo de otro responde igual que uno que no existe. Si el supervisor lo reasigna, deja de verlo. Los permisos los comprueba la API; la página solo oculta lo que no se puede usar.
+
+**RN-42. Quién decidió.** Con inicio de sesión, cada cambio hecho por una persona guarda su nombre en `decidido_por`. Como un estado final no admite cambios, ahí queda quién atendió o descartó el reclamo. El triage no lo cambia. No se guarda el historial completo.
