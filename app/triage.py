@@ -38,7 +38,7 @@ def triage_al_crear(reclamo_id: int) -> None:
 
 def avisar_n8n(reclamo_id: int) -> None:
     """Espera hasta 60 s a que n8n pida el triage y responda. Lanza una excepción si falla."""
-    app_url = os.environ.get("APP_URL") or "http://127.0.0.1:8000"
+    app_url = (os.environ.get("APP_URL") or "http://127.0.0.1:8000").rstrip("/")
     aviso = {"reclamo_id": reclamo_id, "triage_url": f"{app_url}/api/reclamos/{reclamo_id}/triage"}
     httpx2.post(os.environ["N8N_WEBHOOK_URL"], json=aviso, timeout=60).raise_for_status()
 
@@ -88,7 +88,8 @@ def consultar_claude(instrucciones: str, mensaje: dict) -> str:
     # 40 s de Claude y 10 s de Ollama caben en los 60 s de n8n. Un reintento podría pasarse.
     cliente = anthropic.Anthropic(timeout=40, max_retries=0)
     try:
-        respuesta = cliente.messages.create(
+        # with_raw_response separa hacer la consulta de leer la respuesta: cada parte falla por motivos distintos.
+        cruda = cliente.messages.with_raw_response.create(
             model=os.environ.get("CLAUDE_MODEL") or "claude-opus-5-5",
             max_tokens=16000,
             system=instrucciones,
@@ -101,9 +102,14 @@ def consultar_claude(instrucciones: str, mensaje: dict) -> str:
         )
     except anthropic.APIError as error:
         raise reglas.FallaIA(f"La API de Claude falló: {error}") from error
-    if respuesta.stop_reason != "end_turn":
-        raise reglas.FallaIA(f"Claude no completó la respuesta: {respuesta.stop_reason}")
-    return "".join(bloque.text for bloque in respuesta.content if bloque.type == "text")
+    try:
+        respuesta = cruda.parse()
+        if respuesta.stop_reason != "end_turn":
+            raise reglas.FallaIA(f"Claude no completó la respuesta: {respuesta.stop_reason}")
+        return "".join(bloque.text for bloque in respuesta.content if bloque.type == "text")
+    except (ValueError, AttributeError, TypeError) as error:
+        # ValueError: no es JSON. Los otros dos: el SDK no valida la forma, y falta el contenido o no es un mensaje.
+        raise reglas.FallaIA(f"La respuesta de Claude no se pudo leer: {error}") from error
 
 
 def _esquema(secciones: list[dict]) -> dict:

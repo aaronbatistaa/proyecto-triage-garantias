@@ -109,6 +109,15 @@ def test_sin_vigencia_claude_recibe_siempre_el_plazo_de_la_garantia(
     assert len(titulos) == (6 if plazo_encontrado else 7)
 
 
+def test_un_producto_vigente_no_recibe_el_plazo_si_la_busqueda_no_lo_encuentra(api, sin_triage, claude, monkeypatch):
+    monkeypatch.setattr(politica, "calcular_embeddings", lambda textos: [[1.0], [-1.0]] + [[1.0]] * 10)
+    sin_triage()
+    pedir_triage(api)
+    titulos = [seccion["seccion"] for seccion in claude.consultas[0][1]["secciones"]]
+    assert len(titulos) == 6
+    assert "Plazo de la garantía" not in titulos
+
+
 def test_ca32_el_triage_respeta_los_valores_manuales(api, sin_triage, claude):
     sin_triage(area="Garantía")
     api.patch("/api/reclamos/1", json={"urgencia": "Baja"})
