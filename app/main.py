@@ -1,5 +1,6 @@
 """API HTTP. El contrato de cada endpoint está en specs/api.md."""
 
+import logging
 import os
 import re
 from contextlib import asynccontextmanager
@@ -18,6 +19,7 @@ from app import db, ejemplo, personas, reglas, triage
 from app.personas import Actual, Supervisor
 
 ESTATICOS = Path(__file__).parent / "static"
+registro = logging.getLogger("uvicorn.error")  # El registro que uvicorn ya muestra en la terminal.
 
 
 @asynccontextmanager
@@ -25,7 +27,10 @@ async def al_iniciar(app: FastAPI):
     personas.comprobar_configuracion()
     db.crear_tablas()
     if os.environ.get("DATOS_DE_EJEMPLO") and not db.listar():
-        ejemplo.cargar()
+        try:
+            ejemplo.cargar()
+        except personas.SinAcceso as error:  # Sin Clerk no se sabe de quién es cada uno. La app arranca igual.
+            registro.warning("No se cargaron los reclamos de ejemplo. %s", error)
     yield
 
 
@@ -275,6 +280,7 @@ def descartar(id: int, persona: Supervisor):
 def ejecutar_triage(id: int, persona: Actual):
     db.obtener(id, persona.solo_lo_suyo)
     resultado = triage.ejecutar_triage(id)
+    db.obtener(id, persona.solo_lo_suyo)  # Otra vez: pudieron reasignarlo mientras respondía Claude.
     return resultado | {"reclamo": reglas.sin_identidad(resultado["reclamo"])}  # RN-32: también lo recibe n8n.
 
 

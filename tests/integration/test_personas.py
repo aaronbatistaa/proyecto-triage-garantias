@@ -10,7 +10,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 
-from app import personas, triage
+from app import db, personas, triage
 from app.main import app
 
 EMISOR = "https://narval-prueba.clerk.accounts.dev"
@@ -204,6 +204,80 @@ def test_ca60_queda_quien_lo_decidio(api):
     assert api.get("/api/reclamos/3", headers=ANA).json()["decidido_por"] is None
 
 
+def test_ca57_si_lo_reasignan_durante_el_triage_no_recibe_el_resultado(api, monkeypatch):
+    real = triage.ejecutar_triage
+
+    def lento(id):
+        api.patch("/api/reclamos/1", json={"asignado_a": "iris"}, headers=ANA)
+        return real(id)
+
+    monkeypatch.setattr(triage, "ejecutar_triage", lento)
+    assert api.post("/api/reclamos/1/triage", headers=LUIS).status_code == 404
+
+
+def test_ca56_la_sesion_es_de_esta_pagina(api, monkeypatch):
+    monkeypatch.setenv("RAILWAY_PUBLIC_DOMAIN", "narval.up.railway.app")
+    assert api.get("/api/yo", headers=sesion("ana", azp="https://narval.up.railway.app")).status_code == 200
+    assert api.get("/api/yo", headers=sesion("ana", azp="https://otra.example")).status_code == 401
+
+
+def test_ca56_una_sesion_vencida_hace_30_segundos_no_entra(api):
+    assert api.get("/api/yo", headers=sesion("ana", exp=int(time.time()) - 30)).status_code == 401
+
+
+@pytest.mark.parametrize("falla", [jwt.PyJWKClientConnectionError("sin conexión"), ValueError("no es JSON")])
+def test_ca56_si_no_llegan_las_claves_de_firma_responde_503(api, monkeypatch, falla):
+    def fallar(token):
+        raise falla
+
+    monkeypatch.setattr(personas, "_firmas", lambda emisor: SimpleNamespace(get_signing_key_from_jwt=fallar))
+    assert api.get("/api/yo", headers=ANA).status_code == 503
+
+
+def test_rn39_las_claves_de_firma_son_las_de_este_clerk():
+    personas._firmas.cache_clear()
+    cliente = personas._firmas(EMISOR)
+    assert (cliente.uri, cliente.timeout) == (f"{EMISOR}/.well-known/jwks.json", personas.ESPERA)
+
+
+def test_rn40_los_usuarios_se_piden_con_la_clave_secreta(monkeypatch):
+    """También si se pegó con un espacio: con él, httpx la escribiría en el error."""
+    pedidos = []
+
+    def get(url, headers, timeout):
+        pedidos.append((url, headers, timeout))
+        return httpx2.Response(200, json=[], request=httpx2.Request("GET", url))
+
+    monkeypatch.setenv("CLERK_SECRET_KEY", "sk_test_de_prueba \n")
+    monkeypatch.setattr(httpx2, "get", get)
+    assert personas._pedir_usuarios() == []
+    assert pedidos == [(personas.USUARIOS, {"Authorization": "Bearer sk_test_de_prueba"}, personas.ESPERA)]
+
+
+def test_rn40_un_cambio_de_rol_se_nota_al_minuto(api, usuarios, monkeypatch):
+    usuarios[1]["public_metadata"] = {}
+    assert api.get("/api/yo", headers=LUIS).status_code == 200
+    leido, lista = personas._recordado
+    monkeypatch.setattr(personas, "_recordado", (leido - 61, lista))
+    assert api.get("/api/yo", headers=LUIS).status_code == 403
+
+
+def test_rn42_sin_sesion_no_se_atribuye_a_nadie(api, monkeypatch):
+    monkeypatch.setenv("CLERK_PUBLISHABLE_KEY", "")
+    assert api.patch("/api/reclamos/1", json={"area": "Software"}).json()["decidido_por"] is None
+
+
+def test_sin_clerk_al_arrancar_la_app_inicia_sin_los_ejemplos(usuarios, monkeypatch):
+    def falla():
+        raise httpx2.ConnectError("sin conexión")
+
+    monkeypatch.setenv("DATOS_DE_EJEMPLO", "1")
+    monkeypatch.setattr(personas, "_pedir_usuarios", falla)
+    with TestClient(app) as cliente:
+        assert cliente.get("/").status_code == 200
+        assert db.listar() == []
+
+
 def test_rn40_la_lista_de_usuarios_se_recuerda_un_minuto(api, usuarios, monkeypatch):
     consultas = []
     monkeypatch.setattr(personas, "_pedir_usuarios", lambda: consultas.append(1) or usuarios)
@@ -220,7 +294,10 @@ def test_rn40_sin_nombre_se_usa_el_correo(usuarios):
 
 @pytest.mark.parametrize(
     ("publica", "secreta", "railway", "arranca"),
-    [("", "", "", True), ("pk", "sk", "abc", True), ("", "", "abc", False), ("pk", "", "", False), ("", "sk", "abc", False)],
+    [
+        ("", "", "", True), ("pk_a", "sk_b", "abc", True), ("", "", "abc", False), ("pk_a", "", "", False),
+        ("", "sk_b", "abc", False), ("sk_b", "pk_a", "abc", False), (" ", " ", "abc", False),
+    ],  # fmt: skip
 )
 def test_rn39_en_internet_no_arranca_sin_inicio_de_sesion(monkeypatch, publica, secreta, railway, arranca):
     for nombre, valor in (("CLERK_PUBLISHABLE_KEY", publica), ("CLERK_SECRET_KEY", secreta), ("RAILWAY_ENVIRONMENT_ID", railway)):
@@ -228,8 +305,8 @@ def test_rn39_en_internet_no_arranca_sin_inicio_de_sesion(monkeypatch, publica, 
     if arranca:
         personas.comprobar_configuracion()
     else:
-        with pytest.raises(RuntimeError, match="CLERK_PUBLISHABLE_KEY"):
-            personas.comprobar_configuracion()
+        with pytest.raises(RuntimeError, match="CLERK_PUBLISHABLE_KEY"), TestClient(app):
+            pass
 
 
 def test_rn39_en_la_computadora_no_hace_falta(monkeypatch):

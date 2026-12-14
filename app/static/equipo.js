@@ -105,7 +105,10 @@ async function actualizar() {
   } catch (error) {
     if (mio !== turno) return;
     escribir($("falla-texto"), error.message);
-    $("reintentar").hidden = error.codigo < 500; // Reintentar no arregla un reclamo que no existe.
+    const sinSesion = error.codigo === 401;
+    $("reintentar").hidden = error.codigo < 500 && !sinSesion; // Reintentar no arregla un reclamo que no existe.
+    $("reintentar").textContent = sinSesion ? "Iniciar sesión" : "Reintentar";
+    if (error.codigo < 500) $("reclamo").hidden = true; // Terminó la sesión, o el reclamo pasó a otro técnico.
     $("falla").hidden = false;
     $("tabla").hidden = $("lista-vacia").hidden = true; // La lista anterior puede no corresponder a los filtros.
     escribir($("cantidad"), "");
@@ -485,7 +488,7 @@ addEventListener("beforeunload", (evento) => {
   if (borradores.size) evento.preventDefault(); // El navegador pregunta antes de perder lo escrito.
 });
 
-$("reintentar").addEventListener("click", actualizar);
+$("reintentar").addEventListener("click", () => ($("reintentar").textContent === "Reintentar" ? actualizar() : location.reload()));
 for (const nombre of SELECTORES) $(`filtro-${nombre}`).addEventListener("change", filtrar);
 $("quitar-filtros").addEventListener("click", () => {
   location.hash = "#/";

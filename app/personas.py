@@ -15,6 +15,7 @@ from fastapi import Depends, Header
 
 ROLES = ("supervisor", "tecnico")
 USUARIOS = "https://api.clerk.com/v1/users?limit=100"
+ESPERA = 3  # Segundos para que responda Clerk. Es corta porque cada pedido en espera ocupa un hilo de la app.
 VIGENCIA = 60  # Segundos que se recuerda la lista de usuarios. Un cambio de rol en Clerk tarda eso en notarse.
 
 
@@ -37,16 +38,23 @@ class Persona(NamedTuple):
         return self.id if self.rol == "tecnico" else None
 
 
+def _clave(nombre: str) -> str:
+    return os.environ.get(nombre, "").strip()  # Un espacio pegado por error acabaría en el registro de errores.
+
+
 def clave_publica() -> str | None:
-    return os.environ.get("CLERK_PUBLISHABLE_KEY") or None
+    return _clave("CLERK_PUBLISHABLE_KEY") or None
 
 
 def comprobar_configuracion() -> None:
     """RN-39: publicada en internet, la app no arranca sin inicio de sesión."""
-    claves = [bool(os.environ.get(nombre)) for nombre in ("CLERK_PUBLISHABLE_KEY", "CLERK_SECRET_KEY")]
+    publica, secreta = _clave("CLERK_PUBLISHABLE_KEY"), _clave("CLERK_SECRET_KEY")
     en_internet = bool(os.environ.get("RAILWAY_ENVIRONMENT_ID"))  # La pone Railway.
-    if any(claves) != all(claves) or (en_internet and not all(claves)):
-        raise RuntimeError("Faltan CLERK_PUBLISHABLE_KEY y CLERK_SECRET_KEY: el portal quedaría abierto a cualquiera.")
+    if not publica and not secreta and not en_internet:
+        return
+    # La clave pública llega al navegador: si estuvieran al revés, se publicaría la secreta.
+    if not publica.startswith("pk_") or not secreta.startswith("sk_"):
+        raise RuntimeError("Revisa CLERK_PUBLISHABLE_KEY, que empieza con pk_, y CLERK_SECRET_KEY, que empieza con sk_.")
 
 
 def _emisor() -> str:
@@ -58,7 +66,7 @@ def _emisor() -> str:
 @cache
 def _firmas(emisor: str) -> jwt.PyJWKClient:
     # Guarda las claves de firma, así que no consulta a Clerk en cada pedido.
-    return jwt.PyJWKClient(f"{emisor}/.well-known/jwks.json", headers={"User-Agent": "Mozilla/5.0"}, timeout=10)
+    return jwt.PyJWKClient(f"{emisor}/.well-known/jwks.json", headers={"User-Agent": "Mozilla/5.0"}, timeout=ESPERA)
 
 
 def _leer_sesion(token: str) -> str:
@@ -70,16 +78,20 @@ def _leer_sesion(token: str) -> str:
             token, firma, algorithms=["RS256"], issuer=emisor, leeway=10,
             options={"require": ["exp", "iat", "sub"], "verify_aud": False},
         )  # fmt: skip
-    except jwt.PyJWKClientConnectionError as error:
+    except (jwt.PyJWKClientConnectionError, ValueError) as error:  # ValueError: Clerk no respondió con JSON.
         raise SinAcceso(503, "No se pudo comprobar tu sesión. Vuelve a intentarlo") from error
     except jwt.PyJWTError as error:
         raise SinAcceso(401, "Tu sesión terminó. Vuelve a iniciar sesión") from error
+    # `azp` es la página donde se inició la sesión. Una abierta en otra página no sirve aquí.
+    dominio = os.environ.get("RAILWAY_PUBLIC_DOMAIN")
+    if dominio and datos.get("azp") not in (None, f"https://{dominio}"):
+        raise SinAcceso(401, "Tu sesión es de otra página. Inicia sesión en esta")
     return datos["sub"]
 
 
 def _pedir_usuarios() -> list[dict]:
     respuesta = httpx2.get(
-        USUARIOS, headers={"Authorization": f"Bearer {os.environ['CLERK_SECRET_KEY']}"}, timeout=10
+        USUARIOS, headers={"Authorization": f"Bearer {_clave('CLERK_SECRET_KEY')}"}, timeout=ESPERA
     )
     respuesta.raise_for_status()
     return respuesta.json()

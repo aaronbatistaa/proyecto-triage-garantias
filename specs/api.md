@@ -260,7 +260,7 @@ El resultado depende del estado guardado antes de la edición:
 
 ## Ejecutar el triage
 
-`POST /api/reclamos/{id}/triage`, sin cuerpo. Lo usan el botón "Ejecutar triage" y, sin inicio de sesión, n8n. Responde cuando el triage termina; puede tardar hasta 50 segundos.
+`POST /api/reclamos/{id}/triage`, sin cuerpo. Lo usan el botón "Ejecutar triage" y, sin inicio de sesión, n8n. Responde cuando el triage termina; puede tardar hasta 50 segundos, o más si el contenedor acaba de arrancar y todavía prepara Ollama.
 
 **200.** El reclamo y un aviso:
 

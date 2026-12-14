@@ -365,7 +365,7 @@ El reclamo ya está guardado antes de que intervenga cualquier servicio, así qu
 | Falla Ollama o Claude y ya había una sugerencia de Claude | Conserva la anterior | Aviso de que Claude no está disponible | CA-44 |
 | n8n configurado en una app con inicio de sesión | n8n recibe 401 al pedir el triage. La app lo ejecuta directamente | Nada distinto | CA-37 |
 | Ollama todavía está arrancando en el contenedor, o no pudo iniciar | La app atiende igual; usa el modo simulado | Sugerencia marcada como simulada | CA-40 |
-| Clerk no responde | Las rutas del equipo responden 503. No deja entrar a nadie sin comprobar quién es. La página pública sigue igual | Un aviso para volver a intentarlo | CA-56 |
+| Clerk no responde | Las rutas del equipo responden 503. No deja entrar a nadie sin comprobar quién es. La página pública sigue, salvo que muchos pedidos del equipo queden esperando a la vez: cada uno espera hasta 3 s | Un aviso para volver a intentarlo | CA-56 |
 | Falta una clave de Clerk en Railway, o solo hay una en cualquier equipo | No arranca, y el log dice qué claves faltan | La app no responde | — |
 | La base es de una versión anterior | No arranca y no la cambia (`BaseAnterior`) | La terminal dice que hay que cambiarle el nombre | — |
 | Error inesperado en el triage | Anota el error completo en el log y no guarda nada. `POST .../triage` responde 500 | El reclamo como estaba, editable, con el botón "Ejecutar triage" | CA-43 |
