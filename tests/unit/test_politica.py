@@ -1,6 +1,8 @@
 """Búsqueda en la política, con Ollama sustituido."""
 
 import re
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 import httpx2
 import pytest
@@ -52,6 +54,75 @@ def test_buscar_devuelve_las_7_secciones_mas_parecidas_en_orden(monkeypatch):
     assert encontradas[0]["texto"].startswith("Los cobros duplicados")
     # La similitud coseno va de 1 (misma dirección) a -1 y se redondea a dos decimales.
     assert [seccion["similitud"] for seccion in encontradas] == [1.0, 0.99, 0.71, 0.45, 0.32, 0.11, 0.0]
+
+
+@pytest.fixture
+def sin_vectores_guardados(monkeypatch):
+    """Empieza sin vectores guardados y, al terminar, deja los que había: una prueba no le pasa los suyos a otra."""
+    monkeypatch.setattr(politica, "_vectores_guardados", {})
+
+
+def test_precalentar_calcula_la_politica_una_vez_y_no_cambia_el_resultado(monkeypatch, sin_vectores_guardados):
+    pedidos = []
+
+    def vectores(textos, segundos=10):
+        pedidos.append((len(textos), segundos))
+        return [[len(texto), texto.count("a"), texto.count("e")] for texto in textos]
+
+    monkeypatch.setattr(politica, "calcular_embeddings", vectores)
+    consultas = ["No enciende", "Me cobraron dos veces"]
+    sin_precalentar = [politica.buscar(consulta) for consulta in consultas]
+    politica.precalentar()
+    assert [politica.buscar(consulta) for consulta in consultas] == sin_precalentar
+    # Antes: la consulta y las 11 secciones cada vez. Después: las 11 una vez, con más tiempo, y solo cada consulta.
+    assert pedidos == [(12, 10), (12, 10), (11, 300), (1, 10), (1, 10)]
+
+
+def test_si_precalentar_falla_no_guarda_nada_y_se_puede_repetir(monkeypatch, sin_vectores_guardados):
+    def apagado(textos, segundos=10):
+        raise reglas.FallaIA("Ollama apagado")
+
+    with monkeypatch.context() as temporal:
+        temporal.setattr(politica, "calcular_embeddings", apagado)
+        with pytest.raises(reglas.FallaIA):
+            politica.precalentar()
+    assert politica._vectores_guardados == {}
+    monkeypatch.setattr(politica, "calcular_embeddings", lambda textos, segundos=10: [[1.0] for _ in textos])
+    politica.precalentar()
+    assert len(politica.buscar("No enciende")) == 7
+
+
+def test_una_busqueda_espera_a_que_termine_precalentar(monkeypatch, sin_vectores_guardados):
+    calculando, seguir = threading.Event(), threading.Event()
+    pedidos = []
+
+    def vectores(textos, segundos=10):
+        pedidos.append(len(textos))
+        if len(textos) == 11:
+            calculando.set()
+            seguir.wait(5)
+        return [[1.0] for _ in textos]
+
+    monkeypatch.setattr(politica, "calcular_embeddings", vectores)
+    with ThreadPoolExecutor() as hilos:
+        precalentar = hilos.submit(politica.precalentar)
+        assert calculando.wait(5)
+        busqueda = hilos.submit(politica.buscar, "No enciende")
+        with pytest.raises(TimeoutError):
+            busqueda.result(timeout=0.1)
+        seguir.set()
+        precalentar.result(timeout=5)
+        assert len(busqueda.result(timeout=5)) == 7
+    assert pedidos == [11, 1]
+
+
+def test_si_la_politica_cambia_no_se_usan_los_vectores_anteriores(monkeypatch, sin_vectores_guardados, tmp_path):
+    monkeypatch.setattr(politica, "calcular_embeddings", lambda textos, segundos=10: [[len(t), 1] for t in textos])
+    politica.precalentar()
+    otra = tmp_path / "politica.md"
+    otra.write_text("# Política\n\n## Única sección\n\nTexto nuevo", encoding="utf-8")
+    monkeypatch.setattr(politica, "POLITICA", otra)
+    assert [seccion["seccion"] for seccion in politica.buscar("No enciende")] == ["Única sección"]
 
 
 def responder(monkeypatch, respuesta):

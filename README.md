@@ -143,11 +143,11 @@ Se publica un contenedor con la app y Ollama. Publicada, la app no arranca sin l
    | `ANTHROPIC_API_KEY` | Tu clave de Claude. Sin ella, el triage es simulado |
    | `DATOS_DE_EJEMPLO` | Opcional. Con `1`, carga 23 reclamos ficticios si no hay ninguno. Crea antes los usuarios: cada reclamo se asigna al técnico que se llame igual (`Luis Gómez`, `Marta Ríos` e `Iris Castillo`) |
 
-5. En la configuración de red del servicio, genera un dominio público.
+5. En la configuración del servicio, escribe `/` como ruta de comprobación (Healthcheck Path) y genera un dominio público.
 6. En la configuración del proyecto de Railway, crea un token de proyecto. Guárdalo en GitHub como secreto de Actions, con el nombre `RAILWAY_TOKEN`.
 7. Haz un push a `main`. [`publicar.yml`](.github/workflows/publicar.yml) corre las pruebas y, si pasan, publica. Sin el token, avisa y no publica.
 
-No hace falta definir `DB_PATH`, `OLLAMA_URL`, `APP_URL` ni el puerto. Al arrancar, el triage sale como `Simulado` hasta que Ollama termina de cargar; el log lo indica con "Ollama y la política están listos".
+No hace falta definir `DB_PATH`, `OLLAMA_URL`, `APP_URL` ni el puerto. Ollama ocupa cerca de 1,5 GB de memoria, así que el plan gratis no alcanza. Un reclamo que llega mientras carga espera a que termine; el log lo indica con "Ollama y la política están listos".
 
 n8n y el servidor MCP son solo para la computadora. Con inicio de sesión, n8n no puede llamar al triage, así que la app lo ejecuta sola: deja `N8N_WEBHOOK_URL` sin definir.
 
@@ -211,7 +211,7 @@ El servidor no lee `.env`. Si cambias `DB_PATH` u `OLLAMA_URL`, añade `--env-fi
 | Pruebas unitarias | [`tests/unit`](tests/unit) |
 | Pruebas de integración | [`tests/integration`](tests/integration) |
 | Pruebas automatizadas (CI) | [`ci.yml`](.github/workflows/ci.yml) ejecuta toda la suite en cada PR y en cada push a `main` |
-| Publicación en Railway | [`Dockerfile`](Dockerfile), [`arranque.py`](arranque.py), [`railway.json`](railway.json) y [`publicar.yml`](.github/workflows/publicar.yml) |
+| Publicación en Railway | [`Dockerfile`](Dockerfile), [`arranque.py`](arranque.py) y [`publicar.yml`](.github/workflows/publicar.yml) |
 | Cobertura de los criterios | [`docs/cobertura_criterios.md`](docs/cobertura_criterios.md): qué prueba comprueba cada uno |
 | Sistema visual | [`DESIGN.md`](DESIGN.md) |
 | Historial de cambios | [`CHANGELOG.md`](CHANGELOG.md) |

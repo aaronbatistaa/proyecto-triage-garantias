@@ -170,9 +170,9 @@ flowchart LR
 ```
 
 - **La imagen** la describe el `Dockerfile`. Lleva la app, Ollama y el modelo `bge-m3`, ya descargado. `.dockerignore` excluye todo y nombra lo que entra, así que no se cuela un `.env` ni una base de datos.
-- **Al arrancar**, `arranque.py` inicia la app sin esperar a Ollama. En otro hilo inicia Ollama, carga el modelo y calcula los vectores de la política, que quedan en memoria. Mientras tanto, la app atiende y el triage sale simulado.
+- **Al arrancar**, `arranque.py` inicia la app sin esperar a Ollama. En otro hilo inicia Ollama, carga el modelo y calcula los vectores de la política, que quedan en memoria. Mientras tanto la app atiende, y un triage espera a que termine. Si Ollama falla, sale simulado.
 - **Los datos** están en un volumen montado en `/data`. El contenedor se reemplaza en cada publicación; el volumen se conserva.
-- **Railway** lee `railway.json`: construye con el `Dockerfile`, comprueba que `/` responda antes de usar la versión nueva y reinicia la app si se cae.
+- **Railway** construye con el `Dockerfile` que encuentra en la raíz, comprueba que `/` responda antes de usar la versión nueva y reinicia la app si se cae. La ruta de comprobación se configura en su panel.
 - **Al publicar**, `publicar.yml` corre primero las pruebas. Si falta el secreto `RAILWAY_TOKEN`, avisa y no publica.
 - **n8n y el servidor MCP no se publican.** Son para la computadora. Con inicio de sesión, n8n no puede pedir el triage; la app lo ejecuta sola.
 
@@ -249,7 +249,6 @@ Cuatro detalles del portal:
 ├── Dockerfile                  Imagen con la app y Ollama
 ├── .dockerignore               Lo único que entra en la imagen
 ├── arranque.py                 Inicia el contenedor
-├── railway.json                Cómo construye y comprueba Railway
 ├── .mcp.json                   Registro del servidor MCP
 ├── .env.example                Variables sin secretos
 ├── pyproject.toml
