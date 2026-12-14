@@ -6,9 +6,7 @@ def test_la_demo_de_principio_a_fin(portal, claude_http):
 
     # Quien registra crea dos reclamos. Cada uno recibe su sugerencia sin que nadie la pida.
     claude_http.sugerencia = {"area": "Hardware", "urgencia": "Alta", "recomendacion": "Reparar la fuente"}
-    fuente = portal.crear(descripcion="La laptop no enciende")
-    assert (fuente["estado"], fuente["triage_origen"]) == ("Pendiente", None)
-    fuente = portal.esperar_sugerencia(fuente["id"])
+    fuente = portal.esperar_sugerencia(portal.crear(descripcion="La laptop no enciende")["id"])
     claude_http.sugerencia = {"area": "Facturación", "recomendacion": "Anular el segundo cobro"}
     cobro = portal.esperar_sugerencia(portal.crear(descripcion="Me cobraron dos veces")["id"])
 

@@ -55,7 +55,7 @@ Los agentes trabajaron en el equipo del director, así que Git lo muestra como a
 | MCP y n8n | Agente #3 | [09](prompts/09-agente3-mcp-n8n.md), [09b](prompts/09b-agente3-mcp-n8n-mejoras.md) | [`7f5ec12`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/7f5ec12) a [`0b0b290`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/0b0b290), [`44af12c`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/44af12c) a [`e3a9869`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/e3a9869) | [PR #14](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/14) |
 | Prueba con Claude real | Coordinador | — | [`2b54fb4`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/2b54fb4), [`5f473f8`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/5f473f8) | [PR #12](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/12) y [PR #16](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/16) |
 | Integración y CI | Agente #4 | [12](prompts/12-agente4-integracion-ci.md), [12b](prompts/12b-agente4-refuerzos-pr16.md) | [`29dc7c3`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/29dc7c3) a [`1eb955c`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/1eb955c), [`61ca8e4`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/61ca8e4) y [`9d0732d`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/9d0732d) | [PR #16](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/16) |
-| Página pública y rediseño | Coordinador, con dos subagentes de diseño | — | [`7fafec5`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/7fafec5) en adelante | Issues [#17](https://github.com/aaronbatistaa/proyecto-triage-garantias/issues/17) y [#18](https://github.com/aaronbatistaa/proyecto-triage-garantias/issues/18) |
+| Página pública y rediseño | Coordinador, con dos subagentes de diseño | — | [`7fafec5`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/7fafec5) en adelante | [PR #19](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/19) |
 | Documentación | Agente #5 | [13](prompts/13-agente5-documentacion.md), [13b](prompts/13b-agente5-documentacion-cierre.md) | Commits con `[Agente #5]` | Issue [#9](https://github.com/aaronbatistaa/proyecto-triage-garantias/issues/9) |
 
 Las revisiones del Agente #5 son comentarios en cada PR, no commits:
@@ -128,6 +128,13 @@ El Coordinador construyó las dos páginas y las revisó en capturas. Un subagen
 - En una ventana baja, como la de un portátil con las barras del navegador, el botón de enviar podía quedar fuera de la vista.
 - El mes en curso, lo más importante del sombrero, era la vuelta que menos se distinguía.
 - **Corrección:** los 8, con capturas nuevas en cada tamaño.
+
+### Una prueba dependía de la velocidad del equipo
+
+Al cambiar la respuesta de crear, el Coordinador hizo que las pruebas crearan el reclamo y luego lo consultaran. Una esperaba que en ese momento no hubiera sugerencia. En su equipo pasaba; en GitHub, la sugerencia llegó antes y la prueba falló.
+
+- **Detección:** la CI, en la primera ejecución del [PR #19](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/19).
+- **Corrección:** se quitó esa parte, que CA-30 ya comprueba sin depender del tiempo. Se confirmó con medio segundo de retraso añadido a propósito.
 
 ### Las primeras capturas no eran de Claude
 

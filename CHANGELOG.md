@@ -2,7 +2,7 @@
 
 Cada entrega es una rama que se une a `main` con un PR. De la más reciente a la más antigua; todas son del 2026-12-14. Quién hizo cada una y cómo se revisó está en el [`ai-log`](specs/ai-log.md).
 
-## Página pública y rediseño · Issues [#17](https://github.com/aaronbatistaa/proyecto-triage-garantias/issues/17) y [#18](https://github.com/aaronbatistaa/proyecto-triage-garantias/issues/18)
+## Página pública y rediseño · [PR #19](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/19) · Issues [#17](https://github.com/aaronbatistaa/proyecto-triage-garantias/issues/17) y [#18](https://github.com/aaronbatistaa/proyecto-triage-garantias/issues/18)
 
 **Agregado**
 - Página pública en `/`, donde el cliente registra su reclamo y ve en qué mes de la garantía está.
