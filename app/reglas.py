@@ -147,6 +147,9 @@ def garantia(tipo: str, fecha_compra: str) -> dict:
     }
 
 
+META_DIARIA = 3  # RN-43: la meta de casos atendidos al día de un técnico que todavía no eligió la suya.
+
+
 def totales(precios: list[int]) -> dict:
     """RN-37: en centavos enteros, para no perder ninguno al redondear."""
     subtotal = sum(precios)
@@ -205,7 +208,7 @@ SECCION_DEL_AREA = {
 }
 
 
-def _sin_tildes(texto: str) -> str:
+def sin_tildes(texto: str) -> str:
     # NFD separa cada letra de su tilde; "Mn" es la categoría de las tildes sueltas.
     return "".join(c for c in unicodedata.normalize("NFD", texto.lower()) if unicodedata.category(c) != "Mn")
 
@@ -219,7 +222,7 @@ def _primera_coincidencia(tabla: dict, descripcion: str, por_defecto: str | None
 
 def simular(reclamo: dict, vigente: bool) -> dict:
     """Arma una sugerencia sin IA. El área y la urgencia manuales tienen prioridad (RN-07)."""
-    descripcion = _sin_tildes(reclamo["descripcion"])
+    descripcion = sin_tildes(reclamo["descripcion"])
     area = reclamo["area"] if reclamo["area_manual"] else _primera_coincidencia(TEXTOS_AREA, descripcion, "Hardware")
     urgencia = (
         reclamo["urgencia"]

@@ -11,6 +11,8 @@
   <script src="/static/comun.js" defer></script>
   <script src="/static/dashboards.js" defer></script>
   <script src="/static/facturas.js" defer></script>
+  <script src="/static/progreso.js" defer></script>
+  <script src="/static/sesion.js" defer></script>
   <script src="/static/equipo.js" defer></script>
 </head>
 <!-- Cada <section id="vista-…"> es una vista. equipo.js muestra una según la dirección: #/, #/reclamo/12, #/dashboards… -->
@@ -19,11 +21,13 @@
 <header>
   <div class="barra">
     <a class="portal" href="#/">Electrónica Narval <span>Portal del equipo</span></a>
-    <nav aria-label="Secciones">
+    <nav aria-label="Secciones" id="navegacion" hidden>
       <a href="#/" data-seccion="reclamos">Reclamos</a>
-      <a href="#/dashboards" data-seccion="dashboards">Dashboards</a>
-      <a href="#/facturas" data-seccion="facturas">Facturas</a>
+      <a href="#/progreso" class="solo-tecnico" data-seccion="progreso">Mi progreso</a>
+      <a href="#/dashboards" class="solo-supervisor" data-seccion="dashboards">Dashboards</a>
+      <a href="#/facturas" class="solo-supervisor" data-seccion="facturas">Facturas</a>
     </nav>
+    <p class="sesion"><span id="quien"></span> <button type="button" class="enlace" id="salir" hidden>Salir</button></p>
   </div>
   <div class="cinta"></div>
 </header>
@@ -34,7 +38,13 @@
     <button type="button" class="boton" id="reintentar">Reintentar</button>
   </div>
 
-  <section id="vista-lista">
+  <!-- Solo se ve si hace falta iniciar sesión o si no se pudo entrar. La llena sesion.js. -->
+  <section id="entrada" hidden>
+    <p class="mensaje error" id="entrada-falla" role="alert"></p>
+    <div id="entrada-clerk"></div>
+  </section>
+
+  <section id="vista-lista" hidden>
     <div class="encabezado-lista">
       <h1 tabindex="-1">Reclamos</h1>
       <div class="filtros">
@@ -71,8 +81,8 @@
             <option value="">Todos</option>
           </select>
         </label>
-        <button type="button" class="boton" id="quitar-filtros" hidden>Quitar filtros</button>
       </div>
+      <button type="button" class="boton" id="quitar-filtros" hidden>Quitar filtros</button>
       <p class="cantidad"><span id="otros-filtros"></span><span id="cantidad" role="status"></span></p>
     </div>
     <table id="tabla" hidden>
@@ -115,6 +125,9 @@
           <div><dt>Fecha de compra</dt><dd id="fecha-compra"></dd></div>
           <div><dt>Registrado</dt><dd id="creado"></dd></div>
           <div><dt>Último cambio</dt><dd id="actualizado"></dd></div>
+          <div class="solo-tecnico"><dt>Área</dt><dd id="area-caso"></dd></div>
+          <div class="solo-tecnico"><dt>Urgencia</dt><dd id="urgencia-caso"></dd></div>
+          <div id="fila-decidido"><dt>Última decisión</dt><dd id="decidido"></dd></div>
         </dl>
       </div>
 
@@ -128,24 +141,25 @@
           <dl class="datos" id="datos-triage">
             <div><dt>Cobertura</dt><dd id="cobertura"></dd></div>
             <div><dt>Política citada</dt><dd id="politica"></dd></div>
-            <div><dt>Área</dt><dd id="area-ia"></dd></div>
-            <div><dt>Urgencia</dt><dd id="urgencia-ia"></dd></div>
+            <div class="solo-supervisor"><dt>Área</dt><dd id="area-ia"></dd></div>
+            <div class="solo-supervisor"><dt>Urgencia</dt><dd id="urgencia-ia"></dd></div>
           </dl>
-          <button type="button" class="boton" id="ejecutar-triage">Ejecutar triage</button>
+          <button type="button" class="boton solo-supervisor" id="ejecutar-triage">Ejecutar triage</button>
         </section>
 
         <section class="decision" aria-labelledby="titulo-decision">
           <h2 id="titulo-decision">Decisión de la persona</h2>
 
           <form id="formulario-decision" novalidate>
+            <p class="solo-tecnico" id="guia">Lee la falla y la sugerencia, resuelve el caso y escribe qué hiciste.</p>
             <div class="campo">
               <div class="rotulo">
                 <label for="recomendacion-final">Recomendación final</label>
-                <button type="button" class="enlace" id="usar-sugerencia">Usar la sugerencia</button>
+                <button type="button" class="enlace solo-supervisor" id="usar-sugerencia">Usar la sugerencia</button>
               </div>
               <textarea id="recomendacion-final" name="recomendacion_final" rows="4"></textarea>
             </div>
-            <div class="campos">
+            <div class="campos solo-supervisor">
               <div class="campo">
                 <label for="decision-area">Área</label>
                 <select id="decision-area" name="area" aria-describedby="nota-area" data-nota="nota-area">
@@ -175,13 +189,13 @@
             <div class="acciones">
               <button type="button" class="boton principal" id="avanzar"></button>
               <button type="submit" class="boton" id="guardar">Guardar cambios</button>
-              <button type="button" class="boton" id="descartar">Descartar</button>
+              <button type="button" class="boton solo-supervisor" id="descartar">Descartar</button>
             </div>
           </form>
 
           <div id="decision-cerrada">
             <p class="cierre" id="cierre"></p>
-            <h3>Recomendación final</h3>
+            <h3 id="titulo-final">Recomendación final</h3>
             <p class="recomendacion" id="final-cerrada"></p>
             <dl class="datos">
               <div><dt>Área</dt><dd id="area-cerrada"></dd></div>
@@ -197,6 +211,29 @@
           <p class="mensaje" id="mensaje-decision" role="status"></p>
         </section>
       </div>
+    </div>
+  </section>
+
+  <section id="vista-progreso" hidden>
+    <div class="encabezado-lista"><h1 tabindex="-1">Mi progreso</h1></div>
+    <div id="progreso" hidden>
+      <div class="meta">
+        <div>
+          <h2>Meta de hoy</h2>
+          <p class="avance"><strong id="meta-hoy"></strong> <span id="meta-diaria"></span></p>
+          <div class="tramos" id="meta-tramos" aria-hidden="true"></div>
+          <p id="meta-mensaje" role="status"></p>
+        </div>
+        <form id="formulario-meta">
+          <label for="meta-nueva">Mi meta de casos por día</label>
+          <div><input type="number" id="meta-nueva" min="1" max="20" step="1" required> <button type="submit" class="boton">Guardar meta</button></div>
+          <p class="mensaje" id="mensaje-meta" role="status"></p>
+        </form>
+      </div>
+      <div class="estados" id="cifras-progreso"></div>
+      <p id="mas-antiguo"></p>
+      <!-- dashboards.js dibuja la gráfica y su tabla. -->
+      <div class="graficas"><figure id="grafica-progreso" class="ancha"><figcaption>Casos que atendí en los últimos 14 días</figcaption></figure></div>
     </div>
   </section>
 

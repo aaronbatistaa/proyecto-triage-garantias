@@ -1,10 +1,10 @@
 # Modelo de datos
 
-Una base SQLite con tres tablas: `facturas` y `productos`, lo que vendió la tienda, y `reclamos`. Los campos salen de la [constitución](../constitution.md) y las reglas citadas (`RN`) están en [`business-rules.md`](../specs/business-rules.md).
+Una base SQLite con cuatro tablas: `facturas` y `productos`, lo que vendió la tienda; `reclamos`; y `metas`, la meta diaria que eligió cada técnico. Los campos salen de la [constitución](../constitution.md) y las reglas citadas (`RN`) están en [`business-rules.md`](../specs/business-rules.md).
 
 Las facturas son ficticias. La app carga las de `app/facturas_ficticias.json` al iniciar y el director ingresa otras en la sección Facturas del portal. En una empresa real las generaría y guardaría el sistema de facturación, y esta app solo las consultaría.
 
-No hay más tablas porque hoy nadie las necesita: las áreas, urgencias y estados son listas fijas, el plazo de cada tipo de producto está en `reglas.py`, el técnico es solo un nombre, y la política de garantía se lee de [`politicas_garantia.md`](politicas_garantia.md).
+No hay más tablas porque hoy nadie las necesita: las áreas, urgencias y estados son listas fijas, el plazo de cada tipo de producto está en `reglas.py`, los usuarios y sus roles están en Clerk, y la política de garantía se lee de [`politicas_garantia.md`](politicas_garantia.md).
 
 ## Diagrama ER
 
@@ -44,6 +44,8 @@ erDiagram
         INTEGER area_manual "1 si la puso una persona"
         INTEGER urgencia_manual "1 si la puso una persona"
         TEXT asignado_a "Nombre del técnico o nulo"
+        TEXT tecnico_id "Id del técnico en Clerk o nulo"
+        TEXT decidido_por "Quién hizo el último cambio o nulo"
         TEXT estado "Nace Pendiente"
         INTEGER aplica_garantia "1, 0 o nulo hasta evaluar"
         TEXT politica_citada "Título de una sección"
@@ -52,6 +54,10 @@ erDiagram
         TEXT triage_origen "claude, simulado o nulo"
         TEXT created_at "ISO 8601 con zona horaria"
         TEXT updated_at "ISO 8601 con zona horaria"
+    }
+    metas {
+        TEXT tecnico_id PK "Id del técnico en Clerk"
+        INTEGER diaria "De 1 a 20"
     }
 ```
 
@@ -112,6 +118,8 @@ CREATE TABLE IF NOT EXISTS reclamos (
                         CONSTRAINT urgencia_manual_valida CHECK (urgencia_manual IN (0, 1)),
     asignado_a          TEXT
                         CONSTRAINT asignado_a_no_vacio CHECK (trim(asignado_a) <> ''),
+    tecnico_id          TEXT,
+    decidido_por        TEXT,
     estado              TEXT NOT NULL DEFAULT 'Pendiente'
                         CONSTRAINT estado_valido CHECK (estado IN ('Pendiente', 'Asignado', 'Atendido', 'Descartado')),
     aplica_garantia     INTEGER
@@ -136,6 +144,7 @@ CREATE TABLE IF NOT EXISTS reclamos (
         OR (estado IN ('Asignado', 'Atendido') AND asignado_a IS NOT NULL)
         OR estado = 'Descartado'
     ),
+    CONSTRAINT tecnico_con_nombre CHECK (tecnico_id IS NULL OR asignado_a IS NOT NULL),
     CONSTRAINT atendido_con_recomendacion CHECK (
         estado <> 'Atendido' OR recomendacion_final IS NOT NULL
     ),
@@ -144,6 +153,12 @@ CREATE TABLE IF NOT EXISTS reclamos (
         OR (triage_origen IS NOT NULL AND aplica_garantia IS NOT NULL AND politica_citada IS NOT NULL
             AND area IS NOT NULL AND urgencia IS NOT NULL AND recomendacion_ia IS NOT NULL)
     )
+);
+
+CREATE TABLE IF NOT EXISTS metas (
+    tecnico_id          TEXT PRIMARY KEY NOT NULL,
+    diaria              INTEGER NOT NULL
+                        CONSTRAINT meta_valida CHECK (diaria BETWEEN 1 AND 20)
 );
 ```
 
@@ -165,7 +180,9 @@ Son los de `reclamos`. `facturas` y `productos` se escriben una sola vez, al ing
 | `urgencia` | Prioridad del caso | Persona o triage | RN-08 |
 | `area_manual` | 1 si el área la puso una persona; el triage ya no la cambia | Código, cuando una persona indica el área | RN-07 |
 | `urgencia_manual` | Lo mismo para la urgencia | Código, cuando una persona indica la urgencia | RN-07 |
-| `asignado_a` | Nombre del técnico | Persona | RN-10 |
+| `asignado_a` | Nombre del técnico | Persona; con inicio de sesión, el código lo copia de Clerk | RN-10, RN-40 |
+| `tecnico_id` | Id de Clerk del técnico. Con él se decide qué reclamos ve. Nulo sin inicio de sesión | Código, cuando el supervisor elige al técnico | RN-40, RN-41 |
+| `decidido_por` | Nombre de quien hizo el último cambio. Nulo sin inicio de sesión | Código, en cada edición de una persona | RN-42 |
 | `estado` | Etapa del reclamo | Código, según lo que pide la persona | RN-09 a RN-13, RN-20 |
 | `aplica_garantia` | 1 si la garantía cubre el producto, 0 si no | Triage | RN-16 |
 | `politica_citada` | Título de la sección de la política en que se apoya la sugerencia | Triage | RN-17 |
@@ -182,6 +199,9 @@ Son los de `reclamos`. `facturas` y `productos` se escriben una sola vez, al ing
 - **Los precios van en centavos enteros.** Así el ITBMS y los totales se calculan sin errores de redondeo (RN-37). La API los muestra en balboas. Los totales no se guardan, porque salen de los precios.
 - **El plazo no se guarda.** Se calcula con el tipo y la fecha de compra (RN-14). Si cambia la política, cambia en un solo lugar del código.
 - **Un reclamo `Atendido` no necesita fecha de cierre.** Ya no admite cambios (RN-12), así que su `updated_at` es la hora en que se cerró. Con ella se mide el tiempo de atención (RN-34).
+- **`tecnico_id` y `asignado_a` van juntos.** El id dice quién es sin confundir a dos personas con el mismo nombre; el nombre es lo que se muestra, y se conserva aunque la persona deje el equipo. `tecnico_con_nombre` impide guardar un id sin su nombre. Un nombre sin id sí es válido: es lo que se guarda sin inicio de sesión. Por eso un técnico no ve esos reclamos hasta que el supervisor se los asigna de la lista.
+- **`decidido_por` es solo el último.** Como un estado final ya no cambia, en un reclamo cerrado dice quién lo atendió o descartó. No hay un historial de cambios (RN-42).
+- **Una base anterior no se abre.** Si `reclamos` no tiene la columna `tecnico_id`, o existe la tabla `compras` de la primera versión, la app se detiene con el error `BaseAnterior` y no cambia el archivo. Hay que cambiarle el nombre, y la app crea otra base. No hay migración, porque los datos son de prueba.
 - **Datos repetidos a propósito.** El reclamo copia cédula, producto, tipo y fecha para conservar con qué datos se registró y para leerse sin unir tablas.
 - **Nulos y `CHECK`.** SQLite solo rechaza una fila si el `CHECK` da falso. Con un nulo, el resultado es nulo y la fila se acepta. Por eso `area IN (...)` permite un reclamo sin área, y los campos obligatorios llevan además `NOT NULL`.
 - **`fecha_compra IS date(fecha_compra)`.** `date()` normaliza la fecha: convierte `2026-02-30` en `2026-03-02` y devuelve nulo para `10/03/2026`. Si el resultado no es idéntico al texto guardado, la fecha no es válida. Se usa `IS` y no `=` para que el nulo también se rechace.

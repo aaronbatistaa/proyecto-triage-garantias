@@ -46,7 +46,7 @@ def comprobar_error(respuesta, codigo, texto):
 def test_ca01_crear(api):
     assert api.post("/api/reclamos", json=VALIDO).status_code == 201
     reclamo = api.get("/api/reclamos/1").json()
-    assert len(reclamo) == 22
+    assert len(reclamo) == 24
     assert reclamo["estado"] == "Pendiente"
     assert reclamo["asignado_a"] is None
     assert reclamo["recomendacion_final"] is None

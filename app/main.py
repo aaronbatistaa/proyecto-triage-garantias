@@ -1,5 +1,7 @@
 """API HTTP. El contrato de cada endpoint está en specs/api.md."""
 
+import logging
+import os
 import re
 from contextlib import asynccontextmanager
 from datetime import date
@@ -13,14 +15,26 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints, model_validator
 
-from app import db, reglas, triage
+from app import db, ejemplo, personas, reglas, triage
+from app.personas import Actual, Supervisor, Tecnico
 
 ESTATICOS = Path(__file__).parent / "static"
+registro = logging.getLogger("uvicorn.error")  # El registro que uvicorn ya muestra en la terminal.
 
 
 @asynccontextmanager
 async def al_iniciar(app: FastAPI):
+    personas.comprobar_configuracion()
     db.crear_tablas()
+    if os.environ.get("DATOS_DE_EJEMPLO"):
+        if not db.listar():
+            ejemplo.cargar()
+        try:
+            tecnicos = personas.tecnicos() or []
+            enlazados = db.enlazar_tecnicos({tecnico.id: tecnico.nombre for tecnico in tecnicos})
+            registro.info("Técnicos: %d. Reclamos de ejemplo enlazados: %d", len(tecnicos), enlazados)
+        except personas.SinAcceso as error:  # Sin Clerk no se sabe quién es cada uno. Queda para el próximo inicio.
+            registro.warning("Los reclamos de ejemplo quedan sin enlazar. %s", error)
     yield
 
 
@@ -177,13 +191,18 @@ def cambio_no_permitido(request, error):
     return JSONResponse({"detail": str(error)}, 409)
 
 
+@app.exception_handler(personas.SinAcceso)
+def sin_acceso(request, error):
+    return JSONResponse({"detail": str(error)}, error.codigo)
+
+
 @app.exception_handler(Exception)
 def error_inesperado(request, error):
     # FastAPI vuelve a lanzar el error después de responder, así que el detalle queda en el log.
     return JSONResponse({"detail": "Error inesperado. No se guardó ningún cambio"}, 500)
 
 
-# Endpoints
+# Endpoints. Los que no piden una persona (`Actual` o `Supervisor`) son los de la página pública.
 
 
 @app.post("/api/reclamos", status_code=201)
@@ -200,8 +219,25 @@ def crear(nuevo: ReclamoNuevo, tareas: BackgroundTasks):
     }
 
 
+@app.get("/api/acceso")
+def acceso():
+    """La clave pública con la que el navegador inicia sesión en Clerk. Nula si no hay inicio de sesión."""
+    return {"clerk": personas.clave_publica()}
+
+
+@app.get("/api/yo")
+def yo(persona: Actual):
+    tecnicos = personas.tecnicos() if persona.rol == "supervisor" else None
+    return {
+        "nombre": persona.nombre,
+        "rol": persona.rol,
+        "tecnicos": tecnicos and [{"id": t.id, "nombre": t.nombre} for t in tecnicos],
+    }
+
+
 @app.get("/api/reclamos")
 def listar(
+    persona: Actual,
     estado: reglas.Estado | None = None,
     area: reglas.FiltroArea | None = None,
     urgencia: reglas.FiltroUrgencia | None = None,
@@ -212,34 +248,65 @@ def listar(
     cobertura: reglas.FiltroCobertura | None = None,
 ):
     dia = fecha and fecha.isoformat()
-    return db.listar(estado, area, urgencia, tipo, tecnico, dia, dias and int(dias), cobertura)
+    return db.listar(estado, area, urgencia, tipo, tecnico, dia, dias and int(dias), cobertura, persona.solo_lo_suyo)
 
 
 @app.get("/api/reclamos/{id}")
-def obtener(id: int):
-    return db.obtener(id)
+def obtener(id: int, persona: Actual):
+    return db.obtener(id, persona.solo_lo_suyo)
 
 
 @app.patch("/api/reclamos/{id}")
-def actualizar(id: int, edicion: Edicion):
-    return db.actualizar(id, edicion.model_dump(exclude_unset=True))
+def actualizar(id: int, edicion: Edicion, persona: Actual):
+    cambios = edicion.model_dump(exclude_unset=True)
+    if persona.rol == "tecnico" and (
+        cambios.keys() - {"recomendacion_final", "estado"} or cambios.get("estado", "Atendido") != "Atendido"
+    ):  # RN-41
+        raise personas.SinAcceso(403, "Un técnico solo puede registrar la solución y atender el reclamo")
+    if "asignado_a" in cambios:
+        tecnicos = personas.tecnicos()
+        if tecnicos is None:
+            cambios["tecnico_id"] = None  # Un nombre escrito a mano no es de ningún usuario.
+        else:
+            # RN-40: con usuarios, llega el id. Se guarda también el nombre, que es lo que se muestra.
+            elegido = next((t for t in tecnicos if t.id == cambios["asignado_a"]), None)
+            if elegido is None:
+                return JSONResponse({"detail": "asignado_a: elige un técnico de la lista"}, 422)
+            cambios |= {"asignado_a": elegido.nombre, "tecnico_id": elegido.id}
+    return db.actualizar(id, cambios, persona.nombre, persona.solo_lo_suyo)
 
 
 @app.delete("/api/reclamos/{id}")
-def descartar(id: int):
+def descartar(id: int, persona: Supervisor):
     """RN-20: borrado lógico. Es la misma edición que enviar el estado Descartado."""
-    return db.actualizar(id, {"estado": "Descartado"})
+    return db.actualizar(id, {"estado": "Descartado"}, persona.nombre)
 
 
 @app.post("/api/reclamos/{id}/triage")
-def ejecutar_triage(id: int):
+def ejecutar_triage(id: int, persona: Supervisor):
     resultado = triage.ejecutar_triage(id)
     return resultado | {"reclamo": reglas.sin_identidad(resultado["reclamo"])}  # RN-32: también lo recibe n8n.
 
 
 @app.get("/api/metricas")
-def metricas(dias: Periodo | None = None):
+def metricas(persona: Supervisor, dias: Periodo | None = None):
     return db.metricas(dias and int(dias))
+
+
+class Meta(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    diaria: Annotated[int, Field(strict=True, ge=1, le=20)]
+
+
+@app.get("/api/progreso")
+def progreso(persona: Tecnico):
+    return db.progreso(persona.id)
+
+
+@app.put("/api/progreso/meta")
+def cambiar_meta(meta: Meta, persona: Tecnico):
+    db.guardar_meta(persona.id, meta.diaria)
+    return db.progreso(persona.id)
 
 
 @app.post("/api/garantia")
@@ -262,12 +329,12 @@ def plazos():
 
 
 @app.post("/api/facturas", status_code=201)
-def ingresar_factura(nueva: FacturaNueva):
+def ingresar_factura(nueva: FacturaNueva, persona: Supervisor):
     return db.crear_factura(nueva.model_dump() | {"fecha_compra": nueva.fecha_compra.isoformat()})
 
 
 @app.get("/api/facturas")
-def listar_facturas():
+def listar_facturas(persona: Supervisor):
     return db.listar_facturas()
 
 

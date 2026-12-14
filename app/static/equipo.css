@@ -18,6 +18,12 @@ header nav { display: flex; align-self: stretch; }
 header nav a { display: grid; align-items: center; min-height: 48px; padding: 4px 18px; font-weight: 600; text-decoration: none; transition: background-color 160ms ease-out; }
 header nav a:hover { background: var(--cacao); }
 header nav a[aria-current] { background: var(--leche); color: var(--chonta); }
+.sesion { font-weight: 600; }
+.sesion .enlace { margin-left: 12px; }
+#entrada { display: grid; justify-items: center; padding-block: 48px; }
+/* Un técnico lee sus casos, registra la solución y los atiende. Lo demás es del supervisor. */
+.es-tecnico .solo-supervisor, body:not(.es-tecnico) .solo-tecnico { display: none !important; }
+#guia { margin: 0 0 14px; }
 header :focus-visible { outline-color: var(--fibra); outline-offset: -4px; }
 header nav a[aria-current]:focus-visible { outline-color: var(--chonta); }
 
@@ -68,6 +74,23 @@ header nav a[aria-current]:focus-visible { outline-color: var(--chonta); }
 .cifra-estado.atendido .nombre::before { background: currentColor; }
 .cifra-estado.descartado { background: repeating-linear-gradient(135deg, rgb(109 63 38 / 22%) 0 2px, transparent 2px 9px) var(--fibra); }
 .cifra-estado.descartado .nombre::before { background: linear-gradient(135deg, transparent 38%, currentColor 38% 62%, transparent 62%); }
+
+/* Mi progreso */
+
+.meta { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 24px 56px; padding: 22px 28px 24px; border: 2px solid var(--chonta); background: var(--espuma); }
+.meta > div { flex: 1 1 380px; }
+.meta p { margin: 0; }
+.avance { font-size: 1.4rem; font-weight: 700; }
+.avance strong { font-size: 3.6rem; line-height: 1.1; letter-spacing: -0.03em; font-variant-numeric: lining-nums tabular-nums; }
+.tramos { display: flex; gap: 4px; margin-block: 10px 12px; }
+.tramos span { flex: 1; height: 22px; border: 2px solid var(--chonta); }
+.tramos .hecho { background: var(--cacao); }
+#formulario-meta label { display: block; margin-bottom: 8px; font-weight: 600; }
+#formulario-meta input { width: 5em; }
+#progreso .estados { grid-template-columns: repeat(4, 1fr); margin-top: 16px; }
+#progreso .cifra-estado { background: var(--fibra); }
+#progreso .cifra-estado .nombre::before { content: none; }
+#mas-antiguo { margin: 18px 0 0; }
 
 .graficas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 56px; margin-top: 32px; }
 .graficas figure { margin: 0; padding-top: 14px; border-top: 2px solid var(--chonta); }
@@ -132,6 +155,8 @@ details td { font-variant-numeric: tabular-nums; }
 .filtros { display: flex; flex-wrap: wrap; gap: 12px 20px; }
 .filtros label { display: flex; align-items: center; gap: 8px; }
 .filtros select { width: auto; }
+#vista-lista h1 { width: 100%; }
+#quitar-filtros[hidden] { display: block !important; visibility: hidden; } /* Guarda su lugar: si no, al filtrar se movería todo. */
 .cantidad { margin-left: auto; color: var(--cacao); }
 .vacio { padding: 64px 0; font-size: 1.2rem; text-align: center; }
 
@@ -237,9 +262,11 @@ dialog .acciones { justify-content: flex-end; }
   main { padding-inline: 16px; }
   .barra { padding-inline: 0; }
   .portal { padding: 12px 16px 4px; }
+  .sesion { padding: 10px 16px; }
   header nav { width: 100%; }
   header nav a { flex: 1; padding-inline: 8px; text-align: center; }
-  .estados { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .estados, #progreso .estados { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .meta { padding: 16px; }
   .cifra-estado { padding: 12px; }
   .cifra-estado strong { font-size: 2.6rem; }
   .periodo { width: 100%; }

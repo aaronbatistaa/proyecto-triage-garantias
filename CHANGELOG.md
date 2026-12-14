@@ -2,6 +2,25 @@
 
 Cada entrega es una rama que se une a `main` con un PR. De la más reciente a la más antigua; todas son del 2026-12-14. Quién hizo cada una y cómo se revisó está en el [`ai-log`](specs/ai-log.md).
 
+## Usuarios, roles y publicación · Issues [#25](https://github.com/aaronbatistaa/proyecto-triage-garantias/issues/25) a [#27](https://github.com/aaronbatistaa/proyecto-triage-garantias/issues/27)
+
+**Agregado**
+- Inicio de sesión con Clerk en el portal del equipo. Es opcional en la computadora y obligatorio en Railway: sin las claves, la app no arranca ahí.
+- Dos roles. El supervisor ve todo, clasifica, asigna y descarta; el técnico ve solo sus casos, registra la solución y los atiende. La API comprueba cada permiso.
+- Sección Mi progreso para cada técnico: meta diaria, casos por atender, tiempo medio y atendidos por día.
+- El técnico se elige de una lista de usuarios. El detalle muestra quién tomó la última decisión.
+- Rutas `GET /api/acceso` y `GET /api/yo`, y los campos `tecnico_id` y `decidido_por` en el reclamo.
+- Archivos para publicar en Railway: un contenedor con la app y Ollama, y `publicar.yml`, que corre las pruebas antes de publicar.
+- Variable `DATOS_DE_EJEMPLO`, que carga los reclamos ficticios al iniciar si no hay ninguno.
+
+**Cambiado**
+- En el contenedor, los vectores de la política se calculan una sola vez, al arrancar.
+- n8n queda solo para la computadora, sin inicio de sesión. Con él, la app ejecuta el triage sola.
+- La lista de reclamos ya no se mueve al elegir un filtro.
+
+**Al actualizar**
+- Las bases anteriores no sirven: la app lo avisa al iniciar. Cambia de nombre `data/reclamos.db` y la app crea otra.
+
 ## Facturas, plazos por tipo y dashboards · [PR #24](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/24) · Issues [#20](https://github.com/aaronbatistaa/proyecto-triage-garantias/issues/20) a [#23](https://github.com/aaronbatistaa/proyecto-triage-garantias/issues/23)
 
 **Agregado**

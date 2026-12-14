@@ -32,7 +32,8 @@ La descripción aprobada por el profesor está en `docs/referencia/descripcion-i
 | MCP | Servidor propio con el SDK oficial `mcp` |
 | Pruebas | `pytest`; nunca llaman a la API real |
 | CI | GitHub Actions |
-| Ejecución | Local. El despliegue en la nube queda fuera de alcance |
+| Usuarios | Clerk, solo para el portal del equipo. En la computadora la app funciona sin inicio de sesión |
+| Ejecución | Local o publicada en Railway, en un contenedor con la app y Ollama y un volumen para SQLite |
 
 ## Decisiones de dominio
 
@@ -49,7 +50,8 @@ Cada reclamo nace de un producto facturado (ver [Facturas](#facturas)). La tabla
 | `area` | `Hardware`, `Software`, `Garantía`, `Facturación`, o nulo hasta clasificar |
 | `urgencia` | `Baja`, `Media`, `Alta`, o nulo hasta clasificar |
 | `area_manual`, `urgencia_manual` | 1 si el valor lo puso una persona; 0 si no. La IA no cambia un valor manual |
-| `asignado_a` | Nombre del técnico, o nulo |
+| `asignado_a`, `tecnico_id` | Nombre del técnico y su id de usuario, o nulos. El id solo existe con inicio de sesión |
+| `decidido_por` | La persona que hizo el último cambio, o nulo |
 | `estado` | `Pendiente`, `Asignado`, `Atendido`, `Descartado` |
 | `aplica_garantia` | 1, 0, o nulo hasta evaluar |
 | `politica_citada` | Sección de la política en que se apoya la sugerencia |
@@ -83,6 +85,13 @@ Si una persona del equipo corrige el área o la urgencia, la IA no la cambia.
 - Antes de un estado final, la persona puede editar `recomendacion_final`, `asignado_a`, `area` y `urgencia`. En `Asignado` se puede cambiar de técnico, pero no dejarlo vacío.
 - `cedula`, `factura`, `serie`, `codigo`, `producto`, `tipo`, `fecha_compra` y `descripcion` no se editan: si hay un error, se descarta y se crea otro reclamo.
 - Descartar es siempre un borrado lógico. `DELETE` cambia el estado y conserva la fila.
+
+### Personas y roles
+
+- El cliente no tiene usuario: registra su reclamo y consulta su garantía sin iniciar sesión.
+- El **supervisor** ve todo, asigna, descarta, ingresa facturas y consulta los dashboards. También puede atender.
+- El **técnico** ve solo los casos que tiene asignados, registra la solución que aplicó y los atiende. No los clasifica ni ejecuta el triage. En Mi progreso ve sus propias cifras y elige su meta diaria.
+- Publicada en internet, la app no arranca sin inicio de sesión.
 
 ### Cobertura
 
@@ -127,7 +136,7 @@ La lógica vive en Python, donde se puede probar. n8n solo orquesta.
 
 ## Fuera de alcance
 
-Autenticación, pagos, envíos, integración con ERP, reservas, adjuntos, notificaciones y despliegue en la nube.
+Usuarios para los clientes, pagos, envíos, integración con ERP, reservas, adjuntos y notificaciones.
 
 ## Equipo
 

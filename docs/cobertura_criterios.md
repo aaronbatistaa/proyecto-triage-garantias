@@ -2,7 +2,7 @@
 
 Qué prueba comprueba cada criterio de [`acceptance-criteria.md`](../specs/acceptance-criteria.md). Cada fila se verificó leyendo la prueba, no su nombre.
 
-**Resumen al 2026-12-14:** los 55 criterios se cumplen. 46 los comprueba por completo la suite, 8 necesitan además mirar la pantalla y uno, CA-35, se comprobó a mano con la API real de Claude.
+**Resumen al 2026-12-14:** hay 61 criterios. 49 los comprueba por completo la suite; 11 necesitan además mirar la pantalla, y uno, CA-35, se comprobó a mano con la API real de Claude. CA-59 a CA-61 también se miraron en Chrome, con un Clerk sustituido.
 
 Los archivos están en `tests/unit/` (`test_reglas`, `test_db`, `test_politica`, `test_triage`, `test_flujo_n8n`) y en `tests/integration/` (los demás). Cuando un criterio tiene varias pruebas, la primera es la más directa.
 
@@ -97,9 +97,22 @@ Los archivos están en `tests/unit/` (`test_reglas`, `test_db`, `test_politica`,
 | CA-51 | `test_api`: las tres que empiezan por `test_ca51` · `test_db`: `test_ca51_una_factura_repetida_no_guarda_nada` | Pasa |
 | CA-52 | `test_db`: `test_ca52_consultar_las_facturas` | Pasa |
 
+## Personas y roles
+
+Todas están en `test_personas`. Clerk se sustituye: las sesiones se firman con una clave creada en la prueba. No se prueba contra el Clerk real.
+
+| Criterio | Prueba | Estado |
+|---|---|---|
+| CA-56 | `test_ca56_sin_sesion_no_se_ve_nada`, `test_ca56_una_sesion_invalida_no_entra` (ocho casos, entre ellos vencida y con otra firma), `test_ca56_hace_falta_un_rol` y `test_ca56_el_cliente_no_necesita_sesion`. `test_ca56_toda_ruta_nueva_debe_decidir_si_es_publica` avisa si se añade una ruta sin clasificar | Pasa |
+| CA-57 | `test_ca57_el_supervisor_asigna_a_un_tecnico_de_la_lista` y `test_ca57_si_se_reasigna_cambia_de_manos` | Pasa |
+| CA-58 | `test_ca58_el_tecnico_solo_ve_sus_casos` y `test_ca58_el_tecnico_atiende_su_caso` | Pasa |
+| CA-59 | `test_ca59_el_tecnico_no_clasifica_ni_asigna_ni_descarta` y `test_ca59_lo_del_supervisor` | Pasa + pantalla |
+| CA-60 | `test_ca60_queda_quien_lo_decidio` | Pasa + pantalla |
+| CA-61 | `test_ca61_mi_progreso` y `test_ca61_cada_tecnico_elige_su_meta` | Pasa + pantalla |
+
 ## Comprobación a mano de la pantalla
 
-La hizo el Coordinador el 2026-12-14 sobre las páginas actuales, en Chrome a 1440 px y con bases temporales. Ninguna prueba automática ejecuta el JavaScript de las páginas, así que hay que repetirla si cambian.
+La hizo el Coordinador el 2026-12-14, en Chrome a 1440 px y con bases temporales. CA-58 a CA-61 se miraron después, con un Clerk sustituido y también a 390 px; los demás, antes de añadir el inicio de sesión. Ninguna prueba automática ejecuta el JavaScript de las páginas, así que hay que repetirla si cambian.
 
 | Criterio | Qué se vio |
 |---|---|
@@ -110,16 +123,20 @@ La hizo el Coordinador el 2026-12-14 sobre las páginas actuales, en Chrome a 14
 | CA-42 | En la lista, "Simulado" y "Claude". En el detalle, "Sugerencia simulada" con su origen resaltado, y "Sugerencia de la IA" con origen Claude |
 | CA-48 | Con `FN-10482`, la laptop dice "Quedan 1 año, 2 meses y 25 días" y el sombrero marca la vuelta 4 de 8; el cargador, "La garantía terminó" |
 | CA-49 | El celular comprado el 14 de diciembre de 2025 dice "Hoy es el último día"; el comprado un día antes, "La garantía terminó" |
+| CA-58 y CA-59 | El técnico ve "Mis casos" y "Mi progreso". En el detalle no están Ejecutar triage, Asignar ni Descartar, y el área y la urgencia son solo texto |
+| CA-60 | El detalle muestra quién hizo el último cambio |
+| CA-61 | Con meta 3 y un caso atendido hoy dice "1 de 3" y "Te faltan 2 casos para tu meta"; con meta 1, "Cumpliste tu meta de hoy". Las cifras abren la lista con esa misma cantidad. La supervisora no ve la sección |
 | CA-55 | Con los 23 reclamos de ejemplo se pulsó cada barra con reclamos de las seis gráficas con filtro, y las cinco cifras con 7 días. Todas abrieron una lista con esa misma cantidad |
 
 Se comprobó además: campos vacíos y series que no están en la factura; ingresar una factura con dos unidades iguales, con una serie repetida y con todo vacío; buscar facturas, y volver del detalle a la lista con sus filtros. A 390, 820, 1366 y 1440 px ninguna página se desplaza de lado.
 
 ## Error conocido
 
-**Con 40 triages a la vez, la app deja de responder** (RN-25). FastAPI ejecuta los endpoints y las tareas en segundo plano en los mismos 40 hilos, y cada triage ocupa uno hasta que termina. Lo demuestra `test_recorrido_caidas`: `test_rn25_crear_responde_aunque_haya_40_triages_en_curso`, marcada con `xfail(strict=True)`: si alguien lo corrige, la suite avisa para quitar la marca; si la app se bloquea con menos de 40, falla. Se acepta como límite de un portal local.
+**Con 40 triages a la vez, la app deja de responder** (RN-25). FastAPI ejecuta los endpoints y las tareas en segundo plano en los mismos 40 hilos, y cada triage ocupa uno hasta que termina. Lo demuestra `test_recorrido_caidas`: `test_rn25_crear_responde_aunque_haya_40_triages_en_curso`, marcada con `xfail(strict=True)`: si alguien lo corrige, la suite avisa para quitar la marca; si la app se bloquea con menos de 40, falla. Se aceptó cuando el portal era solo local. Publicado, el límite es el mismo.
 
 ## Lo que la suite no cubre
 
 - Cómo clasifica el Claude real (CA-35, a mano), cómo busca el Ollama real (se midió en [`evaluacion_rag.md`](evaluacion_rag.md)) y el flujo importado en un n8n real. El n8n de las pruebas sigue los nodos del archivo exportado, pero no es n8n.
-- El comportamiento de la página: formularios, avisos y consulta automática.
+- El Clerk real, el contenedor y la publicación en Railway.
+- El comportamiento de la página: inicio de sesión, formularios, avisos y consulta automática.
 - Las esperas completas de 10, 40 y 60 segundos. Se comprueba que se piden esos límites y qué pasa cuando se agotan.

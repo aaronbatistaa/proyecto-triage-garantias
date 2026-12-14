@@ -12,9 +12,10 @@ const SIN_CONEXION = "No se pudo conectar con la aplicación. Comprueba que est�
 async function pedir(metodo, ruta, datos) {
   let respuesta, cuerpo;
   try {
+    const sesion = await window.Clerk?.session?.getToken(); // Solo en el portal, si pide iniciar sesión.
     respuesta = await fetch(ruta, {
       method: metodo,
-      headers: datos ? { "Content-Type": "application/json" } : {},
+      headers: { ...(datos && { "Content-Type": "application/json" }), ...(sesion && { Authorization: `Bearer ${sesion}` }) },
       body: datos && JSON.stringify(datos),
     });
     cuerpo = await respuesta.json();

@@ -1,0 +1,12 @@
+# Se excluye todo y se nombra lo que entra. Así nunca se cuela un .env, la base de datos ni el historial de git.
+*
+!app
+!arranque.py
+!docs/politicas_garantia.md
+!.claude/skills/evaluador-garantias/SKILL.md
+!pyproject.toml
+!uv.lock
+**/__pycache__
+**/.DS_Store
+**/*.db*
+**/.env*

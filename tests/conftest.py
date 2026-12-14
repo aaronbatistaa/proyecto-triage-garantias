@@ -65,7 +65,9 @@ def claude(monkeypatch):
     monkeypatch.setattr(triage, "avisar_n8n", lambda reclamo_id: None)
     # Vectores iguales: la búsqueda devuelve las 7 primeras secciones de la política, en su orden.
     monkeypatch.setattr(politica, "calcular_embeddings", lambda textos: [[1.0] for _ in textos])
-    for variable in ("ANTHROPIC_API_KEY", "N8N_WEBHOOK_URL"):
+    for variable in (
+        "ANTHROPIC_API_KEY", "N8N_WEBHOOK_URL", "CLERK_PUBLISHABLE_KEY", "CLERK_SECRET_KEY", "RAILWAY_ENVIRONMENT_ID", "DATOS_DE_EJEMPLO",
+    ):  # fmt: skip
         monkeypatch.setenv(variable, "")
     return claude
 

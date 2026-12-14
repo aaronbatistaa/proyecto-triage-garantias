@@ -10,9 +10,9 @@ El plan con el que empezó el proyecto estaba solo en texto, en [`descripcion-in
 
 Y esta es la arquitectura final, con lo que cambió:
 
-![Arquitectura final: la app Python hace el triage con la API de Claude, n8n es opcional y hay una página para el cliente](../docs/diagrama_arquitectura_final.png)
+![Arquitectura final: la app Python hace el triage con la API de Claude, Clerk da los usuarios y roles, n8n es opcional y hay una página para el cliente](../docs/diagrama_arquitectura_final.png)
 
-Los dos diagramas siguientes son los detallados.
+La imagen muestra la versión publicada y marca lo que solo corre en la computadora. Los diagramas siguientes son los detallados: el inicial, el final en la computadora y la [versión publicada](#versión-publicada).
 
 ## Arquitectura inicial
 
@@ -62,7 +62,7 @@ flowchart LR
 
 ## Arquitectura final
 
-Fecha: 2026-12-14. Muestra lo que existe en el código al terminar el desarrollo.
+Fecha: 2026-12-14. Muestra lo que existe en el código al terminar el desarrollo, ejecutado en la computadora.
 
 ```mermaid
 flowchart LR
@@ -77,22 +77,26 @@ flowchart LR
         mcp["Servidor MCP<br/>mcp_server.py<br/>proceso aparte"]
         subgraph app["App Python"]
             api["API FastAPI<br/>main.py"]
+            personas["Sesión y roles<br/>personas.py"]
             triage["Triage<br/>triage.py"]
             rag["Búsqueda en la política<br/>politica.py"]
             datos["Datos<br/>db.py"]
             reglas["Reglas y modo simulado<br/>reglas.py"]
         end
-        bd[("SQLite<br/>facturas, productos y reclamos")]
+        bd[("SQLite<br/>facturas, productos, reclamos y metas")]
         docs["politicas_garantia.md"]
         skill["SKILL.md<br/>evaluador-garantias"]
         ollama["Ollama<br/>bge-m3"]
     end
     claude["API de Claude"]
+    clerk["Clerk<br/>opcional en la computadora"]
 
     cliente --> publica
     publica -->|"plazo: cédula y factura<br/>reclamo: además serie y falla"| api
     persona --> web
     web -->|"HTTP JSON"| api
+    api --> personas
+    personas -.->|"usuarios, si hay claves"| clerk
     api --> datos
     api -->|"en segundo plano"| triage
     triage -->|"1. avisa, si está configurado"| n8n
@@ -125,25 +129,79 @@ El recorrido del triage es el previsto. Cambió esto:
 | El servidor MCP se inicia sin `.env` | `uv` falla si el archivo no existe, y el servidor debe funcionar sin él. De paso, no recibe la clave de Claude |
 | Reglas y datos aparecen separados, y el modo simulado está a la vista | Es más fiel al código: `db.py` arma la sugerencia simulada al guardar, con los valores que la persona tenga en ese momento |
 | n8n aparece como opcional | Sin `N8N_WEBHOOK_URL`, la app hace el triage directamente |
+| El portal puede pedir inicio de sesión, con dos roles | Publicada en internet, cualquiera podría ver las cédulas. Además, cada técnico ve solo sus casos |
+| Cada técnico tiene una sección con sus cifras y su meta diaria | La pidió el director: que cada persona vea su rendimiento sin compararse con otras |
+| La app se puede publicar en un contenedor | Al principio solo corría en la computadora. Ver [Versión publicada](#versión-publicada) |
 
 El modelo de embeddings cambió antes de programar, en la revisión del PR #10: la primera versión del diagrama (commit `5b4d173`) decía `nomic-embed-text`, y el diagrama inicial de arriba ya muestra `bge-m3`.
 
 Frente al plan de [`descripcion-inicial.md`](../docs/referencia/descripcion-inicial.md), anterior a este diagrama, lo principal es que el LLM pasó de local o gratuito a la API de Claude. El motivo está en [Decisiones](#decisiones).
 
+## Versión publicada
+
+Así queda al publicarla en Railway. Los pasos están en el [README](../README.md#publicarlo-en-railway).
+
+```mermaid
+flowchart LR
+    cliente(["Cliente"])
+    persona(["Supervisor o técnico"])
+    github["GitHub Actions<br/>publicar.yml"]
+    clerk["Clerk<br/>usuarios y roles"]
+    claude["API de Claude"]
+
+    subgraph railway["Railway"]
+        subgraph contenedor["Contenedor"]
+            arranque["arranque.py"]
+            app["App Python<br/>las dos páginas y la API"]
+            ollama["Ollama<br/>bge-m3"]
+        end
+        volumen[("Volumen /data<br/>reclamos.db")]
+    end
+
+    cliente -->|"HTTPS, sin sesión"| app
+    persona -->|"inicia sesión"| clerk
+    persona -->|"HTTPS, con su sesión"| app
+    app -->|"claves de firma y usuarios"| clerk
+    arranque -->|"inicia"| app
+    arranque -->|"inicia y prepara"| ollama
+    app -->|"embeddings"| ollama
+    app --> volumen
+    app -->|"descripción, tipo, vigencia y secciones"| claude
+    github -->|"si pasan las pruebas"| railway
+```
+
+- **La imagen** la describe el `Dockerfile`. Lleva la app, Ollama y el modelo `bge-m3`, ya descargado. `.dockerignore` excluye todo y nombra lo que entra, así que no se cuela un `.env` ni una base de datos.
+- **Al arrancar**, `arranque.py` inicia la app sin esperar a Ollama. En otro hilo inicia Ollama, carga el modelo y calcula los vectores de la política, que quedan en memoria. Mientras tanto la app atiende, y un triage espera a que termine. Si Ollama falla, sale simulado.
+- **Los datos** están en un volumen montado en `/data`. El contenedor se reemplaza en cada publicación; el volumen se conserva.
+- **Railway** construye con el `Dockerfile` que encuentra en la raíz, comprueba que `/` responda antes de usar la versión nueva y reinicia la app si se cae. La ruta de comprobación se configura en su panel.
+- **Al publicar**, `publicar.yml` corre primero las pruebas. Solo se activa si cambió algo que entra en la imagen. Si falta el secreto `RAILWAY_TOKEN`, avisa y no publica.
+- **n8n y el servidor MCP no se publican.** Son para la computadora. Con inicio de sesión, n8n no puede pedir el triage; la app lo ejecuta sola.
+
+### Inicio de sesión
+
+1. `/equipo` se entrega a cualquiera, pero sin datos. `sesion.js` pide `GET /api/acceso`: si hay una clave de Clerk, carga su inicio de sesión.
+2. Con la sesión abierta, cada pedido lleva el token de Clerk en `Authorization`.
+3. `personas.py` comprueba la firma, quién lo emitió y el vencimiento. Busca a la persona en la lista de usuarios de Clerk, que recuerda 60 segundos, y toma su rol.
+4. El endpoint pide una persona (`Actual`) o un supervisor (`Supervisor`). Si es un técnico, `db.py` filtra por su id.
+
+La página oculta lo que el rol no puede usar, pero quien decide es la API (RN-41).
+
 ## Componentes
 
-La app son seis módulos de Python y dos páginas, más un script para llenar los dashboards.
+La app son siete módulos de Python y dos páginas, más un script para llenar los dashboards y otro que arranca el contenedor.
 
 | Pieza | Responsabilidad | No hace |
 |---|---|---|
 | `app/main.py` | Define los endpoints, valida el formato de lo que entra, traduce los errores a códigos HTTP, lanza el triage en segundo plano y sirve las dos páginas | Reglas de negocio ni SQL |
 | `app/reglas.py` | Reglas sin red ni base de datos: listas de valores, formato de cédula, factura, serie y código (RN-03), ocultarlos antes de salir hacia la IA o n8n (RN-32), plazo de cada tipo y lo que queda (RN-14, RN-35), totales de la factura (RN-37), transiciones (RN-10 a RN-13, RN-20) y modo simulado (RN-30). También da la hora actual con `ahora()` y define la excepción `FallaIA` | Leer ni guardar datos |
-| `app/db.py` | Crea las tablas, carga las facturas ficticias y hace todas las lecturas y escrituras. Cada cambio lee la fila, aplica las reglas y guarda en una sola transacción. Calcula las métricas (RN-23, RN-24, RN-34) | Llamar a servicios |
+| `app/personas.py` | Dice quién hace cada pedido: comprueba la sesión de Clerk, lee los usuarios y sus roles, y da la lista de técnicos (RN-39 a RN-42). Impide arrancar en Railway sin las claves | Guardar usuarios ni contraseñas |
+| `app/db.py` | Crea las tablas, carga las facturas ficticias y hace todas las lecturas y escrituras. Cada cambio lee la fila, aplica las reglas y guarda en una sola transacción. A un técnico le da solo sus reclamos (RN-41). Calcula las métricas (RN-23, RN-24, RN-34) | Llamar a servicios |
 | `app/politica.py` | Divide la política por secciones, pide los embeddings a Ollama y devuelve las secciones relevantes | Decidir la cobertura |
 | `app/triage.py` | Avisa a n8n, consulta a Claude, valida su respuesta, recurre al modo simulado y entrega el resultado a `db.py` | Calcular fechas ni cambiar el estado |
 | `app/mcp_server.py` | Expone las cuatro herramientas MCP sobre `db.py` y `politica.py`, con la validación y los mensajes de `main.py`. Responde sin la cédula, la factura ni la serie (RN-32) | Repetir reglas |
-| `app/ejemplo.py` | Llena una base vacía con reclamos ficticios de triage simulado, para ver los dashboards. Se ejecuta a mano | Llamar a servicios ni tocar una base con reclamos |
-| `app/static/` | La página pública, con la consulta del plazo y el reclamo, y el portal, con Reclamos, Dashboards y Facturas | Decidir reglas; muestran lo que responde la API |
+| `app/ejemplo.py` | Llena una base vacía con reclamos ficticios de triage simulado, para ver los dashboards. Se ejecuta a mano, o al iniciar la app si `DATOS_DE_EJEMPLO` tiene valor | Llamar a servicios ni tocar una base con reclamos |
+| `app/static/` | La página pública, con la consulta del plazo y el reclamo, y el portal, con el inicio de sesión, Reclamos, Dashboards y Facturas | Decidir reglas ni permisos; muestran lo que responde la API |
+| `arranque.py` | En el contenedor, inicia Ollama y la app. En la computadora no se usa | Detener la app si Ollama falla |
 | `n8n/flujo-triage.json` | Recibe el aviso, pide el triage a la app y separa los casos de urgencia alta | Clasificar ni guardar datos |
 | `.claude/skills/evaluador-garantias/SKILL.md` | Instrucciones de evaluación para Claude. Es la única copia: la app la lee en cada triage | — |
 
@@ -161,6 +219,7 @@ Cuatro detalles del portal:
 ├── app/
 │   ├── __init__.py
 │   ├── main.py
+│   ├── personas.py             Sesión de Clerk y roles
 │   ├── reglas.py
 │   ├── db.py
 │   ├── politica.py
@@ -171,7 +230,7 @@ Cuatro detalles del portal:
 │   └── static/
 │       ├── base.css            Colores, letra, botones y campos comunes
 │       ├── index.html          Página pública, con landing.css y landing.js
-│       ├── equipo.html         Portal: equipo.css, equipo.js (Reclamos), dashboards.js y facturas.js
+│       ├── equipo.html         Portal: equipo.css, sesion.js, equipo.js (Reclamos), progreso.js, dashboards.js y facturas.js
 │       ├── comun.js            Pedidos, fechas y errores de campo comunes
 │       ├── cinta.svg, icono.svg
 │       ├── letras/             Besley y Hanken Grotesk, con sus licencias
@@ -181,11 +240,16 @@ Cuatro detalles del portal:
 ├── tests/
 │   ├── conftest.py             Reemplazos comunes a todas las pruebas
 │   ├── unit/                   Cada módulo por separado, y el flujo de n8n
-│   └── integration/            API, triage, MCP y página; recorridos completos
+│   └── integration/            API, roles, triage, MCP y página; recorridos completos
 │       ├── portal.py           Inicia la app en un servidor real
 │       └── servicios.py        Claude, Ollama y n8n falsos
 ├── .claude/skills/evaluador-garantias/SKILL.md
-├── .github/workflows/ci.yml    Ejecuta las pruebas en cada PR
+├── .github/workflows/
+│   ├── ci.yml                  Ejecuta las pruebas en cada PR
+│   └── publicar.yml            Las repite y publica en Railway
+├── Dockerfile                  Imagen con la app y Ollama
+├── .dockerignore               Lo único que entra en la imagen
+├── arranque.py                 Inicia el contenedor
 ├── .mcp.json                   Registro del servidor MCP
 ├── .env.example                Variables sin secretos
 ├── pyproject.toml
@@ -280,7 +344,7 @@ La sugerencia simulada se arma dentro de esa misma transacción, con la fila rec
 ### Búsqueda en la política
 
 1. El documento se divide por sus títulos `##`: hoy son 11 secciones.
-2. Ollama convierte en vectores la descripción y cada sección completa, con su título, usando `bge-m3`.
+2. Ollama convierte en vectores la descripción y cada sección completa, con su título, usando `bge-m3`. En el contenedor, los de las secciones se calculan una sola vez, al arrancar.
 3. Se eligen las 7 secciones más parecidas a la descripción, por similitud coseno.
 4. Si el producto no está vigente, el triage añade "Plazo de la garantía" cuando no está entre las 7. La descripción del problema casi nunca habla del plazo, y sin esa sección Claude no podría citarla.
 
@@ -300,8 +364,13 @@ El reclamo ya está guardado antes de que intervenga cualquier servicio, así qu
 | Claude da error, no responde en 40 s o rechaza la solicitud | Usa el modo simulado | Igual | CA-38 |
 | Claude responde algo inválido | Descarta toda la respuesta y usa el modo simulado | Igual | CA-39 |
 | Falla Ollama o Claude y ya había una sugerencia de Claude | Conserva la anterior | Aviso de que Claude no está disponible | CA-44 |
+| n8n configurado en una app con inicio de sesión | n8n recibe 401 al pedir el triage. La app lo ejecuta directamente | Nada distinto | CA-37 |
+| Ollama todavía está arrancando en el contenedor, o no pudo iniciar | La app atiende igual; usa el modo simulado | Sugerencia marcada como simulada | CA-40 |
+| Clerk no responde | Las rutas del equipo responden 503. No deja entrar a nadie sin comprobar quién es. La página pública sigue, salvo que muchos pedidos del equipo queden esperando a la vez: cada uno espera hasta 3 s | Un aviso para volver a intentarlo | CA-56 |
+| Falta una clave de Clerk en Railway, o solo hay una en cualquier equipo | No arranca, y el log dice qué claves faltan | La app no responde | — |
+| La base es de una versión anterior | No arranca y no la cambia (`BaseAnterior`) | La terminal dice que hay que cambiarle el nombre | — |
 | Error inesperado en el triage | Anota el error completo en el log y no guarda nada. `POST .../triage` responde 500 | El reclamo como estaba, editable, con el botón "Ejecutar triage" | CA-43 |
-| La app se cierra durante un triage | Nada: la tarea se pierde y no se retoma sola | El reclamo sin sugerencia, editable, con el botón "Ejecutar triage" | — |
+| La app se cierra durante un triage, también al publicar otra versión | Nada: la tarea se pierde y no se retoma sola | El reclamo sin sugerencia, editable, con el botón "Ejecutar triage" | — |
 
 Los tiempos están elegidos para que un triage completo quepa en la espera de n8n: 10 s de Ollama más 40 s de Claude son menos que 60 s. Son límites de espera sin recibir datos, no de duración total: un servicio que responde muy lento, pero sin detenerse, puede tardar más. Por eso el cliente de Claude va sin reintentos (`max_retries=0`): un reintento podría pasar del límite y la app lanzaría un segundo triage. Si aun así coinciden dos, no se daña nada: cada uno guarda en su propia transacción y se aplican las mismas comprobaciones del paso 7.
 
@@ -323,9 +392,9 @@ Cualquier otra excepción sigue la fila "Error inesperado": no activa el modo si
 
 ## Variables de entorno
 
-Antes de iniciar hay que descargar el modelo de embeddings una vez, con `ollama pull bge-m3` (1,2 GB).
+En la computadora, antes de iniciar hay que descargar el modelo de embeddings una vez, con `ollama pull bge-m3` (1,2 GB).
 
-Las variables van en `.env`, que no se versiona; `.env.example` muestra los nombres. La app se inicia con `uv run --env-file .env`, así que no hace falta otra dependencia para leerlas. El servidor MCP se inicia sin ese archivo, con `uv run python -m app.mcp_server`: usa solo `DB_PATH` y `OLLAMA_URL` con sus valores por defecto, funciona aunque no exista `.env` y no recibe la clave de Claude. Si alguien cambia una de esas dos variables, debe añadir `--env-file .env` en `.mcp.json` para que la app y el servidor usen la misma base.
+Las variables van en `.env`, que no se versiona; `.env.example` muestra los nombres. La app se inicia con `uv run --env-file .env`, así que no hace falta otra dependencia para leerlas. El servidor MCP se inicia sin ese archivo, con `uv run python -m app.mcp_server`: usa solo `DB_PATH` y `OLLAMA_URL` con sus valores por defecto, funciona aunque no exista `.env` y no recibe la clave de Claude ni las de Clerk. Si alguien cambia una de esas dos variables, debe añadir `--env-file .env` en `.mcp.json` para que la app y el servidor usen la misma base.
 
 | Variable | Por defecto | Uso |
 |---|---|---|
@@ -335,8 +404,22 @@ Las variables van en `.env`, que no se versiona; `.env.example` muestra los nomb
 | `N8N_WEBHOOK_URL` | vacía | Webhook de n8n, por ejemplo `http://127.0.0.1:5678/webhook/triage-reclamo`. Vacía: triage directo |
 | `APP_URL` | `http://127.0.0.1:8000` | Dirección con la que n8n llama a la app. Si n8n corre en Docker Desktop: `http://host.docker.internal:8000` |
 | `DB_PATH` | `data/reclamos.db` | Archivo de SQLite |
+| `CLERK_PUBLISHABLE_KEY` | vacía | Clave pública de Clerk. La recibe el navegador. Vacía: sin inicio de sesión |
+| `CLERK_SECRET_KEY` | vacía | Clave secreta de Clerk, para leer los usuarios. Van las dos o ninguna |
+| `DATOS_DE_EJEMPLO` | vacía | Con cualquier valor, carga los reclamos de ejemplo al iniciar si no hay ninguno |
 
-La app escucha solo en `127.0.0.1`, porque no tiene autenticación: quien abra `/equipo` ve las cédulas. Publicarla exigiría un inicio de sesión para el equipo y un límite de intentos en el formulario, para que nadie pruebe facturas hasta acertar.
+En Railway, las claves van en las variables del servicio, no en un archivo. Además se usan estas:
+
+| Variable | Quién la pone | Uso |
+|---|---|---|
+| `RAILWAY_ENVIRONMENT_ID` | Railway | Indica que la app está publicada: sin las claves de Clerk, no arranca |
+| `PORT` | Railway | Puerto en el que atiende la app. Sin él, 8000 |
+| `DB_PATH` | `Dockerfile` | `/data/reclamos.db`, dentro del volumen |
+| `TZ` | `Dockerfile` | `America/Panama`, para que "hoy" sea el día local |
+| `OLLAMA_HOST`, `OLLAMA_KEEP_ALIVE`, `OLLAMA_NUM_PARALLEL` | `Dockerfile` | Ollama atiende solo dentro del contenedor, no saca el modelo de la memoria y resuelve un pedido a la vez |
+| `RAILWAY_TOKEN` | Secreto de GitHub, no de Railway | Permite que `publicar.yml` publique |
+
+En la computadora, la app escucha solo en `127.0.0.1`: sin las claves de Clerk, quien abra `/equipo` ve las cédulas. En el contenedor escucha en todas las direcciones, detrás del proxy de Railway, y exige iniciar sesión. Falta un límite de intentos en la página pública: hoy nada impide probar facturas hasta acertar.
 
 ## Sustituir los servicios en las pruebas
 
@@ -344,12 +427,12 @@ Ninguna prueba llama a Claude, Ollama ni n8n. Se sustituyen de dos formas: casi 
 
 ### Reemplazar funciones
 
-Todo lo externo, y también la hora, pasa por cuatro funciones normales. La app no tiene interfaces ni clases para esto: la prueba reemplaza la función con `monkeypatch.setattr` de `pytest`.
+Los servicios del triage, y también la hora, pasan por cuatro funciones normales. La app no tiene interfaces ni clases para esto: la prueba reemplaza la función con `monkeypatch.setattr` de `pytest`.
 
 | Función | Devuelve | En las pruebas |
 |---|---|---|
 | `triage.consultar_claude(instrucciones, mensaje)` | El texto de la respuesta, sin validar; lanza `FallaIA` si no la consigue | Un JSON fijo, un texto inválido, `FallaIA` u otra excepción |
-| `politica.calcular_embeddings(textos)` | Una lista de vectores; lanza `FallaIA` si Ollama falla | Vectores fijos, `FallaIA` u otra excepción |
+| `politica.calcular_embeddings(textos, segundos=10)` | Una lista de vectores; lanza `FallaIA` si Ollama falla | Vectores fijos, `FallaIA` u otra excepción |
 | `triage.avisar_n8n(reclamo_id)` | Nada; lanza una excepción si falla | Ejecuta el triage, no hace nada o falla |
 | `reglas.ahora()` | Fecha y hora local con zona | La fecha que pide el criterio |
 
@@ -360,6 +443,8 @@ Reglas para que funcione:
 - Las fixtures automáticas de `tests/conftest.py` dejan las cuatro con un reemplazo seguro, vacían `ANTHROPIC_API_KEY` y `N8N_WEBHOOK_URL`, y usan una base temporal. Así, una prueba que olvide sustituirlas tampoco llama a un servicio real.
 - **`tests/unit/` prueba las funciones reales** que llaman a Claude, Ollama y n8n, con la red sustituida. Para CA-38 usa el SDK de Claude con una clave falsa y respuestas fijas, y comprueba que cada fallo se traduce a `FallaIA`. Con la clave vacía, comprueba además que no se crea el cliente.
 - Otra prueba hace que `consultar_claude` lance un error cualquiera, como `TypeError`, y comprueba que no se guarda nada simulado.
+- Clerk se sustituye aparte, en `test_personas.py`: se reemplazan `personas._pedir_usuarios` y `personas._firmas`, y las sesiones se firman con una clave creada en la prueba. Así se comprueba de verdad que se rechacen una firma ajena y una sesión vencida.
+- Otra prueba compara todas las rutas de la app con la lista de las públicas y las del equipo. Si alguien añade una y no decide de cuál es, falla.
 - `TestClient` espera a que terminen las tareas en segundo plano. Es útil para casi todas las pruebas, pero CA-30 necesita un servidor `uvicorn` real en un puerto libre para medir que la respuesta llega antes que el triage.
 
 ### Servidores falsos en los recorridos
@@ -378,7 +463,7 @@ Los tres se pueden apagar o cortar a mitad de un pedido. El servidor MCP de esto
 
 | Decisión | Alternativa descartada | Motivo |
 |---|---|---|
-| Seis módulos en una carpeta | Capas de servicios, repositorios y modelos | Para tres tablas y once endpoints, las capas solo añaden archivos que explicar |
+| Siete módulos en una carpeta | Capas de servicios, repositorios y modelos | Para cuatro tablas y quince endpoints, las capas solo añaden archivos que explicar |
 | Cédula, factura y serie, comprobadas contra las facturas | Pedir solo la cédula | Cualquiera puede escribir la cédula de otra persona. Con la factura hace falta además un dato que tiene quien compró, y el producto y la fecha ya no se pueden inventar. La serie demuestra que el producto es el que se vendió, y no otro igual |
 | El error no dice si falló la cédula o la factura | Un mensaje para cada caso | Serviría para averiguar quién compró. Si las dos coinciden, sí dice que falló la serie: quien escribe ya tiene la factura |
 | Una fila por unidad, con la serie como clave | Una columna de cantidad | Dos televisores iguales tienen series distintas, y cada reclamo es de uno |
@@ -398,8 +483,16 @@ Los tres se pueden apagar o cortar a mitad de un pedido. El servidor MCP de esto
 | Comparar por sección completa | Comparar por oración, con dos secciones fijas | Era más difícil de explicar y solo hacía falta para compensar a `nomic-embed-text` |
 | Una excepción propia, `FallaIA` | Capturar cualquier error y pasar al modo simulado | Un error de programación quedaría oculto detrás de una sugerencia simulada |
 | Claude recibe las 7 secciones más parecidas | Enviar la política completa | La política actual cabría entera, pero la constitución pide RAG y así funciona igual si el documento crece |
-| Calcular los embeddings en cada triage | Guardarlos en caché o en una base vectorial | Son 12 textos cortos y Ollama tarda unos 0,2 s, o menos de 1 s si debe cargar el modelo; sin caché no hay nada que invalidar si cambia la política |
+| Calcular los embeddings en cada triage | Guardarlos en caché o en una base vectorial | Son 12 textos cortos y en la computadora Ollama tarda unos 0,2 s, o menos de 1 s si debe cargar el modelo; sin caché no hay nada que invalidar. La excepción es el contenedor: su CPU es más lenta y podría pasar de los 10 s, así que `arranque.py` guarda en memoria los de la política. Si el texto cambia, no se usan |
 | El servidor MCP usa `db.py` directamente | Que llame a la API HTTP | Funciona con la app cerrada y aplica las mismas reglas |
 | Esfuerzo `low` en la llamada a Claude | El valor por defecto del modelo, `medium` | Es una clasificación corta y debe terminar en menos de 40 s. Se revisa si CA-35 no se cumple |
 | Chart.js guardado en el repo | Cargarlo desde un CDN | La gráfica funciona sin internet durante la demo |
 | `PATCH` para editar y cambiar de estado | Un endpoint por acción | RN-11 permite atender y guardar la recomendación en la misma edición |
+| Clerk para el inicio de sesión | Guardar usuarios y contraseñas en la base | Las contraseñas, los códigos por correo y las sesiones son fáciles de hacer mal. El costo es depender de un servicio externo: si no responde, el equipo no entra |
+| El rol en `public_metadata` de Clerk | Una tabla de roles en SQLite, o `unsafe_metadata` | El usuario no puede cambiar `public_metadata`, y no hace falta una pantalla para administrar roles. El costo es que un cambio tarda hasta un minuto en notarse |
+| Los permisos comparan el id del técnico | Comparar el nombre | Dos personas pueden llamarse igual, y un nombre puede cambiar. El nombre se guarda solo para mostrarlo |
+| El reclamo de otro técnico responde 404 | Responder 403 | Un 403 confirmaría que ese reclamo existe |
+| Cerrado por defecto: sin claves, la app no arranca en Railway | Arrancar sin inicio de sesión y avisar en el log | Un olvido en la configuración dejaría las cédulas a la vista de cualquiera |
+| Sin claves, en la computadora no se pide sesión | Exigir Clerk siempre | La demo y las pruebas funcionan sin internet ni cuentas |
+| Un solo contenedor con la app y Ollama | Dos servicios, o embeddings de otro proveedor | Hay una sola pieza que publicar, se conserva el modelo que se midió y Ollama no queda expuesto. El costo es una imagen más grande y más memoria |
+| SQLite en un volumen de Railway | PostgreSQL | Es el mismo código que en la computadora. El costo es que solo puede correr una copia de la app |

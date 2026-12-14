@@ -1,0 +1,74 @@
+name: Publicar
+
+# Publica el portal en Railway. Antes de publicar corre las pruebas.
+on:
+  push:
+    branches: [main]
+    paths: # Lo que entra en la imagen. Si solo cambia la documentación, el portal no se reinicia.
+      - app/**
+      - arranque.py
+      - docs/politicas_garantia.md
+      - .claude/skills/evaluador-garantias/SKILL.md
+      - pyproject.toml
+      - uv.lock
+      - Dockerfile
+      - .dockerignore
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Una publicación a la vez. La que está en curso termina; si llegan varias, queda en espera solo la última.
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+
+jobs:
+  pruebas: # Igual que en ci.yml. Aquí no llega el token.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      UV_MANAGED_PYTHON: 1 # El motivo está en ci.yml.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.13.10
+      - run: uv sync --locked
+      - run: uv run --frozen pytest
+
+  publicar:
+    needs: pruebas
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # Token de proyecto de Railway: solo sirve para ese proyecto y ese entorno.
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+    steps:
+      - name: Comprobar si hay token
+        id: token
+        run: |
+          if [ -n "$RAILWAY_TOKEN" ]; then
+            echo "hay=si" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning title=No se publicó::Falta el secreto RAILWAY_TOKEN en el repositorio."
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.token.outputs.hay
+        with:
+          persist-credentials: false
+      - name: Instalar la CLI de Railway
+        if: steps.token.outputs.hay
+        env:
+          VERSION: v5.81.1
+          SHA256: 0112cf0f845829b2dd2ae6d6177f412aefc3b26a83ef5d10ce3952702b944411
+        run: |
+          archivo="$RUNNER_TEMP/railway.tar.gz"
+          curl -fsSL -o "$archivo" "https://github.com/railwayapp/cli/releases/download/$VERSION/railway-$VERSION-x86_64-unknown-linux-musl.tar.gz"
+          echo "$SHA256  $archivo" | sha256sum --check
+          tar -xzf "$archivo" -C "$RUNNER_TEMP" railway
+      - name: Publicar
+        if: steps.token.outputs.hay
+        run: '"$RUNNER_TEMP/railway" up --service portal --ci'

@@ -6,7 +6,7 @@ Salvo que se diga otra cosa, hoy es 2026-12-14 y la cédula `8-000-1001` tiene l
 
 Algunos criterios necesitan una comprobación a mano, cuyo resultado se anota en `specs/ai-log.md`:
 
-- **CA-07, CA-27 a CA-29, CA-42, CA-48, CA-49 y CA-55:** los datos se comprueban en la API con pruebas automáticas; lo que muestra la pantalla, a mano.
+- **CA-07, CA-27 a CA-29, CA-42, CA-48, CA-49, CA-55 y CA-59 a CA-61:** los datos se comprueban en la API con pruebas automáticas; lo que muestra la pantalla, a mano.
 - **CA-35:** se comprueba a mano con la API real de Claude.
 
 ## Crear
@@ -349,3 +349,37 @@ En CA-22 a CA-25 el producto es un celular, con 12 meses de garantía.
 - **Dado** los reclamos de CA-53
 - **Cuando** se filtra la lista por técnico `Luis Gómez`, por día `2026-12-14`, por tipo `Laptop`, por urgencia `Sin clasificar` o por cobertura `Cubre`, o se pulsa ese dato en una gráfica
 - **Entonces** se ven solo los reclamos que cumplen el filtro, y la cantidad es la que mostraba la gráfica.
+
+## Personas y roles
+
+En estos criterios, Ana es supervisora y Luis e Iris son técnicos. El reclamo 1 está asignado a Luis, el 2 a Iris y el 3 sigue `Pendiente`.
+
+**CA-56. Sin sesión no se entra** (RN-39, RN-40)
+- **Dado** la app con inicio de sesión
+- **Cuando** se pide cualquier dato del portal sin sesión, con una sesión vencida o con una firma que no es de Clerk
+- **Entonces** responde 401; con un usuario sin rol, 403. El cliente sigue registrando reclamos y consultando su garantía sin iniciar sesión.
+
+**CA-57. Asignar a un técnico de la lista** (RN-40)
+- **Dado** el reclamo 3
+- **Cuando** Ana elige a Luis en la lista de técnicos y pulsa Asignar
+- **Entonces** queda `Asignado` a `Luis Gómez`, y Luis lo ve. Si después lo reasigna a Iris, Luis deja de verlo.
+
+**CA-58. El técnico atiende sus casos** (RN-41)
+- **Dado** que Luis inició sesión
+- **Cuando** abre el portal
+- **Entonces** ve solo el reclamo 1, puede leer la sugerencia, escribir la solución que aplicó y marcarlo como atendido. El 2 y el 3 responden 404 al consultarlos y al editarlos.
+
+**CA-59. Lo que un técnico no puede hacer** (RN-41)
+- **Dado** que Luis inició sesión
+- **Cuando** intenta asignar o descartar el reclamo 1, cambiar su área o su urgencia, ejecutar su triage, o ver los dashboards o las facturas
+- **Entonces** responde 403 y no cambia nada. La página no le muestra esas opciones.
+
+**CA-60. Queda quién decidió** (RN-42)
+- **Dado** el reclamo 1
+- **Cuando** Luis lo atiende
+- **Entonces** el detalle muestra `Luis Gómez` como última decisión, también para Ana.
+
+**CA-61. Mi progreso** (RN-43)
+- **Dado** que Luis tiene asignados los reclamos 1 y 3, registrados el `2026-12-14`, y el 3 es de urgencia `Alta`
+- **Cuando** el `2026-12-15` atiende el 1 y abre Mi progreso
+- **Entonces** ve 1 de 3 casos atendidos hoy, 1 por atender, 1 de urgencia alta, el 3 como el que más espera y un tiempo medio de 24 horas. Si cambia su meta a 5, la de Iris sigue en 3. Ana recibe 403 y no ve la sección.
