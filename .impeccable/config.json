@@ -19,7 +19,7 @@
           "app/static/equipo.html"
         ],
         "createdAt": "2026-12-14T16:21:38.048Z",
-        "reason": "El borde de .dashboard es una línea de sección y tiene 24px de espacio encima"
+        "reason": "El borde superior de cada gráfica es una línea de sección a propósito; el contenido no lleva caja"
       }
     ]
   }

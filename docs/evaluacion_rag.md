@@ -4,7 +4,9 @@ Medición hecha el 2026-12-14 con Ollama 0.40.19 para elegir el modelo de embedd
 
 ## Decisión
 
-`bge-m3`, comparando la descripción con cada **sección completa** y enviando las **6 más parecidas**, sin secciones fijas. Encontró la sección esperada en las 36 frases.
+`bge-m3`, comparando la descripción con cada **sección completa** y enviando las **7 más parecidas**, sin secciones fijas. Encontró la sección esperada en las 36 frases.
+
+La primera versión enviaba 6. Al pasar de un plazo único a uno por tipo de producto, la política cambió y se [volvió a medir](#segunda-medición-con-plazos-por-tipo): con 6 acertaba en 34; con 7, en las 36.
 
 ## Cómo se midió
 
@@ -12,7 +14,7 @@ Medición hecha el 2026-12-14 con Ollama 0.40.19 para elegir el modelo de embedd
 2. Se ordenan las secciones por similitud coseno con la frase. Hay acierto si la esperada está entre las enviadas.
 3. Las frases 1 a 26 se usaron antes para elegir la primera variante, así que ya habían influido en el diseño. Las frases 27 a 36 se escribieron antes de medir cualquier modelo nuevo y se reportan aparte.
 
-## Resultados
+## Primera medición, con un plazo único
 
 | Modelo | Cómo compara | Secciones enviadas | Frases 1 a 26 | Frases 27 a 36 | "Facturación" para "Me cobraron dos veces" |
 |---|---|---|---|---|---|
@@ -28,16 +30,32 @@ Medición hecha el 2026-12-14 con Ollama 0.40.19 para elegir el modelo de embedd
 
 Calcular los 12 textos de una consulta tardó 0,22 s con `bge-m3` y 0,11 s con `nomic-embed-text`; la primera vez, al cargar el modelo, 0,79 s y 0,41 s.
 
+## Segunda medición, con plazos por tipo
+
+El mismo día, con la política actual, `bge-m3`, sección completa y las mismas 36 frases:
+
+| Secciones enviadas | Frases 1 a 26 | Frases 27 a 36 | Total |
+|---|---|---|---|
+| 4 | 24 | 8 | 32 |
+| 6 | 25 | 9 | 34 |
+| **7** | **26** | **10** | **36** |
+| 6, sin contar "Plazo de la garantía" | 26 | 10 | 36 |
+
+- **Por qué empeoró con 6:** "Plazo de la garantía" ahora nombra laptops, cargadores y teclados, así que se parece a más descripciones. Pasó de estar entre las 6 en 6 frases a estarlo en 20, y empujó fuera a la esperada en las frases 24 y 30.
+- **Por qué 7:** da el mismo resultado que tratar aparte la sección del plazo, y es cambiar un número en vez de añadir una regla.
+- Cambiaron cuatro puestos: la frase 24 pasó del 6 al 7; la 25, del 4 al 6; la 30, del 6 al 7; y la 32, del 1 al 2. Los demás quedaron iguales.
+
 ## Límites
 
 - Son pocas frases, y las escribió el mismo agente que diseñó la búsqueda. Sirven para comparar variantes, no para prometer un 100 % de aciertos.
-- Enviar 6 de 11 secciones es más de la mitad del documento, así que acertar es más fácil que con 4. Tres frases aciertan justo en el puesto 6 (24, 27 y 30).
+- Enviar 7 de 11 secciones es más de la mitad del documento, así que acertar es más fácil que con 4. Dos frases aciertan justo en el puesto 7 (24 y 30).
+- El 7 se eligió mirando estas mismas frases. No hay frases nuevas que lo confirmen.
 - Mide si la sección llega a Claude, no si Claude la cita bien.
-- "Plazo de la garantía" quedó entre las 6 solo en 6 de las 36 frases, porque la descripción de un problema no suele hablar del plazo. Por eso el triage la añade cuando el producto no está vigente.
+- "Plazo de la garantía" no siempre queda entre las enviadas, porque la descripción de un problema no suele hablar del plazo. Por eso el triage la añade cuando el producto no está vigente.
 
 ## Frases
 
-Los números de las tres últimas columnas son el puesto de la sección esperada; 1 es la más parecida. En la variante por oración, "fija" significa que se enviaba siempre, y el puesto se cuenta sin las dos fijas.
+Los números de las tres últimas columnas son el puesto de la sección esperada en la primera medición; 1 es la más parecida. En la variante por oración, "fija" significa que se enviaba siempre, y el puesto se cuenta sin las dos fijas.
 
 ### Frases 1 a 26
 

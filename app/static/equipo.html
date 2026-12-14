@@ -9,13 +9,22 @@
   <link rel="stylesheet" href="/static/equipo.css">
   <script src="/static/chart.umd.js" defer></script>
   <script src="/static/comun.js" defer></script>
+  <script src="/static/dashboards.js" defer></script>
+  <script src="/static/facturas.js" defer></script>
   <script src="/static/equipo.js" defer></script>
 </head>
-<!-- data-vista vale lista o detalle. equipo.js la cambia según la dirección (#/ o #/reclamo/12). -->
-<body data-vista="lista">
+<!-- Cada <section id="vista-…"> es una vista. equipo.js muestra una según la dirección: #/, #/reclamo/12, #/dashboards… -->
+<body>
 
 <header>
-  <a class="portal" href="#/">Electrónica Narval <span>Portal de reclamos</span></a>
+  <div class="barra">
+    <a class="portal" href="#/">Electrónica Narval <span>Portal del equipo</span></a>
+    <nav aria-label="Secciones">
+      <a href="#/" data-seccion="reclamos">Reclamos</a>
+      <a href="#/dashboards" data-seccion="dashboards">Dashboards</a>
+      <a href="#/facturas" data-seccion="facturas">Facturas</a>
+    </nav>
+  </div>
   <div class="cinta"></div>
 </header>
 
@@ -24,20 +33,6 @@
     <p id="falla-texto"></p>
     <button type="button" class="boton" id="reintentar">Reintentar</button>
   </div>
-
-  <section class="dashboard" id="dashboard" aria-label="Dashboard">
-    <dl class="indicadores">
-      <div><dt>Total</dt><dd id="total">–</dd></div>
-      <div><dt>Pendientes</dt><dd id="pendientes">–</dd></div>
-      <div><dt>Asignados</dt><dd id="asignados">–</dd></div>
-      <div><dt>Atendidos</dt><dd id="atendidos">–</dd></div>
-      <div><dt>Descartados</dt><dd id="descartados">–</dd></div>
-    </dl>
-    <div class="por-area">
-      <h2>Reclamos por área</h2>
-      <div class="lienzo"><canvas id="grafica" role="img"></canvas></div>
-    </div>
-  </section>
 
   <section id="vista-lista">
     <div class="encabezado-lista">
@@ -59,11 +54,26 @@
             <option>Software</option>
             <option>Garantía</option>
             <option>Facturación</option>
+            <option>Sin clasificar</option>
+          </select>
+        </label>
+        <label>Urgencia
+          <select id="filtro-urgencia">
+            <option value="">Todas</option>
+            <option>Alta</option>
+            <option>Media</option>
+            <option>Baja</option>
+            <option>Sin clasificar</option>
+          </select>
+        </label>
+        <label>Tipo
+          <select id="filtro-tipo">
+            <option value="">Todos</option>
           </select>
         </label>
         <button type="button" class="boton" id="quitar-filtros" hidden>Quitar filtros</button>
       </div>
-      <p class="cantidad" id="cantidad" role="status"></p>
+      <p class="cantidad"><span id="otros-filtros"></span><span id="cantidad" role="status"></span></p>
     </div>
     <table id="tabla" hidden>
       <thead>
@@ -84,7 +94,7 @@
 
   <section id="vista-detalle" hidden>
     <nav class="recorrido" aria-label="Recorrer reclamos">
-      <a href="#/">Volver a la lista</a>
+      <a id="volver" href="#/">Volver a la lista</a>
       <span>
         <a id="anterior" hidden>Anterior</a>
         <a id="siguiente" hidden>Siguiente</a>
@@ -99,8 +109,9 @@
         </div>
         <dl class="datos">
           <div><dt>Cédula</dt><dd id="cedula"></dd></div>
-          <div><dt>Factura</dt><dd id="factura"></dd></div>
+          <div><dt>Factura</dt><dd><a id="factura"></a></dd></div>
           <div><dt>Producto</dt><dd id="producto"></dd></div>
+          <div><dt>Código y serie</dt><dd id="unidad-reclamada"></dd></div>
           <div><dt>Fecha de compra</dt><dd id="fecha-compra"></dd></div>
           <div><dt>Registrado</dt><dd id="creado"></dd></div>
           <div><dt>Último cambio</dt><dd id="actualizado"></dd></div>
@@ -188,7 +199,140 @@
       </div>
     </div>
   </section>
+
+  <section id="vista-dashboards" hidden>
+    <div class="encabezado-lista">
+      <h1 tabindex="-1">Dashboards</h1>
+      <nav class="periodo" id="periodo" aria-label="Periodo">
+        <a href="#/dashboards">Todo</a>
+        <a href="#/dashboards?dias=7">7 días</a>
+        <a href="#/dashboards?dias=30">30 días</a>
+        <a href="#/dashboards?dias=90">90 días</a>
+      </nav>
+      <p class="cantidad">Pulsa una cifra o una barra para ver esos reclamos.</p>
+    </div>
+
+    <div class="estados" id="estados"></div>
+
+    <!-- dashboards.js llena cada gráfica y su tabla. -->
+    <div class="graficas">
+      <figure id="grafica-dia" class="ancha"><figcaption>Reclamos por día</figcaption></figure>
+      <figure id="grafica-tecnico"><figcaption>Reclamos por técnico</figcaption></figure>
+      <figure id="grafica-area"><figcaption>Reclamos por área</figcaption></figure>
+      <div class="columna">
+        <figure id="grafica-tipo"><figcaption>Reclamos por tipo de producto</figcaption></figure>
+        <p class="atencion">Tiempo medio de atención <strong id="atencion"></strong> <span id="atencion-nota"></span></p>
+      </div>
+      <div class="columna">
+        <figure id="grafica-urgencia"><figcaption>Reclamos por urgencia</figcaption></figure>
+        <figure id="grafica-cobertura"><figcaption>¿La garantía los cubre?</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="vista-facturas" hidden>
+    <div class="encabezado-lista">
+      <h1 tabindex="-1">Facturas</h1>
+      <div class="filtros">
+        <label>Buscar <input type="search" id="buscar-factura" placeholder="Cliente, cédula, factura o serie"></label>
+      </div>
+      <a class="boton principal" href="#/facturas/nueva">Ingresar factura</a>
+    </div>
+    <p class="simulacion"><strong>Simulación.</strong> En la empresa, estas facturas llegarían desde el sistema de facturación. Aquí se ingresan a mano y sus datos son ficticios.</p>
+    <table id="tabla-facturas">
+      <thead>
+        <tr>
+          <th scope="col">Factura</th>
+          <th scope="col">Fecha</th>
+          <th scope="col">Cliente</th>
+          <th scope="col">Productos</th>
+          <th scope="col">Sucursal</th>
+          <th scope="col" class="cifra">Total</th>
+        </tr>
+      </thead>
+      <tbody id="filas-facturas"></tbody>
+    </table>
+    <p class="vacio" id="facturas-vacia" hidden>Ninguna factura coincide con la búsqueda.</p>
+  </section>
+
+  <section id="vista-factura" hidden>
+    <nav class="recorrido" aria-label="Facturas"><a href="#/facturas">Volver a las facturas</a></nav>
+    <article class="factura" id="factura-abierta" hidden></article>
+  </section>
+
+  <section id="vista-nueva" hidden>
+    <nav class="recorrido" aria-label="Facturas"><a href="#/facturas">Volver a las facturas</a></nav>
+    <form class="factura" id="formulario-factura" novalidate>
+      <h1 tabindex="-1">Ingresar factura</h1>
+      <p class="simulacion"><strong>Simulación.</strong> Esta pantalla hace el papel del sistema de facturación. Usa datos ficticios.</p>
+      <div class="campos">
+        <div class="campo">
+          <div class="rotulo">
+            <label for="nueva-factura">N.º de factura</label>
+            <button type="button" class="enlace" id="generar-factura">Generar</button>
+          </div>
+          <input id="nueva-factura" name="factura" placeholder="Ej.: FN-30001" autocomplete="off">
+        </div>
+        <div class="campo">
+          <label for="nueva-fecha">Fecha de compra</label>
+          <input id="nueva-fecha" name="fecha_compra" type="date">
+        </div>
+        <div class="campo">
+          <label for="nueva-cliente">Cliente</label>
+          <input id="nueva-cliente" name="cliente" placeholder="Nombre ficticio" autocomplete="off">
+        </div>
+        <div class="campo">
+          <label for="nueva-cedula">Cédula</label>
+          <input id="nueva-cedula" name="cedula" placeholder="Ej.: 8-000-3000" autocomplete="off">
+        </div>
+        <div class="campo">
+          <label for="nueva-sucursal">Sucursal</label>
+          <input id="nueva-sucursal" name="sucursal" list="sucursales" autocomplete="off">
+          <datalist id="sucursales"></datalist>
+        </div>
+        <div class="campo">
+          <label for="nueva-pago">Forma de pago</label>
+          <select id="nueva-pago" name="forma_pago">
+            <option>Efectivo</option>
+            <option>Tarjeta</option>
+            <option>Transferencia</option>
+          </select>
+        </div>
+      </div>
+
+      <h2>Productos</h2>
+      <p class="nota">Una fila por unidad. El código es el del modelo; el número de serie es único de cada unidad. Con un código conocido se llenan los demás datos.</p>
+      <div id="unidades"></div>
+      <datalist id="codigos"></datalist>
+
+      <div class="acciones">
+        <button type="button" class="boton" id="agregar-unidad">Agregar producto</button>
+        <button type="submit" class="boton principal" id="guardar-factura">Guardar factura</button>
+      </div>
+      <p class="nota">El subtotal, el ITBMS (7 %) y el total se calculan al guardar.</p>
+      <p class="mensaje" id="mensaje-factura" role="status"></p>
+    </form>
+  </section>
 </main>
+
+<!-- Una unidad de la factura. facturas.js la copia y le pone su número a cada campo. -->
+<template id="unidad">
+  <fieldset class="unidad">
+    <legend></legend>
+    <div class="campo"><label>Código</label><input data-campo="codigo" list="codigos" placeholder="Ej.: LAP-N14" autocomplete="off"></div>
+    <div class="campo"><label>Producto</label><input data-campo="producto" autocomplete="off"></div>
+    <div class="campo"><label>Tipo</label><select data-campo="tipo"></select></div>
+    <div class="campo">
+      <div class="rotulo"><label>N.º de serie</label><button type="button" class="enlace" data-accion="generar">Generar</button></div>
+      <input data-campo="serie" placeholder="Ej.: LN14-48207" autocomplete="off">
+    </div>
+    <div class="campo"><label>Precio (B/.)</label><input data-campo="precio" type="number" min="0.01" step="0.01" inputmode="decimal"></div>
+    <div class="acciones">
+      <button type="button" class="enlace" data-accion="repetir">Agregar otra unidad igual</button>
+      <button type="button" class="enlace" data-accion="quitar">Quitar</button>
+    </div>
+  </fieldset>
+</template>
 
 <dialog id="dialogo" aria-labelledby="dialogo-titulo" aria-describedby="dialogo-texto dialogo-cita">
   <h2 id="dialogo-titulo"></h2>

@@ -17,12 +17,13 @@ Que cada reclamo de garantía llegue a una persona del equipo con una propuesta 
 
 ## Positioning
 
-El cliente no escribe qué compró ni cuándo: lo dice su factura. La app solo acepta el reclamo si la cédula y la factura son de la misma compra. Después, la IA sugiere con la política de garantía a la vista y una persona siempre decide.
+El cliente no escribe qué compró ni cuándo: lo dice su factura. Sabe en el momento cuánto le queda a cada producto, y la app solo acepta el reclamo si la cédula, la factura y el número de serie son de la misma compra. Después, la IA sugiere con la política de garantía a la vista y una persona siempre decide.
 
 ## Operating Context
 
-- El cliente escribe cédula, número de factura y descripción de la falla en la página pública, en `/`.
-- El equipo trabaja en `/equipo`: indicadores, lista, detalle, decisión.
+- El cliente consulta su plazo con la cédula y la factura, y reclama con esos datos, el número de serie y la falla. Todo en la página pública, en `/`.
+- El equipo trabaja en `/equipo`, con tres secciones: Reclamos (lista, detalle y decisión), Dashboards y Facturas.
+- Facturas simula el sistema de facturación, que en la empresa sería otro programa.
 - Es un proyecto universitario que se presenta en vivo, proyectado, en unos 4 minutos, y se ejecuta en una sola computadora.
 
 ## Capabilities and Constraints
@@ -39,11 +40,12 @@ El cliente no escribe qué compró ni cuándo: lo dice su factura. La app solo a
 - Nombre: Electrónica Narval. No hay logotipo ni fotos.
 - Todo en español, con tuteo.
 - Pedido del director: minimalista pero interesante, con una paleta definida derivada del chocolate y el beige.
+- La página pública no habla de la IA ni de que es un proyecto universitario. Dice que hay un equipo excelente que resuelve rápido, sin cifras ni testimonios.
 
 ## Evidence on Hand
 
-- Política de garantía en `docs/politicas_garantia.md`: 12 meses desde la compra, con el último día incluido.
-- Compras, cédulas y facturas ficticias, incluidas en el repositorio.
+- Política de garantía en `docs/politicas_garantia.md`: de 6 a 36 meses desde la compra, según el tipo de producto, con el último día incluido.
+- Facturas, productos y cédulas ficticios, incluidas en el repositorio.
 - No existen clientes, testimonios, cifras de atención, premios ni tiempos de respuesta reales. No se inventan.
 
 ## Product Principles

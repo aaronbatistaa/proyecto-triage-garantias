@@ -48,7 +48,7 @@ function mostrarErrores(formulario, general, error) {
   limpiarErrores(formulario);
   const sueltos = [];
   for (const parte of error.message.split("; ")) {
-    const [, nombre, mensaje] = parte.match(/^(\w+): (.+)$/) || [];
+    const [, nombre, mensaje] = parte.match(/^([\w ]+): (.+)$/) || []; // Con espacios: "productos 2 serie: …".
     const campo = nombre && formulario.elements[nombre];
     if (!campo) {
       sueltos.push(parte);

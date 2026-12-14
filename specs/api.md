@@ -13,19 +13,26 @@ Dirección base: `http://127.0.0.1:8000`. Sin autenticación. Todo es JSON en UT
 | `DELETE` | `/api/reclamos/{id}` | [Descartar](#descartar) |
 | `POST` | `/api/reclamos/{id}/triage` | [Ejecutar el triage](#ejecutar-el-triage) |
 | `GET` | `/api/metricas` | [Métricas](#métricas) |
+| `POST` | `/api/garantia` | [Consultar el plazo](#consultar-el-plazo) |
+| `GET` | `/api/plazos` | [Plazos por tipo](#plazos-por-tipo) |
+| `POST` | `/api/facturas` | [Ingresar una factura](#ingresar-una-factura) |
+| `GET` | `/api/facturas` | [Listar las facturas](#listar-las-facturas) |
 | `GET` | `/` | La página pública, con el formulario |
 | `GET` | `/equipo` | El portal del equipo |
 
 ## El reclamo
 
-Al consultar o cambiar un reclamo, la respuesta es siempre el mismo objeto, con los 19 campos de la tabla; la del triage omite `cedula` y `factura`. Este es un reclamo ya evaluado por Claude:
+Al consultar o cambiar un reclamo, la respuesta es siempre el mismo objeto, con los 22 campos de la tabla; la del triage omite `cedula`, `factura` y `serie`. Este es un reclamo ya evaluado por Claude:
 
 ```json
 {
   "id": 12,
   "cedula": "8-000-1001",
   "factura": "FN-10482",
+  "serie": "LN14-48207",
+  "codigo": "LAP-N14",
   "producto": "Laptop N14",
+  "tipo": "Laptop",
   "fecha_compra": "2026-03-10",
   "descripcion": "La pantalla parpadea",
   "area": "Hardware",
@@ -54,8 +61,8 @@ Todos tienen la misma forma, con un texto en español que explica el motivo:
 
 | Código | Cuándo |
 |---|---|
-| 404 | El reclamo no existe (RN-22), o ninguna compra tiene esa cédula y esa factura (RN-02) |
-| 409 | Los datos son válidos, pero el estado del reclamo no permite la operación (RN-11 a RN-13, RN-28) |
+| 404 | El reclamo no existe (RN-22), ninguna factura tiene ese número y esa cédula, o la serie no está en ella (RN-02) |
+| 409 | Los datos son válidos, pero el estado del reclamo no permite la operación (RN-11 a RN-13, RN-28), o la factura o una serie ya existen (RN-36) |
 | 422 | Los datos son inválidos: falta un campo, sobra uno, el valor no se acepta o el JSON está mal formado. El texto nombra el campo |
 | 500 | Error inesperado. No se guarda nada y el detalle queda en el log |
 
@@ -71,12 +78,14 @@ Los textos se guardan sin espacios al inicio ni al final.
 |---|---|---|
 | `cedula` | Sí | Con guiones, como `8-000-1001` |
 | `factura` | Sí | Como `FN-10482` |
+| `serie` | Sí | El número de serie del producto, como `LN14-48207` |
 | `descripcion` | Sí | Texto no vacío, de hasta 1000 caracteres |
 
 ```json
 {
   "cedula": "8-000-1001",
   "factura": "FN-10482",
+  "serie": "LN14-48207",
   "descripcion": "La pantalla parpadea"
 }
 ```
@@ -87,15 +96,35 @@ Los textos se guardan sin espacios al inicio ni al final.
 {
   "id": 12,
   "producto": "Laptop N14",
+  "tipo": "Laptop",
   "fecha_compra": "2026-03-10",
-  "ultimo_dia": "2027-03-10",
-  "vigente": true
+  "garantia": {
+    "meses": 24,
+    "mes": 10,
+    "ultimo_dia": "2028-03-10",
+    "vigente": true,
+    "quedan": { "meses": 14, "dias": 25 },
+    "dias_restantes": 452
+  }
 }
 ```
 
+### La garantía
+
+El mismo objeto aparece al crear, al consultar el plazo y en cada producto de una factura. Se calcula con la fecha local de hoy (RN-14, RN-35).
+
+| Campo | Qué es |
+|---|---|
+| `meses` | El plazo de ese tipo de producto |
+| `mes` | El mes en curso, de 1 a `meses`. Si la garantía terminó, es `meses` |
+| `ultimo_dia` | El último día cubierto |
+| `vigente` | `true` hasta el último día, incluido |
+| `quedan` | Meses completos y días sueltos hasta el último día. Ceros si terminó |
+| `dias_restantes` | Los mismos días, contados uno a uno. El último día es 0 |
+
 El triage empieza después de responder. Para ver el resultado, el portal consulta `GET /api/reclamos/{id}` hasta que `triage_origen` tenga valor.
 
-**Errores:** 404 si ninguna compra tiene esa cédula y esa factura; 422 si un dato falta, sobra, no tiene el formato o es demasiado largo.
+**Errores:** 404 si ninguna factura tiene ese número y esa cédula; 404 con un texto que empieza por `serie:` si la serie no está en esa factura; 422 si un dato falta, sobra, no tiene el formato o es demasiado largo.
 
 **Reglas:** RN-01, RN-02, RN-03, RN-09, RN-25, RN-26, RN-33.
 
@@ -106,7 +135,13 @@ El triage empieza después de responder. Para ver el resultado, el portal consul
 | Parámetro | Obligatorio | Valor |
 |---|---|---|
 | `estado` | No | `Pendiente`, `Asignado`, `Atendido` o `Descartado` |
-| `area` | No | `Hardware`, `Software`, `Garantía` o `Facturación` |
+| `area` | No | Una de las cuatro áreas, o `Sin clasificar` |
+| `urgencia` | No | `Baja`, `Media`, `Alta` o `Sin clasificar` |
+| `tipo` | No | Un tipo de producto (RN-14) |
+| `tecnico` | No | El nombre exacto del técnico |
+| `fecha` | No | El día en que se registró, como `2026-12-14` |
+| `dias` | No | `7`, `30` o `90`: los registrados en los últimos días, contando hoy |
+| `cobertura` | No | `Cubre`, `No cubre` o `Sin evaluar`: lo que sugirió el triage |
 
 **200.** Una lista de reclamos completos, del más reciente al más antiguo. Sin resultados, es `[]`. No hay paginación.
 
@@ -116,7 +151,7 @@ El triage empieza después de responder. Para ver el resultado, el portal consul
 ]
 ```
 
-El ejemplo está abreviado: cada elemento trae los 19 campos.
+El ejemplo está abreviado: cada elemento trae los 22 campos.
 
 **Errores:** 422 si un filtro tiene un valor que no está en la tabla.
 
@@ -202,7 +237,7 @@ El resultado depende del estado guardado antes de la edición:
 }
 ```
 
-El ejemplo está abreviado: `reclamo` trae los demás campos, menos `cedula` y `factura`, porque esta respuesta también la recibe n8n (RN-32).
+El ejemplo está abreviado: `reclamo` trae los demás campos, menos `cedula`, `factura` y `serie`, porque esta respuesta también la recibe n8n (RN-32).
 
 | Resultado | `triage_origen` | `aviso` |
 |---|---|---|
@@ -218,19 +253,126 @@ Una sugerencia simulada, con `recomendacion_ia` de ejemplo: `"[Simulado] Área H
 
 ## Métricas
 
-`GET /api/metricas`
+`GET /api/metricas?dias=7`
 
-**200.** Siempre están todas las claves, aunque valgan 0.
+| Parámetro | Obligatorio | Valor |
+|---|---|---|
+| `dias` | No | `7`, `30` o `90`: solo los reclamos registrados en esos días, contando hoy. Sin él, todos |
+
+**200.** Siempre están todas las claves, aunque valgan 0. En `por_tecnico` solo aparecen los técnicos con reclamos.
 
 ```json
 {
   "total": 10,
   "por_estado": { "Pendiente": 4, "Asignado": 3, "Atendido": 2, "Descartado": 1 },
-  "por_area": { "Hardware": 5, "Software": 2, "Garantía": 0, "Facturación": 1, "Sin clasificar": 2 }
+  "por_area": { "Hardware": 5, "Software": 2, "Garantía": 0, "Facturación": 1, "Sin clasificar": 2 },
+  "por_urgencia": { "Baja": 1, "Media": 5, "Alta": 2, "Sin clasificar": 2 },
+  "por_tipo": { "Electrodoméstico": 1, "Televisor": 2, "Laptop": 4, "Monitor": 0, "Celular": 2, "Tableta": 0, "Impresora": 0, "Audio": 0, "Equipo de red": 0, "Accesorio": 1 },
+  "por_tecnico": [{ "tecnico": "Luis Gómez", "Asignado": 2, "Atendido": 1, "Descartado": 0 }],
+  "por_dia": [{ "fecha": "2026-12-13", "cantidad": 4 }, { "fecha": "2026-12-14", "cantidad": 6 }],
+  "cobertura": { "Cubre": 6, "No cubre": 2, "Sin evaluar": 2 },
+  "horas_atencion": 6.5
 }
 ```
 
-**Reglas:** RN-23, RN-24.
+`por_dia` está abreviado. `horas_atencion` es nulo si no hay reclamos atendidos.
+
+**Errores:** 422 si `dias` tiene otro valor.
+
+**Reglas:** RN-23, RN-24, RN-34.
+
+## Consultar el plazo
+
+`POST /api/garantia`. Lo usa la sección "Descubre el plazo" de la página pública. Es `POST` aunque no guarda nada, para que la cédula no quede en la dirección ni en el log.
+
+```json
+{ "cedula": "8-000-1001", "factura": "FN-10482" }
+```
+
+**200.** Los productos, en el orden de la factura, con [la garantía](#la-garantía) de cada uno.
+
+```json
+{
+  "factura": "FN-10482",
+  "fecha_compra": "2026-03-10",
+  "productos": [
+    { "producto": "Laptop N14", "tipo": "Laptop", "garantia": { "meses": 24, "vigente": true, "dias_restantes": 452 } }
+  ]
+}
+```
+
+El ejemplo está abreviado: `garantia` trae todos sus campos.
+
+**Errores:** 404 si ninguna factura tiene ese número y esa cédula; 422.
+
+**Reglas:** RN-02, RN-03, RN-14, RN-35.
+
+## Plazos por tipo
+
+`GET /api/plazos`. Los usan las dos páginas, para no repetir los plazos en el HTML.
+
+**200.** `{ "Electrodoméstico": 36, "Televisor": 24, "Accesorio": 6 }`, con los diez tipos de RN-14.
+
+## Ingresar una factura
+
+`POST /api/facturas`. Simula el sistema de facturación de la tienda (RN-36).
+
+```json
+{
+  "factura": "FN-30001",
+  "fecha_compra": "2026-12-01",
+  "cliente": "Elena Pinto",
+  "cedula": "8-000-3000",
+  "sucursal": "Albrook",
+  "forma_pago": "Tarjeta",
+  "productos": [
+    { "codigo": "TEL-P55", "producto": "Televisor Panorama 55", "tipo": "Televisor", "serie": "TP55-00001", "precio": 499.99 }
+  ]
+}
+```
+
+**201.** La factura como en [listar](#listar-las-facturas).
+
+**Errores:** 409 si el número de factura o una serie ya existen; 422 si un dato falta, sobra o no es válido. Si el problema está en un producto, el texto lo numera desde 1: `productos 2 precio: debe ser mayor que 0`.
+
+**Reglas:** RN-03, RN-14, RN-36, RN-37.
+
+## Listar las facturas
+
+`GET /api/facturas`
+
+**200.** De la más reciente a la más antigua.
+
+```json
+[
+  {
+    "factura": "FN-30001",
+    "fecha_compra": "2026-12-01",
+    "cliente": "Elena Pinto",
+    "cedula": "8-000-3000",
+    "sucursal": "Albrook",
+    "forma_pago": "Tarjeta",
+    "productos": [
+      {
+        "serie": "TP55-00001",
+        "codigo": "TEL-P55",
+        "producto": "Televisor Panorama 55",
+        "tipo": "Televisor",
+        "precio": 499.99,
+        "reclamos": 0,
+        "garantia": { "meses": 24, "vigente": true, "dias_restantes": 718 }
+      }
+    ],
+    "subtotal": 499.99,
+    "itbms": 35.0,
+    "total": 534.99
+  }
+]
+```
+
+`garantia` está abreviada. `reclamos` cuenta los reclamos de esa serie, en cualquier estado.
+
+**Reglas:** RN-37, RN-38.
 
 ## Webhook de n8n
 
@@ -288,11 +430,11 @@ No hay campos opcionales ni adicionales. Si algo no cumple, o la respuesta qued�
 
 ## Herramientas MCP
 
-El servidor corre por `stdio` y se registra en `.mcp.json`. Trabaja sobre la misma base y con las mismas reglas que la API, aunque la app esté cerrada. En estas herramientas, el reclamo no trae `cedula` ni `factura` (RN-32). Si algo falla, la herramienta devuelve un error MCP con el mismo texto que usaría la API.
+El servidor corre por `stdio` y se registra en `.mcp.json`. Trabaja sobre la misma base y con las mismas reglas que la API, aunque la app esté cerrada. En estas herramientas, el reclamo no trae `cedula`, `factura` ni `serie` (RN-32). Si algo falla, la herramienta devuelve un error MCP con el mismo texto que usaría la API.
 
 ### `buscar_politica`
 
-Devuelve las 6 secciones más parecidas al texto, de mayor a menor similitud. Es la misma búsqueda del triage; este añade además "Plazo de la garantía" si el producto no está vigente.
+Devuelve las 7 secciones más parecidas al texto, de mayor a menor similitud. Es la misma búsqueda del triage; este añade además "Plazo de la garantía" si el producto no está vigente.
 
 | Parámetro | Tipo | Valor |
 |---|---|---|
@@ -308,7 +450,7 @@ Devuelve las 6 secciones más parecidas al texto, de mayor a menor similitud. Es
 ]
 ```
 
-El ejemplo muestra una de las 6 secciones para la consulta "Se mojó y no enciende".
+El ejemplo muestra una de las 7 secciones para la consulta "Se mojó y no enciende".
 
 **Errores:** consulta vacía; Ollama no disponible.
 
@@ -364,3 +506,7 @@ Guarda el texto en `recomendacion_ia`, actualiza `updated_at` y devuelve el recl
 | CA-44 | `POST .../triage` y su `aviso` |
 | CA-45 | `POST .../triage` y las herramientas MCP |
 | CA-46 | `POST /api/reclamos` y la página pública |
+| CA-47 a CA-49 | `POST /api/garantia` y la página pública |
+| CA-50 a CA-52 | `POST /api/facturas`, `GET /api/facturas` y la sección Facturas del portal |
+| CA-53, CA-54 | `GET /api/metricas` y la sección Dashboards |
+| CA-55 | `GET /api/reclamos` con sus filtros, y la sección Dashboards |

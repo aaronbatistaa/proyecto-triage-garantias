@@ -1,6 +1,11 @@
 """La demo de specs/outcome.md: crear, ver la sugerencia, modificar la recomendación, atender uno y descartar otro."""
 
 
+def resumen(portal):
+    metricas = portal.metricas()
+    return metricas["total"], metricas["por_estado"], metricas["por_area"]
+
+
 def test_la_demo_de_principio_a_fin(portal, claude_http):
     assert portal.metricas()["total"] == 0
 
@@ -12,11 +17,7 @@ def test_la_demo_de_principio_a_fin(portal, claude_http):
 
     assert (fuente["area"], fuente["urgencia"], fuente["aplica_garantia"]) == ("Hardware", "Alta", 1)
     assert (fuente["recomendacion_ia"], fuente["recomendacion_final"]) == ("Reparar la fuente", None)
-    assert portal.metricas() == {
-        "total": 2,
-        "por_estado": {"Pendiente": 2, "Asignado": 0, "Atendido": 0, "Descartado": 0},
-        "por_area": {"Hardware": 1, "Software": 0, "Garantía": 0, "Facturación": 1, "Sin clasificar": 0},
-    }
+    assert resumen(portal) == (2, {"Pendiente": 2, "Asignado": 0, "Atendido": 0, "Descartado": 0}, {"Hardware": 1, "Software": 0, "Garantía": 0, "Facturación": 1, "Sin clasificar": 0})
 
     # El técnico toma el primero, escribe su propia recomendación y lo cierra.
     portal.editar(fuente["id"], asignado_a="Luis Gómez")
@@ -32,11 +33,7 @@ def test_la_demo_de_principio_a_fin(portal, claude_http):
     # El otro se descarta, pero no desaparece.
     descartado = portal.http.delete(f"/api/reclamos/{cobro['id']}").json()
     assert descartado == cobro | {"estado": "Descartado", "updated_at": descartado["updated_at"]}
-    assert portal.metricas() == {
-        "total": 2,
-        "por_estado": {"Pendiente": 0, "Asignado": 0, "Atendido": 1, "Descartado": 1},
-        "por_area": {"Hardware": 1, "Software": 0, "Garantía": 0, "Facturación": 1, "Sin clasificar": 0},
-    }
+    assert resumen(portal) == (2, {"Pendiente": 0, "Asignado": 0, "Atendido": 1, "Descartado": 1}, {"Hardware": 1, "Software": 0, "Garantía": 0, "Facturación": 1, "Sin clasificar": 0})
 
     # Todo sigue igual después de cerrar la app y volver a abrirla.
     portal.reiniciar()

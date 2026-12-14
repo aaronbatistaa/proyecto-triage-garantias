@@ -1,17 +1,20 @@
 """Lecturas y escrituras sobre una base temporal."""
 
-import csv
+import json
 import sqlite3
 import time
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
 
 import pytest
 
 from app import db, reglas
+from app.main import FacturaNueva
 
 VALIDO = {
     "cedula": "8-000-1001",
     "factura": "FN-10482",
+    "serie": "LN14-48207",
     "descripcion": "La pantalla parpadea",
 }
 
@@ -33,15 +36,27 @@ def test_crear_las_tablas_dos_veces_conserva_los_datos():
     assert len(db.listar()) == 1
 
 
-def test_crear_las_tablas_repone_las_compras_que_faltan_y_no_cambia_las_demas(base_temporal):
+def test_crear_las_tablas_repone_las_facturas_que_faltan_y_no_cambia_las_demas(base_temporal):
     con = sqlite3.connect(base_temporal)
     with con:
-        con.execute("DELETE FROM compras WHERE factura = 'FN-10517'")
-        con.execute("UPDATE compras SET producto = 'Otro' WHERE factura = 'FN-10482'")
+        con.execute("DELETE FROM productos WHERE factura = 'FN-10517'")
+        con.execute("DELETE FROM facturas WHERE factura = 'FN-10517'")
+        con.execute("UPDATE productos SET producto = 'Otro' WHERE serie = 'LN14-48207'")
     db.crear_tablas()
-    productos = dict(con.execute("SELECT factura, producto FROM compras"))
+    productos = dict(con.execute("SELECT serie, producto FROM productos"))
     con.close()
-    assert (productos["FN-10517"], productos["FN-10482"]) == ("Router Enlace 5", "Otro")
+    assert (productos["RE50-51702"], productos["LN14-48207"]) == ("Router Enlace 5", "Otro")
+
+
+def test_una_base_de_la_version_anterior_no_se_toca(monkeypatch, tmp_path):
+    """Es la de la primera versión, con la tabla compras. El error dice qué hacer."""
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "anterior.db"))
+    con = sqlite3.connect(tmp_path / "anterior.db")
+    con.execute("CREATE TABLE compras (factura TEXT)")
+    with pytest.raises(db.BaseAnterior, match="anterior.db es de una versión anterior"):
+        db.crear_tablas()
+    assert con.execute("SELECT name FROM sqlite_master").fetchall() == [("compras",)]
+    con.close()
 
 
 # Crear
@@ -51,7 +66,9 @@ def test_ca01_crear_guarda_el_reclamo_pendiente():
     creado = crear()
     assert creado == VALIDO | {
         "id": 1,
+        "codigo": "LAP-N14",
         "producto": "Laptop N14",
+        "tipo": "Laptop",
         "fecha_compra": "2026-03-10",
         "area": None,
         "urgencia": None,
@@ -84,17 +101,91 @@ def test_ca03_la_cedula_y_la_factura_deben_ser_de_la_misma_compra(cedula, factur
     assert db.listar() == []
 
 
-def test_una_persona_con_dos_compras_reclama_la_de_su_factura():
-    assert crear(factura="FN-10571")["producto"] == "Parlante Eco 2"
+@pytest.mark.parametrize(
+    "serie",
+    ["RE50-51702", "PE20-53348", "LN14-00000"],  # De otra persona, de otra factura suya y de ninguna.
+)
+def test_ca03_la_serie_debe_estar_en_la_factura(serie):
+    with pytest.raises(db.SerieNoFacturada):
+        crear(serie=serie)
+    assert db.listar() == []
 
 
-def test_cada_compra_ficticia_se_puede_reclamar():
-    """Comprueba el archivo: el formato de cada dato y que la fecha no sea futura."""
-    with db.COMPRAS_FICTICIAS.open(encoding="utf-8", newline="") as archivo:
-        for compra in csv.DictReader(archivo):
-            cedula, factura = reglas.validar_cedula(compra["cedula"]), reglas.validar_factura(compra["factura"])
-            reclamo = crear(cedula=cedula, factura=factura)
-            assert {campo: reclamo[campo] for campo in compra} == compra
+def test_ca03_si_tambien_falla_la_cedula_no_se_habla_de_la_serie():
+    with pytest.raises(db.CompraNoExiste):
+        crear(cedula="8-000-1002", serie="LN14-00000")
+
+
+def test_una_factura_con_dos_productos_reclama_el_de_la_serie():
+    reclamo = crear(serie="CC65-48211")
+    assert (reclamo["producto"], reclamo["tipo"], reclamo["codigo"]) == ("Cargador C65", "Accesorio", "ACC-C65")
+
+
+def test_cada_producto_de_ejemplo_se_puede_reclamar():
+    """Comprueba el archivo con la misma validación que una factura ingresada en el portal."""
+    facturas = json.loads(db.FACTURAS_FICTICIAS.read_text(encoding="utf-8"))
+    for factura in facturas:
+        FacturaNueva.model_validate(factura)
+        for producto in factura["productos"]:
+            reclamo = crear(cedula=factura["cedula"], factura=factura["factura"], serie=producto["serie"])
+            assert reclamo["fecha_compra"] == factura["fecha_compra"]
+            assert {campo: reclamo[campo] for campo in ("codigo", "producto", "tipo")} == {
+                campo: producto[campo] for campo in ("codigo", "producto", "tipo")
+            }
+
+
+# Facturas
+
+PANTALLA = {"codigo": "TEL-P55", "producto": "Televisor Panorama 55", "tipo": "Televisor", "precio": 499.99}
+NUEVA = {
+    "factura": "FN-30001",
+    "fecha_compra": "2026-12-01",
+    "cliente": "Elena Pinto",
+    "cedula": "8-000-3000",
+    "sucursal": "Albrook",
+    "forma_pago": "Tarjeta",
+    "productos": [PANTALLA | {"serie": "TP55-00001"}, PANTALLA | {"serie": "TP55-00002"}],
+}
+
+
+def test_ca50_ingresar_una_factura_y_reclamar_con_ella():
+    guardada = db.crear_factura(NUEVA)
+    assert (guardada["subtotal"], guardada["itbms"], guardada["total"]) == (999.98, 70.0, 1069.98)
+    assert [producto["precio"] for producto in guardada["productos"]] == [499.99, 499.99]
+    assert guardada == db.listar_facturas()[0]  # Es la más reciente.
+    assert crear(cedula="8-000-3000", factura="FN-30001", serie="TP55-00002")["tipo"] == "Televisor"
+
+
+@pytest.mark.parametrize(
+    ("cambio", "error"),
+    [
+        ({"factura": "FN-10482"}, "factura: ya existe la FN-10482"),
+        ({"productos": [PANTALLA | {"serie": "TP55-00001"}] * 2}, "productos 2 serie: TP55-00001"),
+        ({"productos": [PANTALLA | {"serie": "TP55-00001"}, PANTALLA | {"serie": "LN14-48207"}]}, "productos 2 serie: LN14-48207"),
+    ],
+)
+def test_ca51_una_factura_repetida_no_guarda_nada(cambio, error):
+    antes = db.listar_facturas()
+    with pytest.raises(db.FacturaRepetida, match=error):
+        db.crear_factura(NUEVA | cambio)
+    assert db.listar_facturas() == antes
+    db.crear_factura(NUEVA)  # Ni la factura ni su primer producto quedaron a medias.
+
+
+def test_ca52_consultar_las_facturas():
+    crear()
+    facturas = db.listar_facturas()
+    assert len(facturas) == 13
+    fechas = [factura["fecha_compra"] for factura in facturas]
+    assert fechas == sorted(fechas, reverse=True)
+    [factura] = [factura for factura in facturas if factura["factura"] == "FN-10482"]
+    assert (factura["cliente"], factura["total"]) == ("Ana Solís", 844.18)
+    laptop, cargador = factura["productos"]
+    assert (laptop["reclamos"], cargador["reclamos"]) == (1, 0)
+    assert (laptop["garantia"], cargador["garantia"]) == (
+        reglas.garantia("Laptop", "2026-03-10"),
+        reglas.garantia("Accesorio", "2026-03-10"),
+    )
 
 
 @pytest.mark.parametrize("fecha", ["2026-02-30", "10/03/2026"])
@@ -115,6 +206,7 @@ def test_la_tabla_rechaza_reclamar_una_compra_futura(comprar):
         ("area", "Ventas", "area_valida"),
         ("descripcion", "   ", "descripcion_no_vacia"),
         ("factura", "FN-99999", "FOREIGN KEY"),
+        ("serie", "LN14-00000", "FOREIGN KEY"),
     ],
 )
 def test_la_tabla_rechaza_datos_invalidos_aunque_python_falle(campo, valor, error):
@@ -338,8 +430,115 @@ def test_ca28_reclamos_por_area():
 
 
 def test_ca29_metricas_sin_datos():
-    assert db.metricas() == {
+    metricas = db.metricas()
+    por_dia = metricas.pop("por_dia")
+    assert metricas == {
         "total": 0,
         "por_estado": {"Pendiente": 0, "Asignado": 0, "Atendido": 0, "Descartado": 0},
         "por_area": {"Hardware": 0, "Software": 0, "Garantía": 0, "Facturación": 0, "Sin clasificar": 0},
+        "por_urgencia": {"Baja": 0, "Media": 0, "Alta": 0, "Sin clasificar": 0},
+        "por_tipo": dict.fromkeys(reglas.MESES_DE_GARANTIA, 0),
+        "por_tecnico": [],
+        "cobertura": {"Cubre": 0, "No cubre": 0, "Sin evaluar": 0},
+        "horas_atencion": None,
     }
+    assert [dia["cantidad"] for dia in por_dia] == [0] * 14
+    assert (por_dia[0]["fecha"], por_dia[-1]["fecha"]) == ("2026-12-01", "2026-12-14")
+
+
+@pytest.fixture
+def reclamos_ca53(reloj):
+    """Uno del 20 de noviembre sin triage y dos de hoy: el 2, asignado, y el 3, atendido a las 6 horas."""
+    reloj.poner("2026-11-20")
+    crear(serie="CC65-48211")
+    reloj.poner("2026-12-14")
+    crear()
+    db.actualizar(2, {"asignado_a": "Luis Gómez"})
+    crear()
+    db.guardar_triage(3, True, DE_CLAUDE)
+    db.actualizar(3, {"asignado_a": "Marta Ríos", "recomendacion_final": "Reparar"})
+    registrado = datetime.fromisoformat(db.obtener(3)["created_at"])
+    reloj.momento = registrado + timedelta(hours=6, seconds=-1)  # El reloj avanza un segundo al consultarlo.
+    db.actualizar(3, {"estado": "Atendido"})
+
+
+def test_ca53_reclamos_por_dia_tecnico_tipo_y_urgencia(reclamos_ca53):
+    metricas = db.metricas()
+    por_dia = {dia["fecha"]: dia["cantidad"] for dia in metricas["por_dia"]}
+    assert len(por_dia) == 25
+    assert list(por_dia)[0] == "2026-11-20" and list(por_dia)[-1] == "2026-12-14"
+    assert {fecha: cantidad for fecha, cantidad in por_dia.items() if cantidad} == {"2026-11-20": 1, "2026-12-14": 2}
+    assert metricas["por_tecnico"] == [
+        {"tecnico": "Luis Gómez", "Asignado": 1, "Atendido": 0, "Descartado": 0},
+        {"tecnico": "Marta Ríos", "Asignado": 0, "Atendido": 1, "Descartado": 0},
+    ]
+    assert {tipo: n for tipo, n in metricas["por_tipo"].items() if n} == {"Laptop": 2, "Accesorio": 1}
+    assert metricas["por_urgencia"] == {"Baja": 0, "Media": 1, "Alta": 0, "Sin clasificar": 2}
+    assert metricas["cobertura"] == {"Cubre": 1, "No cubre": 0, "Sin evaluar": 2}
+    assert metricas["horas_atencion"] == 6.0
+
+
+def test_ca54_limitar_el_periodo(reclamos_ca53):
+    metricas = db.metricas(7)
+    assert metricas["total"] == 2
+    for desglose in ("por_estado", "por_area", "por_urgencia", "por_tipo", "cobertura"):
+        assert sum(metricas[desglose].values()) == 2, desglose
+    assert [dia["cantidad"] for dia in metricas["por_dia"]] == [0, 0, 0, 0, 0, 0, 2]
+    assert metricas["por_dia"][0]["fecha"] == "2026-12-08"
+    assert db.metricas(30)["total"] == 3  # Hace 24 días.
+
+
+def test_ca55_filtrar_los_que_la_garantia_no_cubre(reclamos_ca53):
+    db.guardar_triage(1, False, {**DE_CLAUDE, "aplica_garantia": False})
+    assert [reclamo["id"] for reclamo in db.listar(cobertura="No cubre")] == [1]
+    assert [reclamo["id"] for reclamo in db.listar(cobertura="Cubre")] == [3]
+
+
+def test_rn34_un_descartado_no_cuenta_en_el_tiempo_de_atencion(reclamos_ca53, reloj):
+    reloj.momento += timedelta(hours=40)
+    db.actualizar(2, {"estado": "Descartado"})
+    assert db.metricas()["horas_atencion"] == 6.0
+
+
+def test_rn34_si_el_reloj_se_atrasa_los_dashboards_siguen(reloj):
+    reloj.poner("2026-12-16")
+    crear()
+    reloj.poner("2026-12-14")
+    assert [(dia["fecha"], dia["cantidad"]) for dia in db.metricas()["por_dia"]][-3:] == [
+        ("2026-12-14", 0),
+        ("2026-12-15", 0),
+        ("2026-12-16", 1),
+    ]
+    assert db.metricas(7)["total"] == 1
+
+
+def test_rn34_el_tecnico_con_mas_reclamos_va_primero():
+    for tecnico in ("Ana", "Zoe", "Zoe", "Beto"):
+        db.actualizar(crear()["id"], {"asignado_a": tecnico})
+    db.actualizar(3, {"estado": "Descartado"})
+    assert [(t["tecnico"], t["Asignado"], t["Descartado"]) for t in db.metricas()["por_tecnico"]] == [
+        ("Zoe", 1, 1),
+        ("Ana", 1, 0),
+        ("Beto", 1, 0),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("filtro", "ids"),
+    [
+        ({"tecnico": "Luis Gómez"}, [2]),
+        ({"fecha": "2026-12-14"}, [3, 2]),
+        ({"tipo": "Laptop"}, [3, 2]),
+        ({"urgencia": "Sin clasificar"}, [2, 1]),
+        ({"area": "Sin clasificar"}, [2, 1]),
+        ({"area": "Hardware"}, [3]),
+        ({"dias": 7}, [3, 2]),
+        ({"dias": 30, "tipo": "Accesorio"}, [1]),
+        ({"cobertura": "Cubre"}, [3]),
+        ({"cobertura": "No cubre"}, []),
+        ({"cobertura": "Sin evaluar", "dias": 7}, [2]),
+        ({"urgencia": "Sin clasificar", "fecha": "2026-11-20"}, [1]),
+    ],
+)
+def test_ca55_filtrar_por_los_datos_de_las_graficas(reclamos_ca53, filtro, ids):
+    assert [reclamo["id"] for reclamo in db.listar(**filtro)] == ids

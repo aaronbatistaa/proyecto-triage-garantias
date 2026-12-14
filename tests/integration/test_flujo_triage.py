@@ -15,6 +15,7 @@ from app.main import app
 VALIDO = {
     "cedula": "8-000-1001",
     "factura": "FN-10482",
+    "serie": "LN14-48207",
     "descripcion": "La pantalla parpadea",
 }
 CAMPOS_DEL_TRIAGE = ("area", "urgencia", "aplica_garantia", "politica_citada", "recomendacion_ia", "triage_origen")
@@ -30,7 +31,7 @@ def api():
 
 @pytest.fixture
 def sin_triage(api, comprar):
-    """Crea reclamos directamente en la base, para pedir el triage a mano. Con otra fecha, registra antes la compra."""
+    """Crea reclamos directamente en la base, para pedir el triage a mano. Con otra fecha, ingresa antes la factura de un celular."""
 
     def crear(fecha_compra=None, area=None, **datos):
         compra = comprar(fecha_compra) if fecha_compra else {}
@@ -63,20 +64,20 @@ def apagar_ollama(claude, monkeypatch):
 # Triage con Claude
 
 
-def test_ca45_claude_no_recibe_la_cedula_ni_la_factura(api, claude, caplog):
+def test_ca45_claude_no_recibe_la_cedula_la_factura_ni_la_serie(api, claude, caplog):
     caplog.set_level("DEBUG")
-    descripcion = "Soy 8-000-1001, factura fn 10482: la pantalla parpadea"
+    descripcion = "Soy 8-000-1001, factura fn 10482, serie ln14 48207: la pantalla parpadea"
     api.post("/api/reclamos", json=VALIDO | {"descripcion": descripcion})
     respuesta = api.post("/api/reclamos/1/triage").json()  # La misma que recibe n8n.
     claude.respuesta = reglas.FallaIA("Claude apagado")  # Una falla se anota en la terminal.
     api.post("/api/reclamos/1/triage")
     assert "Claude apagado" in caplog.text
 
-    sin_identidad = "Soy [cédula], factura [factura]: la pantalla parpadea"
+    sin_identidad = "Soy [cédula], factura [factura], serie [serie]: la pantalla parpadea"
     assert [mensaje["descripcion"] for _, mensaje in claude.consultas] == [sin_identidad] * 3
     assert respuesta["reclamo"]["descripcion"] == sin_identidad
     for texto in (str(claude.consultas), str(respuesta), caplog.text):
-        assert "1001" not in texto and "10482" not in texto
+        assert "1001" not in texto and "10482" not in texto and "48207" not in texto
     assert api.get("/api/reclamos/1").json()["descripcion"] == descripcion  # El equipo lo ve como se escribió.
 
 
@@ -100,10 +101,10 @@ def test_rn27_claude_recibe_la_skill_y_solo_los_datos_del_caso(api, sin_triage, 
     pedir_triage(api)
     [(instrucciones, mensaje)] = claude.consultas
     assert "name: evaluador-garantias" in instrucciones
-    assert list(mensaje) == ["descripcion", "vigente", "secciones"]
+    assert list(mensaje) == ["descripcion", "tipo", "vigente", "secciones"]
     assert mensaje["descripcion"] == "La pantalla parpadea"
-    assert mensaje["vigente"] is True
-    assert len(mensaje["secciones"]) == 6
+    assert (mensaje["tipo"], mensaje["vigente"]) == ("Laptop", True)
+    assert len(mensaje["secciones"]) == 7
     assert all(list(seccion) == ["seccion", "texto"] for seccion in mensaje["secciones"])  # Sin la similitud.
 
 
@@ -130,7 +131,7 @@ def test_sin_vigencia_claude_recibe_siempre_el_plazo_de_la_garantia(
     assert mensaje["vigente"] is False
     titulos = [seccion["seccion"] for seccion in mensaje["secciones"]]
     assert titulos.count("Plazo de la garantía") == 1
-    assert len(titulos) == (6 if plazo_encontrado else 7)
+    assert len(titulos) == (7 if plazo_encontrado else 8)
 
 
 def test_un_producto_vigente_no_recibe_el_plazo_si_la_busqueda_no_lo_encuentra(api, sin_triage, claude, monkeypatch):
@@ -138,7 +139,7 @@ def test_un_producto_vigente_no_recibe_el_plazo_si_la_busqueda_no_lo_encuentra(a
     sin_triage()
     pedir_triage(api)
     titulos = [seccion["seccion"] for seccion in claude.consultas[0][1]["secciones"]]
-    assert len(titulos) == 6
+    assert len(titulos) == 7
     assert "Plazo de la garantía" not in titulos
 
 

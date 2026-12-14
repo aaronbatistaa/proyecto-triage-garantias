@@ -1,11 +1,11 @@
 // El portal del equipo. Muestra lo que responde la API y no decide reglas: si algo no se permite, enseña su error.
 //
 // Cómo está organizado:
-//   1. Estado      lo que la página recuerda
-//   2. Vistas      qué se ve según la dirección, y actualizar lo que se ve
-//   3. Dashboard   4. Lista   5. Detalle   6. Eventos
+//   1. Estado    lo que la página recuerda
+//   2. Vistas    qué se ve según la dirección, y actualizar lo que se ve
+//   3. Lista     4. Detalle    5. Eventos
 //
-// Pedir datos y mostrar errores está en comun.js.
+// Pedir datos y mostrar errores está en comun.js. Las otras secciones, en dashboards.js y facturas.js.
 
 const CERRADOS = ["Atendido", "Descartado"];
 const CADA = 2000; // Cada cuánto se consulta la lista, o un reclamo que espera su sugerencia.
@@ -23,51 +23,85 @@ const borradores = new Map(); // id del reclamo -> campos que la persona cambió
 const triagesEnCurso = new Set(); // id de los reclamos con un triage pedido desde esta página.
 const avisosTriage = new Map(); // id del reclamo -> lo que respondió su último triage, si hay algo que avisar.
 
-// 2. Vistas. La dirección dice qué se ve: #/ o #/reclamo/12.
+// 2. Vistas. La dirección dice qué se ve y con qué filtros:
+//      #/?estado=Pendiente&area=Hardware    #/reclamo/12    #/dashboards?dias=7
+//      #/facturas    #/facturas/nueva       #/factura/FN-10482
+
+const VISTAS = ["lista", "detalle", "dashboards", "facturas", "factura", "nueva"];
+const SECCION = { detalle: "reclamos", lista: "reclamos", dashboards: "dashboards" }; // Las demás son de facturas.
+let filtrosDeLaLista = ""; // Los de la última lista vista, para volver a ella.
 
 function leerDireccion() {
-  const [, vista, id] = location.hash.split("/");
-  if (vista === "reclamo" && id) return { vista: "detalle", id };
-  return { vista: "lista" };
+  const [ruta, filtros = ""] = location.hash.split("?");
+  const [, seccion, id] = ruta.split("/");
+  if (seccion === "reclamo" && id) return { vista: "detalle", id };
+  if (seccion === "factura" && id) return { vista: "factura", id };
+  if (seccion === "facturas") return { vista: id === "nueva" ? "nueva" : "facturas" };
+  if (seccion === "dashboards") return { vista: "dashboards", filtros };
+  return { vista: "lista", filtros };
+}
+
+// Qué pide cada vista a la API y qué hace con la respuesta.
+const CONTENIDO = {
+  lista: ({ filtros }) => [`/api/reclamos?${filtros}`, mostrarLista],
+  detalle: ({ id }) => [`/api/reclamos/${id}`, mostrarDetalle],
+  dashboards: ({ filtros }) => [`/api/metricas?${filtros}`, mostrarDashboards],
+  facturas: () => ["/api/facturas", mostrarFacturas],
+  factura: ({ id }) => ["/api/facturas", (facturas) => mostrarFactura(facturas, id)],
+  nueva: () => ["/api/facturas", prepararFormulario],
+};
+const TITULO = { lista: "Reclamos", dashboards: "Dashboards", facturas: "Facturas", nueva: "Ingresar factura" };
+
+function marcarActual(enlace, actual) {
+  if (actual) enlace.setAttribute("aria-current", "page");
+  else enlace.removeAttribute("aria-current");
 }
 
 function cambiarVista() {
   $("dialogo").close(); // Preguntaba por el reclamo que se deja de ver. Cuenta como Cancelar.
-  const { vista, id } = leerDireccion();
+  const { vista, id, filtros } = leerDireccion();
   const anterior = abierto;
+  const cambia = $(`vista-${vista}`).hidden;
   abierto = null;
-  document.body.dataset.vista = vista;
-  for (const nombre of ["lista", "detalle"]) $(`vista-${nombre}`).hidden = nombre !== vista;
-  // Hasta que llegue el reclamo pedido, no se enseña nada del que estaba abierto.
-  $("reclamo").hidden = $("anterior").hidden = $("siguiente").hidden = true;
+  for (const nombre of VISTAS) $(`vista-${nombre}`).hidden = nombre !== vista;
+  for (const enlace of document.querySelectorAll("[data-seccion]")) {
+    marcarActual(enlace, enlace.dataset.seccion === (SECCION[vista] ?? "facturas"));
+  }
+  // Hasta que llegue lo pedido, no se enseña nada del reclamo o la factura que estaba abierta.
+  $("reclamo").hidden = $("anterior").hidden = $("siguiente").hidden = $("factura-abierta").hidden = true;
   $("falla").hidden = true;
   avisarBorrador(Number(id));
   limpiarErrores($("formulario-decision"));
+  if (vista === "lista") {
+    filtrosDeLaLista = filtros;
+    ponerFiltros(new URLSearchParams(filtros));
+  }
+  $("volver").href = `#/?${filtrosDeLaLista}`;
 
-  document.title = vista === "detalle" ? `Reclamo ${id}` : "Portal de reclamos";
-  scrollTo(0, 0);
+  document.title = `${TITULO[vista] ?? (vista === "detalle" ? `Reclamo ${id}` : `Factura ${id}`)} · Portal del equipo`;
+  if (cambia || vista === "detalle" || vista === "factura") scrollTo(0, 0);
 
   return actualizar().then(() => {
-    // El foco sigue a la persona: al título del detalle o, al volver, al reclamo del que viene.
-    if (vista === "detalle") $("vista-detalle").querySelector("h1").focus();
-    if (vista === "lista" && anterior) $(`abrir-${anterior.id}`)?.focus();
+    // El foco sigue a la persona: al título de la vista o, al volver, al reclamo del que viene.
+    const origen = vista === "lista" && anterior && $(`abrir-${anterior.id}`);
+    if (origen) origen.focus();
+    else if (cambia || vista === "detalle" || vista === "factura") $(`vista-${vista}`).querySelector("h1")?.focus();
   });
 }
 
 // Trae de nuevo lo que se está viendo. Se usa al cambiar de vista, al volver a la pestaña, después de
-// cada cambio, siempre en la lista y, en el detalle, mientras se espera una sugerencia.
+// cada cambio, siempre en la lista y en los dashboards y, en el detalle, mientras se espera una sugerencia.
 async function actualizar() {
   clearTimeout(consulta);
   const mio = ++turno;
-  const { vista, id } = leerDireccion();
-  const ruta = vista === "detalle" ? `/api/reclamos/${id}` : rutaDeLaLista();
+  const direccion = leerDireccion();
+  const { vista } = direccion;
+  const [ruta, mostrar] = CONTENIDO[vista](direccion);
   try {
-    const [metricas, datos] = await Promise.all([pedir("GET", "/api/metricas"), pedir("GET", ruta)]);
+    const datos = await pedir("GET", ruta);
     if (mio !== turno) return;
-    mostrarDashboard(metricas);
-    if (vista === "lista") mostrarLista(datos);
-    if (vista === "detalle") mostrarDetalle(datos);
     $("falla").hidden = true;
+    mostrar(datos);
   } catch (error) {
     if (mio !== turno) return;
     escribir($("falla-texto"), error.message);
@@ -77,7 +111,7 @@ async function actualizar() {
     escribir($("cantidad"), "");
   }
   // Un reclamo nuevo puede no estar en la lista todavía, si hay un filtro de área: por eso se consulta siempre.
-  if (vista === "lista" || esperaSugerencia(abierto)) consulta = setTimeout(actualizar, CADA);
+  if (vista === "lista" || vista === "dashboards" || esperaSugerencia(abierto)) consulta = setTimeout(actualizar, CADA);
 }
 
 function esperaSugerencia(reclamo) {
@@ -91,82 +125,35 @@ function esperaSugerencia(reclamo) {
 
 const estaEnEspera = (reclamo) => triagesEnCurso.has(reclamo.id) || esperaSugerencia(reclamo);
 
-// 3. Dashboard
+// 3. Lista
 
-let grafica = null;
-const CHONTA = "#2a1610"; // Los colores de base.css: el lienzo de la gráfica no lee las variables del CSS.
+// Los filtros viven en la dirección: así una gráfica puede enlazar a su lista, y se puede guardar o compartir.
+const SELECTORES = ["estado", "area", "urgencia", "tipo"];
 
-function mostrarDashboard({ total, por_estado, por_area }) {
-  $("total").textContent = total;
-  $("pendientes").textContent = por_estado.Pendiente;
-  $("asignados").textContent = por_estado.Asignado;
-  $("atendidos").textContent = por_estado.Atendido;
-  $("descartados").textContent = por_estado.Descartado;
-
-  const areas = Object.keys(por_area);
-  const cantidades = Object.values(por_area);
-  grafica ??= crearGrafica(areas);
-  grafica.data.datasets[0].data = cantidades;
-  grafica.update();
-  $("grafica").setAttribute("aria-label", areas.map((area, i) => `${area}: ${cantidades[i]}`).join(", "));
+function ponerFiltros(filtros) {
+  for (const nombre of SELECTORES) $(`filtro-${nombre}`).value = filtros.get(nombre) ?? "";
+  // Estos solo llegan desde los dashboards, así que se dicen con palabras.
+  const otros = [];
+  if (filtros.get("tecnico")) otros.push(`Técnico: ${filtros.get("tecnico")}`);
+  const dia = filtros.get("fecha") && leerFecha(filtros.get("fecha"));
+  if (dia && !isNaN(dia)) otros.push(`Registrados el ${FECHA.format(dia)}`); // Si no es una fecha, lo dice la API.
+  if (filtros.get("dias")) otros.push(`Últimos ${filtros.get("dias")} días`);
+  if (filtros.get("cobertura")) otros.push(`Garantía: ${filtros.get("cobertura").toLowerCase()}`);
+  $("otros-filtros").textContent = otros.map((texto) => `${texto} · `).join("");
+  $("quitar-filtros").hidden = filtros.size === 0;
 }
 
-// Escribe la cantidad al final de cada barra: se lee de lejos y sin pasar el ratón.
-const cantidadEnLaBarra = {
-  id: "cantidadEnLaBarra",
-  afterDatasetsDraw(grafica) {
-    const { ctx } = grafica;
-    ctx.font = `700 16px ${Chart.defaults.font.family}`;
-    ctx.fillStyle = CHONTA;
-    ctx.textBaseline = "middle";
-    grafica.getDatasetMeta(0).data.forEach((barra, i) => {
-      ctx.fillText(grafica.data.datasets[0].data[i], barra.x + 8, barra.y);
-    });
-  },
-};
-
-function crearGrafica(areas) {
-  Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
-  return new Chart($("grafica"), {
-    type: "bar",
-    data: {
-      labels: areas,
-      datasets: [
-        {
-          label: "Reclamos",
-          data: [],
-          backgroundColor: areas.map((area) => (area === "Sin clasificar" ? "#b4946c" : "#6d3f26")),
-          barThickness: 18,
-        },
-      ],
-    },
-    options: {
-      indexAxis: "y",
-      animation: false,
-      maintainAspectRatio: false,
-      layout: { padding: { right: 36 } }, // Espacio para la cantidad de la barra más larga.
-      plugins: { legend: { display: false } },
-      scales: {
-        x: { display: false, beginAtZero: true, suggestedMax: 1 },
-        y: { grid: { display: false }, border: { display: false }, ticks: { color: CHONTA, font: { size: 16 } } },
-      },
-    },
-    plugins: [cantidadEnLaBarra],
-  });
-}
-
-// 4. Lista
-
-function rutaDeLaLista() {
-  const filtros = new URLSearchParams();
-  if ($("filtro-estado").value) filtros.set("estado", $("filtro-estado").value);
-  if ($("filtro-area").value) filtros.set("area", $("filtro-area").value);
-  return `/api/reclamos?${filtros}`;
+function filtrar() {
+  const filtros = new URLSearchParams(filtrosDeLaLista);
+  for (const nombre of SELECTORES) {
+    if ($(`filtro-${nombre}`).value) filtros.set(nombre, $(`filtro-${nombre}`).value);
+    else filtros.delete(nombre);
+  }
+  location.hash = `#/?${filtros}`; // El cambio de dirección actualiza la lista.
 }
 
 function mostrarLista(reclamos) {
   lista = reclamos;
-  const hayFiltros = Boolean($("filtro-estado").value || $("filtro-area").value);
 
   // Las filas se reemplazan solo si algo cambió: si se rehacen mientras alguien pulsa una, el clic se pierde.
   const filas = $("filas").cloneNode();
@@ -179,8 +166,7 @@ function mostrarLista(reclamos) {
 
   $("tabla").hidden = reclamos.length === 0;
   $("lista-vacia").hidden = reclamos.length > 0;
-  $("lista-vacia").textContent = hayFiltros ? "Ningún reclamo cumple estos filtros." : "Todavía no hay reclamos.";
-  $("quitar-filtros").hidden = !hayFiltros;
+  $("lista-vacia").textContent = filtrosDeLaLista ? "Ningún reclamo cumple estos filtros." : "Todavía no hay reclamos.";
   mostrarMensaje($("cantidad"), reclamos.length === 1 ? "1 reclamo" : `${reclamos.length} reclamos`);
 }
 
@@ -230,7 +216,7 @@ function crearOrigen(reclamo) {
   return crearAusente(estaEnEspera(reclamo) ? "En espera" : "Sin triage");
 }
 
-// 5. Detalle
+// 4. Detalle
 
 const FECHA_Y_HORA = new Intl.DateTimeFormat("es", {
   day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
@@ -247,7 +233,9 @@ function mostrarDetalle(reclamo) {
   $("descripcion").textContent = reclamo.descripcion;
   $("cedula").textContent = reclamo.cedula;
   $("factura").textContent = reclamo.factura;
-  $("producto").textContent = reclamo.producto;
+  $("factura").href = `#/factura/${reclamo.factura}`;
+  $("producto").textContent = `${reclamo.producto} · ${reclamo.tipo}`;
+  $("unidad-reclamada").textContent = `${reclamo.codigo} · ${reclamo.serie}`;
   $("fecha-compra").textContent = FECHA.format(leerFecha(reclamo.fecha_compra));
   $("creado").textContent = FECHA_Y_HORA.format(new Date(reclamo.created_at));
   $("actualizado").textContent = FECHA_Y_HORA.format(new Date(reclamo.updated_at));
@@ -480,7 +468,7 @@ function confirmar(titulo, texto, aceptar, { cita = "", peligro = false } = {}) 
   });
 }
 
-// 6. Eventos
+// 5. Eventos
 
 addEventListener("hashchange", cambiarVista);
 addEventListener("focus", actualizar); // Al volver a la pestaña: pudo haber cambios hechos en otra parte.
@@ -489,12 +477,10 @@ addEventListener("beforeunload", (evento) => {
 });
 
 $("reintentar").addEventListener("click", actualizar);
-$("filtro-estado").addEventListener("change", actualizar);
-$("filtro-area").addEventListener("change", actualizar);
+for (const nombre of SELECTORES) $(`filtro-${nombre}`).addEventListener("change", filtrar);
 $("quitar-filtros").addEventListener("click", () => {
-  $("filtro-estado").value = $("filtro-area").value = "";
+  location.hash = "#/";
   $("filtro-estado").focus();
-  actualizar();
 });
 
 $("ejecutar-triage").addEventListener("click", ejecutarTriage);
@@ -507,5 +493,12 @@ $("formulario-decision").addEventListener("submit", (evento) => {
 $("avanzar").addEventListener("click", () => guardarDecision(abierto.estado === "Pendiente" ? "Asignado" : "Atendido"));
 $("descartar").addEventListener("click", descartar);
 
-cambiarVista();
-document.fonts.ready.then(() => grafica?.update()); // La gráfica pudo dibujarse antes de que cargara la letra.
+// Los tipos de producto salen de la API. La primera vista los espera, porque la dirección puede traer uno.
+pedir("GET", "/api/plazos")
+  .then((plazos) => {
+    for (const tipo of Object.keys(plazos)) {
+      $("filtro-tipo").append(new Option(tipo));
+      $("unidad").content.querySelector("[data-campo=tipo]").append(new Option(tipo));
+    }
+  }, () => {})
+  .finally(cambiarVista);

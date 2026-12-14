@@ -63,7 +63,7 @@ def claude(monkeypatch):
     claude = ClaudeFalso()
     monkeypatch.setattr(triage, "consultar_claude", claude)
     monkeypatch.setattr(triage, "avisar_n8n", lambda reclamo_id: None)
-    # Vectores iguales: la búsqueda devuelve las 6 primeras secciones de la política, en su orden.
+    # Vectores iguales: la búsqueda devuelve las 7 primeras secciones de la política, en su orden.
     monkeypatch.setattr(politica, "calcular_embeddings", lambda textos: [[1.0] for _ in textos])
     for variable in ("ANTHROPIC_API_KEY", "N8N_WEBHOOK_URL"):
         monkeypatch.setenv(variable, "")
@@ -72,15 +72,20 @@ def claude(monkeypatch):
 
 @pytest.fixture
 def comprar(base_temporal):
-    """Agrega una compra y devuelve lo que escribiría el cliente para reclamarla."""
+    """Agrega la factura de un producto y devuelve lo que escribiría el cliente para reclamarlo."""
 
-    def agregar(fecha_compra, factura="FN-20000", cedula="8-000-2000", producto="Laptop N14"):
+    def agregar(fecha_compra, tipo="Celular", factura="FN-20000", cedula="8-000-2000", serie="SERIE-20000"):
         db.crear_tablas()
         con = sqlite3.connect(base_temporal)
         with con:
-            con.execute("INSERT INTO compras VALUES (?, ?, ?, ?)", (factura, cedula, producto, fecha_compra))
+            # Sin pasar por la app, para poder guardar también una fecha que ella rechazaría.
+            con.execute(
+                "INSERT INTO facturas VALUES (?, ?, 'Elena Pinto', ?, 'Albrook', 'Tarjeta')",
+                (factura, fecha_compra, cedula),
+            )
+            con.execute("INSERT INTO productos VALUES (?, ?, 'COD-1', 'Producto 1', ?, 10000)", (serie, factura, tipo))
         con.close()
-        return {"cedula": cedula, "factura": factura}
+        return {"cedula": cedula, "factura": factura, "serie": serie}
 
     return agregar
 

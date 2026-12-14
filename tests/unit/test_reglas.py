@@ -1,7 +1,7 @@
 """Reglas de negocio sin red ni base de datos."""
 
 import time
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 import pytest
 
@@ -27,7 +27,7 @@ def test_ahora_es_la_hora_local_con_zona(zona_est5):
     assert abs(momento - datetime.now().astimezone()) < timedelta(seconds=5)
 
 
-# Cédula y factura
+# Cédula, factura, serie y código
 
 
 @pytest.mark.parametrize(
@@ -58,11 +58,20 @@ def test_ca04_cedulas_con_formato_invalido(cedula):
         ("8-000-10 01, FN-10.482", "[cédula], [factura]"),
         ("También compré el de FN-10571.", "También compré el de [factura]."),  # Otra compra suya.
         ("modelo 104821, serie 18-000-1001", "modelo 104821, serie 18-000-1001"),  # Son otros números.
+        ("serie LN14-48207, o ln14 48207, o LN1448207", "serie [serie], o [serie], o [serie]"),
+        ("SNLN14-48207, S/NLN14-48207, LN14-48207no enciende", "SN[serie], S/N[serie], [serie]no enciende"),
+        ("mi LN14, LN14-482071 y 1LN14-48207", "mi LN14, LN14-482071 y 1LN14-48207"),  # El modelo solo, y otras series.
     ],
 )
 def test_ca45_tapa_la_identidad_escrita_de_otras_formas(texto, limpio):
-    reclamo = {"cedula": "8-000-1001", "factura": "FN-10482", "descripcion": texto, "recomendacion_ia": texto, "recomendacion_final": texto}
+    reclamo = {"cedula": "8-000-1001", "factura": "FN-10482", "serie": "LN14-48207", "descripcion": texto, "recomendacion_ia": texto, "recomendacion_final": texto}
     assert reglas.sin_identidad(reclamo) == {"descripcion": limpio, "recomendacion_ia": limpio, "recomendacion_final": limpio}
+
+
+def test_ca45_la_serie_no_impide_tapar_la_cedula():
+    texto = "cédula 8-000-1001 abierta"  # La serie empieza con el final de la cédula.
+    reclamo = {"cedula": "8-000-1001", "factura": "FN-10482", "serie": "1001-AB", "descripcion": texto, "recomendacion_ia": None, "recomendacion_final": None}
+    assert reglas.sin_identidad(reclamo)["descripcion"] == "cédula [cédula] abierta"
 
 
 def test_ca04_formato_de_factura():
@@ -70,6 +79,18 @@ def test_ca04_formato_de_factura():
     for texto in ("10482", "FN10482", "FN-1048", "FN-104821", "FA-10482"):
         with pytest.raises(ValueError, match="FN-10482"):
             reglas.validar_factura(texto)
+
+
+def test_ca04_formato_de_serie_y_codigo():
+    assert reglas.validar_serie("ln14-48207") == "LN14-48207"
+    assert reglas.validar_serie("A" * 24) == "A" * 24
+    for texto in ("LN14 48207", "-LN14-48207", "LN14-48207-", "LN14", "AB123", "A" * 25, "LÑ14-48207", "LN14-48207\n"):
+        with pytest.raises(ValueError, match="LN14-48207"):
+            reglas.validar_serie(texto)
+    assert (reglas.validar_codigo("lap-n14"), reglas.validar_codigo("K2")) == ("LAP-N14", "K2")
+    for texto in ("K", "LAP N14", "-K2", "K2-", "A" * 21):
+        with pytest.raises(ValueError, match="LAP-N14"):
+            reglas.validar_codigo(texto)
 
 
 # Vigencia (RN-14)
@@ -86,17 +107,73 @@ def test_ca04_formato_de_factura():
     ],
 )
 def test_vigencia(compra, creacion, vigente):
-    assert reglas.esta_vigente(compra, f"{creacion}T12:00:00.000000-05:00") is vigente
+    assert reglas.esta_vigente("Celular", compra, f"{creacion}T12:00:00.000000-05:00") is vigente
 
 
 def test_rn14_la_vigencia_usa_la_fecha_local_y_no_la_utc():
     # En UTC ya es 15 de diciembre, pero en el equipo sigue siendo el último día.
-    assert reglas.esta_vigente("2025-12-14", "2026-12-14T22:15:00.000000-05:00") is True
+    assert reglas.esta_vigente("Celular", "2025-12-14", "2026-12-14T22:15:00.000000-05:00") is True
 
 
-@pytest.mark.parametrize(("compra", "ultimo"), [("2026-03-10", "2027-03-10"), ("2024-02-29", "2025-02-28")])
-def test_rn14_ultimo_dia_cubierto(compra, ultimo):
-    assert reglas.ultimo_dia(compra).isoformat() == ultimo
+ULTIMO_DIA = {
+    "Electrodoméstico": "2029-08-31",
+    **dict.fromkeys(("Televisor", "Laptop", "Monitor"), "2028-08-31"),
+    **dict.fromkeys(("Celular", "Tableta", "Impresora", "Audio", "Equipo de red"), "2027-08-31"),
+    "Accesorio": "2027-02-28",  # Febrero no tiene día 31.
+}
+
+
+@pytest.mark.parametrize("tipo", reglas.get_args(reglas.Tipo))
+def test_ca47_cada_tipo_tiene_su_plazo(tipo):
+    ultimo = reglas.ultimo_dia(tipo, "2026-08-31")
+    assert ultimo.isoformat() == ULTIMO_DIA[tipo]
+    assert reglas.esta_vigente(tipo, "2026-08-31", f"{ultimo}T23:59:59-05:00")
+    assert not reglas.esta_vigente(tipo, "2026-08-31", f"{ultimo + timedelta(days=1)}T00:00:00-05:00")
+
+
+def test_rn35_un_mes_completo_puede_terminar_en_un_dia_menor():
+    assert reglas.meses_completos(date(2027, 1, 31), date(2027, 2, 28)) == 1  # Febrero no tiene día 31.
+    assert reglas.meses_completos(date(2027, 1, 31), date(2027, 2, 27)) == 0
+
+
+def test_rn14_los_plazos_caben_en_el_sombrero():
+    """Cada vuelta son 3 meses y hay 12."""
+    assert set(reglas.MESES_DE_GARANTIA) == set(reglas.get_args(reglas.Tipo))
+    assert all(meses % 3 == 0 and meses <= 36 for meses in reglas.MESES_DE_GARANTIA.values())
+
+
+@pytest.mark.parametrize(
+    ("tipo", "compra", "mes", "quedan", "dias", "vigente"),
+    [
+        pytest.param("Laptop", "2026-03-10", 10, (14, 25), 452, True, id="ca48-laptop"),
+        pytest.param("Accesorio", "2026-03-10", 6, (0, 0), 0, False, id="ca48-cargador"),
+        pytest.param("Celular", "2025-12-14", 12, (0, 0), 0, True, id="ca49-ultimo-dia"),
+        pytest.param("Celular", "2025-12-13", 12, (0, 0), 0, False, id="ca49-termino-ayer"),
+        pytest.param("Celular", "2025-12-15", 12, (0, 1), 1, True, id="rn35-queda-un-dia"),
+        pytest.param("Celular", "2026-12-14", 1, (12, 0), 365, True, id="rn35-comprado-hoy"),
+        pytest.param("Celular", "2026-11-15", 1, (11, 1), 336, True, id="rn35-el-mes-no-se-ha-cumplido"),
+        pytest.param("Celular", "2026-11-14", 2, (11, 0), 335, True, id="rn35-el-mes-se-cumple-hoy"),
+        pytest.param("Accesorio", "2026-08-31", 4, (2, 14), 76, True, id="rn14-fin-de-mes"),
+    ],
+)
+def test_rn35_cuanto_le_queda_a_la_garantia(tipo, compra, mes, quedan, dias, vigente):
+    garantia = reglas.garantia(tipo, compra)  # Hoy es 2026-12-14.
+    assert garantia == {
+        "meses": reglas.MESES_DE_GARANTIA[tipo],
+        "mes": mes,
+        "ultimo_dia": reglas.ultimo_dia(tipo, compra),
+        "vigente": vigente,
+        "quedan": {"meses": quedan[0], "dias": quedan[1]},
+        "dias_restantes": dias,
+    }
+
+
+@pytest.mark.parametrize(
+    ("precios", "subtotal", "itbms"),
+    [([49999, 49999], 99998, 7000), ([100], 100, 7), ([50], 50, 4), ([49], 49, 3), ([1], 1, 0), ([10, 20, 30], 60, 4)],
+)
+def test_rn37_totales(precios, subtotal, itbms):
+    assert reglas.totales(precios) == {"subtotal": subtotal, "itbms": itbms, "total": subtotal + itbms}
 
 
 # Estados: la tabla de "Actualizar" en specs/api.md

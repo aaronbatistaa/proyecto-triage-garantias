@@ -2,11 +2,23 @@
 
 Cómo se construye lo que piden [`business-rules.md`](business-rules.md) (`RN`) y [`acceptance-criteria.md`](acceptance-criteria.md) (`CA`). El contrato de cada endpoint está en [`api.md`](api.md) y la tabla en [`modelo_datos.md`](../docs/modelo_datos.md).
 
+## Vista general
+
+El plan con el que empezó el proyecto estaba solo en texto, en [`descripcion-inicial.md`](../docs/referencia/descripcion-inicial.md). Este diagrama lo representa y se dibujó el 2026-12-14, al terminar:
+
+![Arquitectura original: el portal envía el reclamo a n8n, que usa una IA local o gratuita, Skills y RAG](../docs/diagrama_arquitectura_original.png)
+
+Y esta es la arquitectura final, con lo que cambió:
+
+![Arquitectura final: la app Python hace el triage con la API de Claude, n8n es opcional y hay una página para el cliente](../docs/diagrama_arquitectura_final.png)
+
+Los dos diagramas siguientes son los detallados.
+
 ## Arquitectura inicial
 
 Fecha: 2026-12-14.
 
-Es el primer diagrama de arquitectura del proyecto, hecho antes de programar. No hubo uno anterior: la descripción que aprobó el profesor era solo texto.
+Es el primer diagrama técnico del proyecto, hecho por el Agente #2 antes de programar.
 
 ```mermaid
 flowchart LR
@@ -70,7 +82,7 @@ flowchart LR
             datos["Datos<br/>db.py"]
             reglas["Reglas y modo simulado<br/>reglas.py"]
         end
-        bd[("SQLite<br/>compras y reclamos")]
+        bd[("SQLite<br/>facturas, productos y reclamos")]
         docs["politicas_garantia.md"]
         skill["SKILL.md<br/>evaluador-garantias"]
         ollama["Ollama<br/>bge-m3"]
@@ -78,7 +90,7 @@ flowchart LR
     claude["API de Claude"]
 
     cliente --> publica
-    publica -->|"cédula, factura y falla"| api
+    publica -->|"plazo: cédula y factura<br/>reclamo: además serie y falla"| api
     persona --> web
     web -->|"HTTP JSON"| api
     api --> datos
@@ -87,7 +99,7 @@ flowchart LR
     n8n -->|"2. pide el triage"| api
     triage --> rag
     triage -->|"lee"| skill
-    triage -->|"descripción, vigencia y secciones"| claude
+    triage -->|"descripción, tipo, vigencia y secciones"| claude
     triage -->|"sugerencia, o nada si falló la IA"| datos
     datos -->|"aplica las reglas y simula"| reglas
     datos --> bd
@@ -107,7 +119,8 @@ El recorrido del triage es el previsto. Cambió esto:
 
 | Cambio | Motivo |
 |---|---|
-| Hay una página pública para el cliente y una tabla `compras` | El director lo pidió al probar la app: el cliente registra su propio reclamo y se identifica con cédula y factura, para que nadie reclame la compra de otra persona |
+| Hay una página pública para el cliente | El director lo pidió al probar la app: el cliente registra su propio reclamo y se identifica con cédula y factura, para que nadie reclame la compra de otra persona |
+| Hay tablas `facturas` y `productos`, y una sección para ingresarlas | También lo pidió: una factura lleva varios productos, y el número de serie demuestra que el reclamado es uno de ellos. La sección hace el papel del sistema de facturación, que en la empresa sería otro programa |
 | El servidor MCP importa de `main.py` la validación de textos y los mensajes de error | Así responde lo mismo que la API sin repetir código. Por eso su proceso también carga FastAPI, pero no abre ningún puerto |
 | El servidor MCP se inicia sin `.env` | `uv` falla si el archivo no existe, y el servidor debe funcionar sin él. De paso, no recibe la clave de Claude |
 | Reglas y datos aparecen separados, y el modo simulado está a la vista | Es más fiel al código: `db.py` arma la sugerencia simulada al guardar, con los valores que la persona tenga en ese momento |
@@ -119,22 +132,24 @@ Frente al plan de [`descripcion-inicial.md`](../docs/referencia/descripcion-inic
 
 ## Componentes
 
-La app son seis módulos de Python y dos páginas.
+La app son seis módulos de Python y dos páginas, más un script para llenar los dashboards.
 
 | Pieza | Responsabilidad | No hace |
 |---|---|---|
 | `app/main.py` | Define los endpoints, valida el formato de lo que entra, traduce los errores a códigos HTTP, lanza el triage en segundo plano y sirve las dos páginas | Reglas de negocio ni SQL |
-| `app/reglas.py` | Reglas sin red ni base de datos: listas de valores, formato de cédula y factura (RN-03), ocultarlas antes de salir hacia la IA o n8n (RN-32), vigencia (RN-14), transiciones (RN-10 a RN-13, RN-20) y modo simulado (RN-30). También da la hora actual con `ahora()` y define la excepción `FallaIA` | Leer ni guardar datos |
-| `app/db.py` | Crea las tablas, carga las compras ficticias y hace todas las lecturas y escrituras. Cada cambio lee la fila, aplica las reglas y guarda en una sola transacción. Calcula las métricas (RN-23, RN-24) | Llamar a servicios |
+| `app/reglas.py` | Reglas sin red ni base de datos: listas de valores, formato de cédula, factura, serie y código (RN-03), ocultarlos antes de salir hacia la IA o n8n (RN-32), plazo de cada tipo y lo que queda (RN-14, RN-35), totales de la factura (RN-37), transiciones (RN-10 a RN-13, RN-20) y modo simulado (RN-30). También da la hora actual con `ahora()` y define la excepción `FallaIA` | Leer ni guardar datos |
+| `app/db.py` | Crea las tablas, carga las facturas ficticias y hace todas las lecturas y escrituras. Cada cambio lee la fila, aplica las reglas y guarda en una sola transacción. Calcula las métricas (RN-23, RN-24, RN-34) | Llamar a servicios |
 | `app/politica.py` | Divide la política por secciones, pide los embeddings a Ollama y devuelve las secciones relevantes | Decidir la cobertura |
 | `app/triage.py` | Avisa a n8n, consulta a Claude, valida su respuesta, recurre al modo simulado y entrega el resultado a `db.py` | Calcular fechas ni cambiar el estado |
-| `app/mcp_server.py` | Expone las cuatro herramientas MCP sobre `db.py` y `politica.py`, con la validación y los mensajes de `main.py`. Responde sin la cédula ni la factura (RN-32) | Repetir reglas |
-| `app/static/` | La página pública con el formulario, y el portal: dashboard, lista con filtros y detalle | Decidir reglas; muestran lo que responde la API |
+| `app/mcp_server.py` | Expone las cuatro herramientas MCP sobre `db.py` y `politica.py`, con la validación y los mensajes de `main.py`. Responde sin la cédula, la factura ni la serie (RN-32) | Repetir reglas |
+| `app/ejemplo.py` | Llena una base vacía con reclamos ficticios de triage simulado, para ver los dashboards. Se ejecuta a mano | Llamar a servicios ni tocar una base con reclamos |
+| `app/static/` | La página pública, con la consulta del plazo y el reclamo, y el portal, con Reclamos, Dashboards y Facturas | Decidir reglas; muestran lo que responde la API |
 | `n8n/flujo-triage.json` | Recibe el aviso, pide el triage a la app y separa los casos de urgencia alta | Clasificar ni guardar datos |
 | `.claude/skills/evaluador-garantias/SKILL.md` | Instrucciones de evaluación para Claude. Es la única copia: la app la lee en cada triage | — |
 
-Tres detalles del portal:
+Cuatro detalles del portal:
 
+- Los filtros van en la dirección, como `/equipo#/?tipo=Laptop&dias=7`. Por eso una barra de una gráfica puede enlazar a su lista, y el botón Atrás funciona.
 - Muestra los textos de las personas y de la IA con `textContent`, nunca como HTML, porque son texto libre.
 - Al editar envía solo los campos que la persona cambió, porque enviar `area` o `urgencia` las marca como manuales (RN-07).
 - En la lista y en el detalle rotula `triage_origen` como "Origen del triage", no como origen del texto: una recomendación propuesta después por MCP no lo cambia (RN-19, RN-31).
@@ -151,11 +166,12 @@ Tres detalles del portal:
 │   ├── politica.py
 │   ├── triage.py
 │   ├── mcp_server.py
-│   ├── compras_ficticias.csv   Ventas inventadas para la demo
+│   ├── ejemplo.py
+│   ├── facturas_ficticias.json Ventas inventadas para la demo
 │   └── static/
 │       ├── base.css            Colores, letra, botones y campos comunes
 │       ├── index.html          Página pública, con landing.css y landing.js
-│       ├── equipo.html         Portal, con equipo.css y equipo.js
+│       ├── equipo.html         Portal: equipo.css, equipo.js (Reclamos), dashboards.js y facturas.js
 │       ├── comun.js            Pedidos, fechas y errores de campo comunes
 │       ├── cinta.svg, icono.svg
 │       ├── letras/             Besley y Hanken Grotesk, con sus licencias
@@ -187,6 +203,7 @@ Tres detalles del portal:
 │   ├── prueba_claude.md        Prueba con Claude real
 │   ├── cobertura_criterios.md  Qué prueba comprueba cada criterio
 │   ├── capturas/               Imágenes de la página
+│   ├── diagrama_arquitectura_original.png y _final.png
 │   └── referencia/             Enunciado y descripción inicial
 └── specs/
     ├── outcome.md
@@ -238,7 +255,7 @@ sequenceDiagram
 
 ### Al crear
 
-1. La página pública envía `POST /api/reclamos`. La app valida el formato, busca la compra con esa cédula y esa factura, guarda el reclamo como `Pendiente` y responde 201 con lo que le interesa al cliente (RN-01 a RN-03, RN-09, RN-25, RN-33).
+1. La página pública envía `POST /api/reclamos`. La app valida el formato, busca el producto con esa cédula, esa factura y esa serie, guarda el reclamo como `Pendiente` y responde 201 con lo que le interesa al cliente (RN-01 a RN-03, RN-09, RN-25, RN-33).
 2. Después de responder, FastAPI ejecuta la tarea en segundo plano con `BackgroundTasks`.
 3. Si `N8N_WEBHOOK_URL` tiene valor, la app avisa a n8n y espera hasta 60 segundos (RN-26). n8n llama a `POST /api/reclamos/{id}/triage` y, con el resultado, separa los casos de urgencia `Alta`.
 4. La app vuelve a leer el reclamo. Si `triage_origen` sigue nulo y el reclamo no está en un estado final, ejecuta el triage directamente. No le importa por qué falló n8n ni qué respondió: lo que cuenta es si la sugerencia está guardada.
@@ -249,9 +266,9 @@ sequenceDiagram
 Es una sola función, `triage.ejecutar_triage(id)`. La usan n8n, el respaldo directo y el botón de la página, todos con el mismo resultado.
 
 1. Lee el reclamo. Si no existe o está en un estado final, lo rechaza (RN-22, RN-28).
-2. Calcula la vigencia con `fecha_compra` y la fecha local de `created_at` (RN-14).
+2. Calcula la vigencia con el tipo de producto, `fecha_compra` y la fecha local de `created_at` (RN-14).
 3. `politica.py` busca las secciones relevantes (ver [Búsqueda en la política](#búsqueda-en-la-política)).
-4. Llama a Claude con `SKILL.md` como instrucciones y con la descripción, la vigencia y las secciones como datos. Pide la salida en JSON con el esquema de [`api.md`](api.md#respuesta-de-claude).
+4. Llama a Claude con `SKILL.md` como instrucciones y con la descripción, el tipo, la vigencia y las secciones como datos. Pide la salida en JSON con el esquema de [`api.md`](api.md#respuesta-de-claude).
 5. Valida la respuesta, incluida la cita contra las secciones enviadas (RN-27), y calcula `aplica_garantia` en código (RN-16).
 6. Si los pasos 3 a 5 lanzan `FallaIA`, anota el motivo en el log y marca el resultado como simulado (RN-29). Cualquier otro error no se captura aquí (ver [Cuando algo falla](#cuando-algo-falla)).
 7. Guarda en una transacción que **vuelve a leer la fila**. En ese momento comprueba que el reclamo no esté en un estado final (RN-28), respeta los valores manuales (RN-07) y, si el resultado es simulado y ya hay una sugerencia de Claude, conserva la anterior (RN-28). Si no la hay, arma aquí la sugerencia simulada (RN-30, RN-31).
@@ -264,10 +281,10 @@ La sugerencia simulada se arma dentro de esa misma transacción, con la fila rec
 
 1. El documento se divide por sus títulos `##`: hoy son 11 secciones.
 2. Ollama convierte en vectores la descripción y cada sección completa, con su título, usando `bge-m3`.
-3. Se eligen las 6 secciones más parecidas a la descripción, por similitud coseno.
-4. Si el producto no está vigente, el triage añade "Plazo de la garantía" cuando no está entre las 6. La descripción del problema casi nunca habla del plazo, y sin esa sección Claude no podría citarla.
+3. Se eligen las 7 secciones más parecidas a la descripción, por similitud coseno.
+4. Si el producto no está vigente, el triage añade "Plazo de la garantía" cuando no está entre las 7. La descripción del problema casi nunca habla del plazo, y sin esa sección Claude no podría citarla.
 
-Claude solo puede citar una de las secciones que recibió (RN-27). La elección del modelo y de las 6 secciones se midió con 36 frases: ver [`evaluacion_rag.md`](../docs/evaluacion_rag.md).
+Claude solo puede citar una de las secciones que recibió (RN-27). La elección del modelo y de las 7 secciones se midió con 36 frases: ver [`evaluacion_rag.md`](../docs/evaluacion_rag.md).
 
 ## Cuando algo falla
 
@@ -361,9 +378,12 @@ Los tres se pueden apagar o cortar a mitad de un pedido. El servidor MCP de esto
 
 | Decisión | Alternativa descartada | Motivo |
 |---|---|---|
-| Seis módulos en una carpeta | Capas de servicios, repositorios y modelos | Para dos tablas y siete endpoints, las capas solo añaden archivos que explicar |
-| Cédula y factura, comprobadas contra las compras | Pedir solo la cédula | Cualquiera puede escribir la cédula de otra persona. Con la factura hace falta además un dato que tiene quien compró, y el producto y la fecha ya no se pueden inventar |
-| El error no dice si falló la cédula o la factura | Un mensaje para cada caso | Serviría para averiguar quién compró |
+| Seis módulos en una carpeta | Capas de servicios, repositorios y modelos | Para tres tablas y once endpoints, las capas solo añaden archivos que explicar |
+| Cédula, factura y serie, comprobadas contra las facturas | Pedir solo la cédula | Cualquiera puede escribir la cédula de otra persona. Con la factura hace falta además un dato que tiene quien compró, y el producto y la fecha ya no se pueden inventar. La serie demuestra que el producto es el que se vendió, y no otro igual |
+| El error no dice si falló la cédula o la factura | Un mensaje para cada caso | Serviría para averiguar quién compró. Si las dos coinciden, sí dice que falló la serie: quien escribe ya tiene la factura |
+| Una fila por unidad, con la serie como clave | Una columna de cantidad | Dos televisores iguales tienen series distintas, y cada reclamo es de uno |
+| El plazo de cada tipo está en el código y en la política | Que Claude lea el plazo y calcule | Las fechas se calculan igual siempre y se pueden probar. Una prueba comprueba que los dos digan los mismos meses |
+| Dinero en centavos enteros | Decimales de coma flotante | 0.1 + 0.2 no da 0.3; con centavos, el total siempre cuadra |
 | Una función de triage para n8n, respaldo y botón | Lógica dentro de n8n | En Python se prueba y hay un solo comportamiento |
 | La app decide el respaldo leyendo `triage_origen` | Confiar en la respuesta de n8n | n8n puede responder bien sin haber hecho el triage (CA-37) |
 | `BackgroundTasks` de FastAPI | Celery, Redis o una cola propia | No añade procesos. El costo es que un triage interrumpido no se retoma solo; se repite con el botón |
@@ -377,7 +397,7 @@ Los tres se pueden apagar o cortar a mitad de un pedido. El servidor MCP de esto
 | `bge-m3` como modelo de embeddings | `nomic-embed-text`, el elegido al principio; `embeddinggemma` | Es multilingüe y acertó más con una búsqueda más simple. `embeddinggemma` no cargó en Ollama 0.40.19. El costo es una descarga de 1,2 GB en vez de 274 MB ([medición](../docs/evaluacion_rag.md)) |
 | Comparar por sección completa | Comparar por oración, con dos secciones fijas | Era más difícil de explicar y solo hacía falta para compensar a `nomic-embed-text` |
 | Una excepción propia, `FallaIA` | Capturar cualquier error y pasar al modo simulado | Un error de programación quedaría oculto detrás de una sugerencia simulada |
-| Claude recibe las 6 secciones más parecidas | Enviar la política completa | La política actual cabría entera, pero la constitución pide RAG y así funciona igual si el documento crece |
+| Claude recibe las 7 secciones más parecidas | Enviar la política completa | La política actual cabría entera, pero la constitución pide RAG y así funciona igual si el documento crece |
 | Calcular los embeddings en cada triage | Guardarlos en caché o en una base vectorial | Son 12 textos cortos y Ollama tarda unos 0,2 s, o menos de 1 s si debe cargar el modelo; sin caché no hay nada que invalidar si cambia la política |
 | El servidor MCP usa `db.py` directamente | Que llame a la API HTTP | Funciona con la app cerrada y aplica las mismas reglas |
 | Esfuerzo `low` en la llamada a Claude | El valor por defecto del modelo, `medium` | Es una clasificación corta y debe terminar en menos de 40 s. Se revisa si CA-35 no se cumple |

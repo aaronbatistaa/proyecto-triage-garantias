@@ -15,6 +15,7 @@ RAIZ = Path(__file__).parents[2]
 VALIDO = {
     "cedula": "8-000-1001",
     "factura": "FN-10482",
+    "serie": "LN14-48207",
     "descripcion": "La pantalla parpadea",
 }
 
@@ -26,7 +27,7 @@ def crear(area=None, **cambios):
 
 def visto(reclamo):
     """CA-45: lo que el asistente recibe de un reclamo."""
-    return {campo: valor for campo, valor in reclamo.items() if campo not in ("cedula", "factura")}
+    return {campo: valor for campo, valor in reclamo.items() if campo not in ("cedula", "factura", "serie")}
 
 DE_CLAUDE = {
     "area": "Hardware",
@@ -75,11 +76,11 @@ def test_buscar_politica_devuelve_las_secciones_con_su_similitud(monkeypatch):
 
     monkeypatch.setattr(politica, "calcular_embeddings", vectores)
     secciones = datos(usar("buscar_politica", consulta="  Se mojó y no enciende "))
-    assert len(secciones) == 6
+    assert len(secciones) == 7
     assert list(secciones[0]) == ["seccion", "texto", "similitud"]
     assert secciones[0]["seccion"] == "Exclusión por líquidos y humedad"
     assert secciones[0]["texto"].startswith("La garantía no cubre daños causados por líquidos")
-    assert [seccion["similitud"] for seccion in secciones] == [1, 0, 0, 0, 0, 0]
+    assert [seccion["similitud"] for seccion in secciones] == [1, 0, 0, 0, 0, 0, 0]
 
 
 def test_buscar_politica_sin_ollama_informa_el_motivo(monkeypatch):
@@ -115,11 +116,11 @@ def test_obtener_reclamo_devuelve_todos_sus_campos_menos_la_identidad():
     reclamo = db.guardar_triage(1, True, DE_CLAUDE)
     recibido = datos(usar("obtener_reclamo", id=1))
     assert recibido == visto(reclamo)
-    assert len(recibido) == 17
+    assert len(recibido) == 19
 
 
-def test_ca45_ninguna_herramienta_muestra_la_cedula_ni_la_factura():
-    crear(descripcion="Soy 8-000-1001, factura fn 10482: la pantalla parpadea")
+def test_ca45_ninguna_herramienta_muestra_la_cedula_la_factura_ni_la_serie():
+    crear(descripcion="Soy 8-000-1001, factura fn 10482, serie ln14 48207: la pantalla parpadea")
     for resultado in (
         usar("listar_reclamos"),
         usar("obtener_reclamo", id=1),
@@ -127,8 +128,8 @@ def test_ca45_ninguna_herramienta_muestra_la_cedula_ni_la_factura():
     ):
         assert "Laptop N14" in str(datos(resultado))
         # El resultado completo: el SDK repite los datos como texto, además del contenido estructurado.
-        assert "Soy [cédula], factura [factura]: la pantalla parpadea" in str(resultado)
-        assert "1001" not in str(resultado) and "10482" not in str(resultado)
+        assert "Soy [cédula], factura [factura], serie [serie]: la pantalla parpadea" in str(resultado)
+        assert not any(dato in str(resultado) for dato in ("1001", "10482", "48207"))
 
 
 # proponer_recomendacion

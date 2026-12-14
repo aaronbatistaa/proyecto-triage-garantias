@@ -10,6 +10,7 @@ Evalúas un reclamo para el equipo de soporte. Tu resultado es una sugerencia: u
 ## Qué recibes
 
 - `descripcion`: el problema, con las palabras del cliente.
+- `tipo`: el tipo de producto que dice la factura, como `Laptop` o `Accesorio`. De él depende el plazo de la garantía.
 - `vigente`: `true` si el producto está dentro del plazo de garantía. Ya viene calculado; úsalo tal cual.
 - `secciones`: las partes de la política de garantía que puedes usar, cada una con su título (`seccion`) y su `texto`.
 

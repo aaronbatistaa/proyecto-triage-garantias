@@ -49,19 +49,19 @@ servidor = Servidor(
 
 @servidor.tool()
 def buscar_politica(consulta: Texto) -> list[dict[str, Any]]:
-    """Busca en la política de garantía las 6 secciones más parecidas a la consulta, de mayor a menor similitud."""
+    """Busca en la política de garantía las 7 secciones más parecidas a la consulta, de mayor a menor similitud."""
     return politica.buscar(consulta)
 
 
 @servidor.tool()
-def listar_reclamos(estado: reglas.Estado | None = None, area: reglas.Area | None = None) -> list[dict[str, Any]]:
+def listar_reclamos(estado: reglas.Estado | None = None, area: reglas.FiltroArea | None = None) -> list[dict[str, Any]]:
     """Lista los reclamos, del más reciente al más antiguo. Se puede filtrar por estado, por área o por ambos."""
     return [reglas.sin_identidad(reclamo) for reclamo in db.listar(estado, area)]
 
 
 @servidor.tool()
 def obtener_reclamo(id: int) -> dict[str, Any]:
-    """Muestra los datos de un reclamo, sin la cédula ni la factura de la persona."""
+    """Muestra los datos de un reclamo, sin la cédula, la factura ni el número de serie."""
     return reglas.sin_identidad(db.obtener(id))
 
 

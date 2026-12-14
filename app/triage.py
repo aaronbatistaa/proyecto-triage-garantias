@@ -47,9 +47,9 @@ def ejecutar_triage(reclamo_id: int) -> dict:
     """El mismo triage para n8n, el respaldo directo y el botón. Devuelve el reclamo y un aviso o None."""
     reclamo = db.obtener(reclamo_id)
     reglas.comprobar_que_admite_cambios(reclamo)
-    vigente = reglas.esta_vigente(reclamo["fecha_compra"], reclamo["created_at"])
+    vigente = reglas.esta_vigente(reclamo["tipo"], reclamo["fecha_compra"], reclamo["created_at"])
     try:
-        sugerencia = _pedir_sugerencia(reglas.sin_identidad(reclamo)["descripcion"], vigente)
+        sugerencia = _pedir_sugerencia(reglas.sin_identidad(reclamo)["descripcion"], reclamo["tipo"], vigente)
     except reglas.FallaIA as falla:  # Solo esta: un error de programación no debe parecer un triage simulado.
         registro.warning("Reclamo %s: triage sin Claude. %s", reclamo_id, falla)
         sugerencia = None
@@ -59,7 +59,7 @@ def ejecutar_triage(reclamo_id: int) -> dict:
     return {"reclamo": reclamo, "aviso": AVISO_CONSERVADA if conservada else None}
 
 
-def _pedir_sugerencia(descripcion: str, vigente: bool) -> dict:
+def _pedir_sugerencia(descripcion: str, tipo: str, vigente: bool) -> dict:
     """Busca las secciones, consulta a Claude y devuelve los campos que se guardan. Lanza FallaIA si no se puede."""
     # Claude recibe el título y el texto; la similitud solo sirve para elegir las secciones.
     secciones = [{"seccion": s["seccion"], "texto": s["texto"]} for s in politica.buscar(descripcion)]
@@ -70,7 +70,7 @@ def _pedir_sugerencia(descripcion: str, vigente: bool) -> dict:
         titulos.append(PLAZO)
 
     instrucciones = SKILL.read_text(encoding="utf-8")
-    mensaje = {"descripcion": descripcion, "vigente": vigente, "secciones": secciones}
+    mensaje = {"descripcion": descripcion, "tipo": tipo, "vigente": vigente, "secciones": secciones}
     respuesta = _validar(consultar_claude(instrucciones, mensaje), titulos)
     return {
         "area": respuesta.area,

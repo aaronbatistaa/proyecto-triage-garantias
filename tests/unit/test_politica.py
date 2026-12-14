@@ -1,5 +1,7 @@
 """Búsqueda en la política, con Ollama sustituido."""
 
+import re
+
 import httpx2
 import pytest
 
@@ -13,12 +15,23 @@ def test_la_politica_se_divide_en_sus_11_secciones():
     secciones = politica.leer_secciones()
     assert len(secciones) == 11
     assert secciones[0]["seccion"] == "Plazo de la garantía"
-    assert secciones[0]["texto"].startswith("La garantía de Electrónica Narval dura 12 meses")
+    assert secciones[0]["texto"].startswith("La duración de la garantía depende del tipo de producto")
     assert secciones[-1]["seccion"] == "Facturación"
     assert not any("##" in seccion["texto"] for seccion in secciones)
 
 
-def test_buscar_devuelve_las_6_secciones_mas_parecidas_en_orden(monkeypatch):
+def test_rn14_la_politica_dice_los_mismos_plazos_que_el_codigo():
+    """Claude lee la política y la app usa reglas.MESES_DE_GARANTIA: los dos deben coincidir."""
+    plazos = {}
+    for linea in politica.leer_secciones()[0]["texto"].splitlines():
+        if encontrado := re.fullmatch(r"- (.+): (\d+) meses\.", linea):
+            nombres = encontrado[1].split(" comprado por separado")[0]
+            for nombre in re.split(", | y ", nombres):
+                plazos[nombre[0].upper() + nombre[1:]] = int(encontrado[2])
+    assert plazos == reglas.MESES_DE_GARANTIA
+
+
+def test_buscar_devuelve_las_7_secciones_mas_parecidas_en_orden(monkeypatch):
     parecido = {
         "Facturación": [1, 0],
         "Software y configuración": [9, 1],  # Vector largo: cuenta la dirección, no el tamaño.
@@ -26,6 +39,7 @@ def test_buscar_devuelve_las_6_secciones_mas_parecidas_en_orden(monkeypatch):
         "Accesorios y baterías": [1, 2],
         "Comprobante de compra": [1, 3],
         "Plazo de la garantía": [1, 9],
+        "Exclusión por golpes y caídas": [0, 1],
     }
 
     def vectores(textos):
@@ -37,7 +51,7 @@ def test_buscar_devuelve_las_6_secciones_mas_parecidas_en_orden(monkeypatch):
     assert [seccion["seccion"] for seccion in encontradas] == list(parecido)
     assert encontradas[0]["texto"].startswith("Los cobros duplicados")
     # La similitud coseno va de 1 (misma dirección) a -1 y se redondea a dos decimales.
-    assert [seccion["similitud"] for seccion in encontradas] == [1.0, 0.99, 0.71, 0.45, 0.32, 0.11]
+    assert [seccion["similitud"] for seccion in encontradas] == [1.0, 0.99, 0.71, 0.45, 0.32, 0.11, 0.0]
 
 
 def responder(monkeypatch, respuesta):
