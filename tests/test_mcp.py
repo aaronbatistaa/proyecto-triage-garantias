@@ -152,6 +152,8 @@ def test_ca19_no_se_propone_en_un_estado_final(final):
         ("proponer_recomendacion", {}, "id: es obligatorio; texto: es obligatorio"),
         ("obtener_reclamo", {"id": 999}, "No existe el reclamo 999"),
         ("proponer_recomendacion", {"id": 999, "texto": "Reparar"}, "No existe el reclamo 999"),
+        ("proponer_recomendacion", {"id": 1, "texto": "Reparar", "estado": "Atendido"}, "estado: no se puede indicar"),
+        ("listar_reclamos", {"urgencia": "Alta"}, "urgencia: no se puede indicar"),
     ],
 )
 def test_los_errores_explican_el_motivo(herramienta, argumentos, texto):

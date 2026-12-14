@@ -18,6 +18,10 @@ class Servidor(MCPServer):
     """Da los errores con los mismos textos que la API. El SDK los daría en inglés o sin el motivo."""
 
     async def call_tool(self, name, arguments, context=None):
+        # El SDK ignora los argumentos que no existen: el asistente creería que se aplicaron.
+        campos = {h.name: h.input_schema["properties"] for h in await self.list_tools()}.get(name, arguments)
+        if sobran := [campo for campo in arguments if campo not in campos]:
+            raise ToolError("; ".join(describir({"type": "extra_forbidden", "loc": ("body", c)}) for c in sobran))
         try:
             return await super().call_tool(name, arguments, context)
         except ToolError as error:
