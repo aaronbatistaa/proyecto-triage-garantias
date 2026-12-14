@@ -335,12 +335,12 @@ def test_ca54_el_periodo_llega_a_las_metricas(api):
 
 @pytest.mark.parametrize(
     "filtro",
-    [{"tecnico": "Luis Gómez"}, {"fecha": "2026-12-14"}, {"tipo": "Laptop"}, {"urgencia": "Baja"}, {"area": "Software"}],
+    [{"tecnico": "Luis Gómez"}, {"fecha": "2026-12-14"}, {"dias": "7", "area": "Software"}, {"tipo": "Laptop"}, {"urgencia": "Baja"}, {"area": "Software"}],
 )
 def test_ca55_los_filtros_llegan_a_la_lista(api, asignado, filtro):
     api.patch("/api/reclamos/1", json={"area": "Software", "urgencia": "Baja"})
     assert len(api.get("/api/reclamos", params=filtro).json()) == 1
-    otro = {campo: {"fecha": "2026-12-13", "tipo": "Audio"}.get(campo, "Sin clasificar") for campo in filtro}
+    otro = {campo: {"fecha": "2026-12-13", "tipo": "Audio", "dias": "7"}.get(campo, "Sin clasificar") for campo in filtro}
     assert api.get("/api/reclamos", params=otro).json() == []
 
 

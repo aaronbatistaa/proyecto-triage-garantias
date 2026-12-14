@@ -88,7 +88,7 @@ No se aceptan otros tipos. El último día es el mismo día del mes en que se cu
 
 **RN-20. Descartar.** Un reclamo `Pendiente` o `Asignado` puede pasar a `Descartado`. Es un borrado lógico: la fila y sus datos se conservan, se puede consultar y cuenta en las métricas. No existe el borrado físico.
 
-**RN-21. Listar y filtrar.** La lista incluye los reclamos de todos los estados. Se puede filtrar por estado, área, urgencia, tipo de producto, técnico y día de registro; con varios filtros, se muestran los que cumplen todos. `Sin clasificar` filtra los que no tienen área o urgencia. El detalle muestra todos los campos.
+**RN-21. Listar y filtrar.** La lista incluye los reclamos de todos los estados. Se puede filtrar por estado, área, urgencia, tipo de producto, técnico, día de registro y últimos 7, 30 o 90 días, como en RN-23; con varios filtros, se muestran los que cumplen todos. `Sin clasificar` filtra los que no tienen área o urgencia. El detalle muestra todos los campos.
 
 **RN-22. Reclamo inexistente.** Consultar, editar, descartar o hacer triage de un `id` que no existe devuelve "no encontrado" y no crea nada.
 

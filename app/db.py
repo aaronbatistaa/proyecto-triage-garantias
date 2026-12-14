@@ -279,7 +279,12 @@ def crear(cedula: str, factura: str, serie: str, descripcion: str) -> dict:
         return _leer(con, cursor.lastrowid)
 
 
-def listar(estado=None, area=None, urgencia=None, tipo=None, tecnico=None, fecha=None) -> list[dict]:
+def _primer_dia(dias: int | None) -> str | None:
+    """RN-23: los últimos 7 días son hoy y los 6 anteriores."""
+    return (reglas.ahora().date() - timedelta(days=dias - 1)).isoformat() if dias else None
+
+
+def listar(estado=None, area=None, urgencia=None, tipo=None, tecnico=None, fecha=None, dias=None) -> list[dict]:
     """RN-21: un filtro nulo no filtra. El id más alto es el reclamo más reciente."""
     with _conexion() as con:
         filas = con.execute(
@@ -291,11 +296,12 @@ def listar(estado=None, area=None, urgencia=None, tipo=None, tecnico=None, fecha
               AND (:tipo IS NULL OR tipo = :tipo)
               AND (:tecnico IS NULL OR asignado_a = :tecnico)
               AND (:fecha IS NULL OR substr(created_at, 1, 10) = :fecha)
+              AND (:inicio IS NULL OR substr(created_at, 1, 10) >= :inicio)
             ORDER BY id DESC
             """,
             {
                 "estado": estado, "area": area, "urgencia": urgencia, "tipo": tipo, "tecnico": tecnico,
-                "fecha": fecha, "sin": reglas.SIN_CLASIFICAR,
+                "fecha": fecha, "inicio": _primer_dia(dias), "sin": reglas.SIN_CLASIFICAR,
             },  # fmt: skip
         )
         return [dict(fila) for fila in filas]
@@ -351,8 +357,7 @@ def guardar_triage(id: int, vigente: bool, sugerencia: dict | None) -> dict:
 
 def metricas(dias: int | None = None) -> dict:
     """RN-23, RN-24 y RN-34. Con `dias`, solo los reclamos registrados en ese periodo, contando hoy."""
-    hoy = reglas.ahora().date()
-    inicio = hoy - timedelta(days=dias - 1) if dias else None
+    primer_dia = _primer_dia(dias)
     with _conexion() as con:
         # Una sola consulta, para que todos los desgloses cuenten los mismos datos.
         filas = con.execute(
@@ -362,12 +367,13 @@ def metricas(dias: int | None = None) -> dict:
             FROM reclamos
             WHERE :inicio IS NULL OR substr(created_at, 1, 10) >= :inicio
             """,
-            {"inicio": inicio and inicio.isoformat()},
+            {"inicio": primer_dia},
         ).fetchall()
 
-    if inicio is None:
-        primero = min((date.fromisoformat(fila["fecha"]) for fila in filas), default=hoy)
-        inicio = min(primero, hoy - timedelta(days=13))
+    hoy = reglas.ahora().date()
+    # Sin límite, desde el reclamo más antiguo y al menos 14 días.
+    primer_dia = primer_dia or min([_primer_dia(14), *(fila["fecha"] for fila in filas)])
+    inicio = date.fromisoformat(primer_dia)
 
     # Todas las claves aparecen, aunque valgan 0.
     por_estado = dict.fromkeys(reglas.ESTADOS, 0)

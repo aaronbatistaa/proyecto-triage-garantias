@@ -508,6 +508,8 @@ def test_rn34_el_tecnico_con_mas_reclamos_va_primero():
         ({"urgencia": "Sin clasificar"}, [2, 1]),
         ({"area": "Sin clasificar"}, [2, 1]),
         ({"area": "Hardware"}, [3]),
+        ({"dias": 7}, [3, 2]),
+        ({"dias": 30, "tipo": "Accesorio"}, [1]),
         ({"urgencia": "Sin clasificar", "fecha": "2026-11-20"}, [1]),
     ],
 )

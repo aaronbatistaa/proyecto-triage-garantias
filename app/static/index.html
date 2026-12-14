@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Reclama tu garantía · Electrónica Narval</title>
-  <meta name="description" content="Registra tu reclamo de garantía con tu cédula y tu número de factura.">
+  <title>Tu garantía · Electrónica Narval</title>
+  <meta name="description" content="Descubre cuánto le queda a la garantía de tu producto y registra tu reclamo.">
   <meta name="theme-color" content="#dfcbaa">
   <link rel="icon" href="/static/icono.svg">
   <link rel="preload" href="/static/letras/besley.woff2" as="font" type="font/woff2" crossorigin>
@@ -15,11 +15,17 @@
 </head>
 <body>
 
+<header class="ancho-pagina">
+  <a class="marca" href="#inicio">Electrónica Narval</a>
+  <a href="#reclamo">Registrar un reclamo</a>
+</header>
+
 <main>
-  <!-- La copa es el centro del sombrero. Al registrar el reclamo, landing.js le pone la clase "lejos":
-       la vista se aleja y se ve el sombrero entero, con una vuelta por cada mes de garantía. -->
-  <section class="copa" id="copa" aria-label="Registrar un reclamo">
-    <svg class="sombrero" id="sombrero" viewBox="-1130 -1130 2260 2260" aria-hidden="true">
+  <!-- El sombrero acompaña a las dos primeras secciones. Cada vuelta son 3 meses: landing.js teje tantas como
+       dure la garantía y marca la que está en curso. -->
+  <div class="escena ancho-pagina">
+    <div class="lugar-sombrero">
+      <svg class="sombrero" id="sombrero" viewBox="-1140 -1140 2280 2280" aria-hidden="true">
       <g class="vuelta"><circle class="fondo" r="418" stroke-width="34"/><circle class="chonta" r="418" stroke-width="26"/></g>
       <g class="vuelta"><circle class="fondo" r="462" stroke-width="40"/><circle class="chonta" r="462" stroke-width="40" pathLength="15200" stroke-dasharray="53 47" stroke-dashoffset="76"/></g>
       <g class="vuelta"><circle class="fondo" r="528.5" stroke-width="71"/><circle class="cacao" r="500" stroke-width="14"/><circle class="chonta" r="540" stroke-width="48" pathLength="7200" stroke-dasharray="54 46" stroke-dashoffset="77"/></g>
@@ -32,49 +38,45 @@
       <g class="vuelta"><circle class="fondo" r="965" stroke-width="64"/><circle class="cacao" r="940" stroke-width="14"/><circle class="chonta" r="976" stroke-width="42" pathLength="12000" stroke-dasharray="60 40" stroke-dashoffset="80"/></g>
       <g class="vuelta"><circle class="fondo" r="1046" stroke-width="81"/><circle class="cacao" r="1014" stroke-width="17" pathLength="8400" stroke-dasharray="40 60" stroke-dashoffset="70"/><circle class="cacao" r="1030" stroke-width="17" pathLength="8400" stroke-dasharray="40 60" stroke-dashoffset="50"/><circle class="cacao" r="1046" stroke-width="17" pathLength="8400" stroke-dasharray="40 60" stroke-dashoffset="30"/><circle class="cacao" r="1062" stroke-width="17" pathLength="8400" stroke-dasharray="40 60" stroke-dashoffset="50"/><circle class="cacao" r="1078" stroke-width="17" pathLength="8400" stroke-dasharray="40 60" stroke-dashoffset="70"/></g>
       <g class="vuelta"><circle class="fondo" r="1112" stroke-width="38"/><circle class="chonta" r="1112" stroke-width="30"/></g>
-      <g class="regla">
-        <rect x="398" y="-27" width="744" height="54"/>
-        <text x="418" y="14">1</text><text x="462" y="14">2</text><text x="528" y="14">3</text><text x="612" y="14">4</text><text x="668" y="14">5</text><text x="717" y="14">6</text><text x="794" y="14">7</text><text x="850" y="14">8</text><text x="896" y="14">9</text><text x="965" y="14">10</text><text x="1046" y="14">11</text><text x="1112" y="14">12</text>
-      </g>
-      <g class="mes">
-        <text y="-168" id="mes-antes"></text>
-        <text y="118" id="mes-numero"></text>
-        <text y="262" id="mes-despues"></text>
-      </g>
-    </svg>
+        <g class="regla"><g><rect x="566" y="-34" width="92" height="68"/><text x="612" y="21">12</text></g><g><rect x="804" y="-34" width="92" height="68"/><text x="850" y="21">24</text></g><g><rect x="1048" y="-34" width="92" height="68"/><text x="1094" y="21">36</text></g></g>
+        <g class="centro"><text y="-168"></text><text y="118"></text><text y="262"></text></g>
+      </svg>
+    </div>
 
-    <div class="reclamo" id="vista-formulario">
-      <p class="marca">Electrónica Narval</p>
-      <h1>Doce meses, vuelta por vuelta</h1>
-      <p class="entrada">Tu garantía dura 12 meses.<br>Si el equipo falla, reclámala aquí.</p>
+    <section class="inicio" id="inicio" aria-labelledby="titulo-inicio">
+      <h1 id="titulo-inicio">Tu garantía, vuelta por vuelta</h1>
+      <p>Cada vuelta del sombrero son tres meses. Un cargador lleva dos; una refrigeradora, las doce.</p>
+      <div class="acciones">
+        <a class="boton principal" href="#plazo">Descubre tu plazo</a>
+        <a class="boton" href="#cobertura">Ver qué cubre</a>
+      </div>
+    </section>
 
-      <form id="formulario" method="post" novalidate>
+    <section class="plazo" id="plazo" aria-labelledby="titulo-plazo">
+      <h2 id="titulo-plazo">Descubre el plazo de la garantía de tu producto</h2>
+      <p class="entrada">Con tu cédula y tu factura te decimos cuánto tiempo te queda hoy.</p>
+      <form id="formulario-plazo" method="post" novalidate>
         <div class="campo">
-          <label for="cedula">Cédula</label>
-          <input id="cedula" name="cedula" placeholder="Ej.: 8-000-1001" data-vacio="Escribe tu cédula" autocomplete="off" autocapitalize="characters" spellcheck="false">
+          <label for="plazo-cedula">Cédula</label>
+          <input id="plazo-cedula" name="cedula" placeholder="Ej.: 8-000-0000" data-vacio="Escribe tu cédula" autocomplete="off" autocapitalize="characters" spellcheck="false">
         </div>
         <div class="campo">
-          <label for="factura">N.º de factura</label>
-          <input id="factura" name="factura" placeholder="Ej.: FN-10482" data-vacio="Escribe el número de tu factura" autocomplete="off" autocapitalize="characters" spellcheck="false">
+          <label for="plazo-factura">N.º de factura</label>
+          <input id="plazo-factura" name="factura" placeholder="Ej.: FN-00000" data-vacio="Escribe el número de tu factura" autocomplete="off" autocapitalize="characters" spellcheck="false">
         </div>
-        <div class="campo ancho">
-          <label for="descripcion">¿Qué falla?</label>
-          <textarea id="descripcion" name="descripcion" rows="3" placeholder="Qué hace el equipo y desde cuándo" data-vacio="Cuéntanos qué falla"></textarea>
-        </div>
-        <p class="mensaje ancho" id="mensaje" role="status"></p>
-        <button type="submit" class="boton principal" id="enviar">Enviar reclamo</button>
+        <button type="submit" class="boton principal">Ver cuánto me queda</button>
+        <p class="mensaje" id="mensaje-plazo" role="status"></p>
       </form>
-      <p class="mas"><a href="#cobertura">Ver qué cubre la garantía</a></p>
-    </div>
 
-    <div class="registrado" id="vista-registrado" hidden>
-      <h1 tabindex="-1">Reclamo <span id="numero"></span> registrado</h1>
-      <p id="compra"></p>
-      <p id="plazo"></p>
-      <p>Anota el número. Una persona del equipo revisará la falla y decidirá.</p>
-      <button type="button" class="boton" id="otro">Registrar otro reclamo</button>
-    </div>
-  </section>
+      <div id="resultado" hidden>
+        <h3 id="titulo-resultado" tabindex="-1"></h3>
+        <ul class="productos" id="productos"></ul>
+      </div>
+
+      <h3>Cuánto dura, según el producto</h3>
+      <ul class="tipos" id="tipos"></ul>
+    </section>
+  </div>
 
   <section class="cobertura" id="cobertura" aria-labelledby="titulo-cobertura">
     <div class="cinta"></div>
@@ -108,30 +110,70 @@
   </section>
 
   <section class="proceso ancho-pagina" aria-labelledby="titulo-proceso">
-    <h2 id="titulo-proceso">La IA propone.<br>Una persona decide.</h2>
+    <h2 id="titulo-proceso">Un equipo excelente,<br>que resuelve rápido.</h2>
     <ol>
       <li>
-        <h3>Comprobamos la compra</h3>
-        <p>Tu cédula y tu factura deben ser de la misma compra. Con solo tu cédula, nadie puede reclamar por ti. El producto y la fecha salen de la factura.</p>
+        <h3>Comprobamos tu compra</h3>
+        <p>La cédula, la factura y el número de serie deben coincidir. Así nadie reclama por ti, ni con un producto que no es el tuyo.</p>
       </li>
       <li>
-        <h3>La IA lee la falla</h3>
-        <p>La compara con la política de garantía y propone qué hacer. No le enviamos tu cédula ni tu factura; no las repitas al describir la falla.</p>
+        <h3>Revisamos la falla</h3>
+        <p>Tu caso llega al equipo en cuanto lo envías. Los más urgentes, como una batería hinchada, quedan resaltados.</p>
       </li>
       <li>
-        <h3>Alguien del equipo resuelve</h3>
-        <p>Revisa la propuesta, la cambia si hace falta y cierra el caso. La IA nunca cierra un reclamo.</p>
+        <h3>Un técnico lo resuelve</h3>
+        <p>Si la garantía lo cubre, lo reparamos sin costo. Si no se puede reparar, lo reemplazamos; y si tampoco, te devolvemos lo que pagaste.</p>
       </li>
     </ol>
-    <a class="boton principal" href="#copa" id="volver">Registrar mi reclamo</a>
+  </section>
+
+  <!-- El reclamo va en la copa, el centro del sombrero. Al registrarlo, landing.js le pone la clase "lejos":
+       la vista se aleja y se ve el sombrero de ese producto. -->
+  <section class="copa" id="reclamo" aria-labelledby="titulo-reclamo">
+    <div class="reclamo" id="vista-formulario">
+      <h2 id="titulo-reclamo">Registra tu reclamo</h2>
+      <p class="entrada">Ten a mano la factura y el producto.</p>
+      <form id="formulario" method="post" novalidate>
+        <div class="campo">
+          <label for="cedula">Cédula</label>
+          <input id="cedula" name="cedula" placeholder="Ej.: 8-000-0000" data-vacio="Escribe tu cédula" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        </div>
+        <div class="campo">
+          <label for="factura">N.º de factura</label>
+          <input id="factura" name="factura" placeholder="Ej.: FN-00000" data-vacio="Escribe el número de tu factura" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        </div>
+        <div class="campo ancho">
+          <label for="serie">N.º de serie <span class="ayuda">en la etiqueta del producto y en la factura</span></label>
+          <input id="serie" name="serie" placeholder="Ej.: AB12-00000" data-vacio="Escribe el número de serie" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        </div>
+        <div class="campo ancho">
+          <label for="descripcion">¿Qué falla? <span class="ayuda">sin repetir tu cédula ni tu factura</span></label>
+          <textarea id="descripcion" name="descripcion" rows="3" placeholder="Qué hace el equipo y desde cuándo" data-vacio="Cuéntanos qué falla"></textarea>
+        </div>
+        <p class="mensaje ancho" id="mensaje" role="status"></p>
+        <button type="submit" class="boton principal" id="enviar">Enviar reclamo</button>
+      </form>
+    </div>
+
+    <div class="registrado" id="vista-registrado" hidden>
+      <h2 tabindex="-1">Reclamo <span id="numero"></span> registrado</h2>
+      <p id="compra"></p>
+      <p id="plazo-registrado"></p>
+      <p>Anota el número. Nuestro equipo ya tiene tu caso.</p>
+      <button type="button" class="boton" id="otro">Registrar otro reclamo</button>
+    </div>
   </section>
 </main>
 
 <footer>
   <div class="cinta"></div>
   <div class="ancho-pagina">
-    <p>Electrónica Narval no existe. Es un proyecto universitario, y las compras, cédulas y facturas son inventadas.</p>
-    <p>Para probarla: cédula 8-000-1001 y factura FN-10482.</p>
+    <p class="marca">Electrónica Narval</p>
+    <nav aria-label="Secciones">
+      <a href="#plazo">Tu plazo</a>
+      <a href="#cobertura">Qué cubre</a>
+      <a href="#reclamo">Registrar un reclamo</a>
+    </nav>
   </div>
 </footer>
 

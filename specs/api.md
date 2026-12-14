@@ -140,6 +140,7 @@ El triage empieza después de responder. Para ver el resultado, el portal consul
 | `tipo` | No | Un tipo de producto (RN-14) |
 | `tecnico` | No | El nombre exacto del técnico |
 | `fecha` | No | El día en que se registró, como `2026-12-14` |
+| `dias` | No | `7`, `30` o `90`: los registrados en los últimos días, contando hoy |
 
 **200.** Una lista de reclamos completos, del más reciente al más antiguo. Sin resultados, es `[]`. No hay paginación.
 

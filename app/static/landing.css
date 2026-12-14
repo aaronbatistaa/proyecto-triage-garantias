@@ -3,61 +3,86 @@
 html { scroll-behavior: smooth; }
 body { background: var(--fibra); font: 1.0625rem/1.5 var(--serif); }
 .ancho-pagina { max-width: 1180px; margin: 0 auto; padding-inline: 32px; }
-h2 { font-size: clamp(2.2rem, 5vw, 4rem); line-height: 1.05; letter-spacing: -0.025em; }
+h2 { font-size: clamp(2.1rem, 4.4vw, 3.5rem); line-height: 1.05; letter-spacing: -0.025em; }
+.marca { font-size: 1.25rem; font-weight: 700; text-decoration: none; }
+.acciones { display: flex; flex-wrap: wrap; gap: 12px; }
+.acciones .boton { padding: 14px 26px; font-size: 1.15rem; font-weight: 700; }
 
-/* El sombrero */
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; padding-block: 22px; }
+header a { font-weight: 600; }
 
-.copa { position: relative; display: grid; place-items: center; min-height: max(100svh, 860px); overflow: hidden; }
-.sombrero {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: max(2260px, 118vw);
-  aspect-ratio: 1;
-  translate: -50% -50%;
-  overflow: visible;
-  fill: none;
-}
-.chonta { stroke: var(--chonta); }
-.cacao { stroke: var(--cacao); }
-.canela { stroke: var(--canela); }
-.vuelta { transition: opacity 500ms ease-out; }
-.fondo { stroke: none; }
-.regla { fill: var(--chonta); font: 700 42px var(--serif); text-anchor: middle; opacity: 0; }
-.regla rect { fill: var(--fibra); }
-.mes { fill: var(--chonta); font: 700 118px var(--serif); text-anchor: middle; opacity: 0; }
-#mes-numero { font-size: 330px; letter-spacing: -0.04em; }
+/* Formularios */
 
-/* El formulario cabe en la copa, que mide unos 810 px de lado a lado. */
-.reclamo { position: relative; width: min(560px, 100vw - 40px); text-align: center; }
-.marca { font-size: 1.25rem; font-weight: 700; }
-.reclamo h1 { margin: 16px 0 12px; font-size: clamp(1.9rem, 9.4vw, 3.9rem); line-height: 1.02; letter-spacing: -0.03em; }
-.entrada { margin: 0 auto 24px; max-width: 34ch; font-size: 1.125rem; text-wrap: balance; }
 form { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; align-items: start; text-align: left; }
-.ancho { grid-column: 1 / -1; }
+.ancho, form .boton { grid-column: 1 / -1; }
 label { display: block; margin-bottom: 6px; font-weight: 700; }
+.ayuda { font-size: 0.95rem; font-weight: 400; }
 input, textarea { border-color: var(--chonta); background: var(--leche); }
 input { min-height: 52px; font-variant-numeric: lining-nums tabular-nums; }
+form .boton { min-height: 56px; font-size: 1.15rem; font-weight: 700; }
 .error-campo { font-size: 0.95rem; line-height: 1.35; }
 .mensaje:empty { display: none; }
-.mensaje { text-align: center; text-wrap: balance; }
-#enviar { grid-column: 1 / -1; justify-self: center; min-width: min(300px, 100%); min-height: 58px; margin-top: 4px; font-size: 1.2rem; font-weight: 700; }
-.mas { margin-top: 14px; }
 
-/* Reclamo registrado: la vista se aleja hasta ver las doce vueltas. */
+/* El sombrero. Cada vuelta son 3 meses de garantía. */
 
-.sombrero { transition: width 1100ms cubic-bezier(0.16, 1, 0.3, 1), left 1100ms cubic-bezier(0.16, 1, 0.3, 1); }
-.lejos .sombrero { left: 71%; width: min(88svh, 50vw); }
-.lejos :is(.mes, .regla) { opacity: 1; transition: opacity 500ms 500ms ease-out; }
-.lejos .futura { opacity: 0.26; }
-.lejos .canela { stroke: var(--cacao); } /* Aquí la canela solo marca el mes en curso. */
-.lejos .actual circle { stroke: var(--chonta); }
-.lejos .actual .fondo, .lejos .actual .fondo + .chonta:last-child:not([pathLength]) { stroke: var(--canela); }
-.registrado { position: relative; justify-self: start; width: min(43vw, 560px); margin-left: max(32px, (100vw - 1180px) / 2 + 32px); font-size: 1.2rem; }
-.registrado h1 { margin-bottom: 28px; font-size: clamp(2.6rem, 5.4vw, 4.6rem); line-height: 1.02; letter-spacing: -0.03em; }
-.registrado p { max-width: 36ch; margin-bottom: 16px; }
-#compra { font-weight: 700; }
-#otro { margin-top: 16px; }
+.sombrero { display: block; overflow: visible; fill: none; }
+.chonta { stroke: var(--chonta); }
+.cacao, .canela { stroke: var(--cacao); } /* La canela queda para la vuelta en curso. */
+.fondo { stroke: none; }
+.vuelta, .regla g { transition: opacity 500ms ease-out; }
+.futura { opacity: 0.3; }
+.sin-tejer { opacity: 0.07; }
+.actual circle { stroke: var(--chonta); }
+.actual .fondo, .actual .fondo + .chonta:last-child:not([pathLength]) { stroke: var(--canela); }
+.regla { fill: var(--chonta); font: 700 60px var(--serif); text-anchor: middle; }
+.regla rect { fill: var(--fibra); }
+.regla .sin-tejer { opacity: 0; }
+.centro { fill: var(--chonta); font: 700 118px var(--serif); text-anchor: middle; }
+.centro text:nth-child(2) { font-size: 330px; letter-spacing: -0.04em; }
+
+/* Al abrir la página, el sombrero se teje desde el centro. */
+@media (prefers-reduced-motion: no-preference) {
+  .escena .vuelta { animation: tejer 900ms cubic-bezier(0.16, 1, 0.3, 1) backwards; animation-delay: calc(var(--n) * 55ms); }
+  @keyframes tejer { from { opacity: 0; transform: rotate(-24deg) scale(0.94); } }
+  .vuelta:nth-child(2) { --n: 1; } .vuelta:nth-child(3) { --n: 2; } .vuelta:nth-child(4) { --n: 3; }
+  .vuelta:nth-child(5) { --n: 4; } .vuelta:nth-child(6) { --n: 5; } .vuelta:nth-child(7) { --n: 6; }
+  .vuelta:nth-child(8) { --n: 7; } .vuelta:nth-child(9) { --n: 8; } .vuelta:nth-child(10) { --n: 9; }
+  .vuelta:nth-child(11) { --n: 10; } .vuelta:nth-child(12) { --n: 11; }
+}
+
+/* Inicio y plazo: el texto pasa a la izquierda y el sombrero se queda a la derecha. */
+
+.escena { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 56px; }
+.lugar-sombrero { grid-column: 2; grid-row: 1 / 3; }
+.lugar-sombrero .sombrero { position: sticky; top: max(24px, (100svh - 660px) / 2); width: min(100%, 660px, 100svh - 48px); }
+@media (min-width: 1250px) { .lugar-sombrero { margin-right: -70px; } }
+.inicio, .plazo { grid-column: 1; }
+.inicio { display: grid; align-content: center; justify-items: start; min-height: min(100svh - 72px, 780px); padding-bottom: 72px; }
+.inicio h1 { font-size: clamp(2.9rem, 6.2vw, 5.2rem); line-height: 1; letter-spacing: -0.035em; }
+.inicio p { max-width: 34ch; margin: 32px 0 36px; font-size: 1.3rem; text-wrap: pretty; }
+.plazo { padding-block: 40px 120px; }
+.plazo .entrada { max-width: 40ch; margin: 18px 0 28px; font-size: 1.2rem; }
+.plazo h3 { margin: 48px 0 12px; font-size: 1.3rem; line-height: 1.2; letter-spacing: -0.015em; }
+#titulo-resultado:focus { outline: none; }
+
+.productos, .tipos { list-style: none; border-top: 2px solid var(--chonta); }
+.productos li, .tipos li { border-bottom: 1px solid var(--cacao); }
+.plazo li button { display: grid; width: 100%; padding: 14px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color 160ms ease-out; }
+.plazo li button:hover { background: rgb(241 229 208 / 55%); }
+.plazo li button[aria-pressed="true"] { background: var(--leche); }
+.plazo li button:focus-visible { outline-offset: -3px; }
+.productos button { gap: 8px; }
+.productos strong { font-size: 1.6rem; line-height: 1.15; letter-spacing: -0.02em; }
+.productos .terminada strong { color: var(--achiote); }
+.productos li a { display: inline-block; margin: 4px 12px 18px; font-weight: 700; }
+.tipos button { grid-template-columns: 7.5em 1fr; gap: 16px; align-items: baseline; }
+.tipos strong { font-size: 1.2rem; }
+
+/* Una marca por vuelta, para comparar varios productos a la vez. */
+.tira { display: flex; gap: 4px; }
+.tira i { width: 26px; height: 14px; background: repeating-linear-gradient(90deg, var(--chonta) 0 5px, transparent 5px 7px); }
+.tira .actual { background: var(--canela); outline: 2px solid var(--chonta); outline-offset: -2px; }
+.tira .futura { background: none; outline: 2px solid var(--cacao); outline-offset: -2px; }
 
 /* Qué cubre */
 
@@ -71,10 +96,10 @@ input { min-height: 52px; font-variant-numeric: lining-nums tabular-nums; }
 .no-cubre h3 { border-bottom-style: dashed; }
 .alerta { max-width: 46ch; margin-top: 56px; font-size: 1.2rem; font-weight: 700; }
 
-/* Qué pasa después: la fibra se va tejiendo en cada paso. */
+/* El equipo: la fibra se va tejiendo en cada paso. */
 
-.proceso { padding-block: 112px 120px; }
-.proceso ol { margin: 56px 0 48px; list-style: none; }
+.proceso { padding-block: 112px 96px; }
+.proceso ol { margin-top: 56px; list-style: none; }
 .proceso li { display: grid; grid-template-columns: 1fr 1.2fr; gap: 12px 48px; padding: 48px 0 40px; background: linear-gradient(var(--chonta) 0 0) top / 100% 4px no-repeat; }
 .proceso li:nth-child(2) { padding-top: 66px; background: linear-gradient(var(--chonta) 0 0) top / 100% 4px no-repeat, repeating-linear-gradient(90deg, var(--chonta) 0 8px, transparent 8px 16px) 0 8px / 100% 14px no-repeat; }
 .proceso li:nth-child(3) {
@@ -86,26 +111,40 @@ input { min-height: 52px; font-variant-numeric: lining-nums tabular-nums; }
 }
 .proceso h3 { font-size: 1.7rem; line-height: 1.15; letter-spacing: -0.015em; }
 .proceso p { max-width: 52ch; font-size: 1.125rem; }
-.proceso .boton { padding: 14px 28px; font-size: 1.15rem; font-weight: 700; }
+
+/* El reclamo, en la copa del sombrero. Mide unos 810 px de lado a lado. */
+
+.copa { position: relative; display: grid; place-items: center; min-height: max(100svh, 900px); overflow: hidden; }
+.copa .sombrero {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(2300px, 118vw);
+  translate: -50% -50%;
+  transition: width 1100ms cubic-bezier(0.16, 1, 0.3, 1), left 1100ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.copa :is(.centro, .regla) { opacity: 0; }
+.reclamo { position: relative; width: min(560px, 100vw - 40px); text-align: center; }
+.reclamo .entrada { margin: 12px auto 24px; font-size: 1.125rem; }
+.reclamo .mensaje { text-align: center; text-wrap: balance; }
+#enviar { justify-self: center; min-width: min(300px, 100%); margin-top: 4px; }
+
+/* Reclamo registrado: la vista se aleja hasta ver el sombrero de ese producto. */
+
+.lejos { min-height: max(100svh, 600px); }
+.lejos .sombrero { left: 71%; width: min(88svh, 50vw); }
+.lejos :is(.centro, .regla) { opacity: 1; transition: opacity 500ms 500ms ease-out; }
+.registrado { position: relative; justify-self: start; width: min(43vw, 560px); margin-left: max(32px, (100vw - 1180px) / 2 + 32px); font-size: 1.2rem; }
+.registrado h2 { margin-bottom: 28px; font-size: clamp(2.6rem, 5.4vw, 4.6rem); line-height: 1.02; letter-spacing: -0.03em; }
+.registrado h2:focus { outline: none; }
+.registrado p { max-width: 36ch; margin-bottom: 16px; }
+#compra { font-weight: 700; }
+#otro { margin-top: 16px; }
 
 footer { padding-bottom: 48px; background: var(--chonta); color: var(--fibra); }
-footer .ancho-pagina { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 48px; padding-top: 36px; }
-footer p { max-width: 58ch; }
-
-/* Ventanas anchas y bajas, como un portátil con las barras del navegador: todo cabe sin bajar. */
-@media (min-width: 801px) and (max-height: 859px) {
-  .copa { min-height: max(100svh, 600px); }
-  .sombrero { width: max(1800px, 250svh, 118vw); }
-  .reclamo { width: 500px; }
-  .reclamo h1 { margin: 8px 0; font-size: 3.3rem; }
-  .entrada { margin-bottom: 14px; font-size: 1.0625rem; line-height: 1.4; }
-  form { gap: 10px 16px; }
-  label { margin-bottom: 3px; }
-  input { min-height: 46px; }
-  textarea { height: 64px; }
-  #enviar { min-height: 50px; }
-  .mas { margin-top: 10px; }
-}
+footer :focus-visible { outline-color: var(--fibra); }
+footer .ancho-pagina { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 16px 48px; padding-top: 36px; }
+footer nav { display: flex; flex-wrap: wrap; gap: 8px 28px; }
 
 @media (max-width: 1100px) {
   .regla { display: none; } /* Los números no se leerían. */
@@ -113,13 +152,25 @@ footer p { max-width: 58ch; }
 
 @media (max-width: 800px) {
   .ancho-pagina { padding-inline: 20px; }
-  .copa { min-height: max(100svh, 800px); }
+  header { font-size: 0.95rem; white-space: nowrap; }
+  .marca { font-size: 1.1rem; }
+  .escena { display: block; }
+  .inicio { min-height: 0; padding-block: 8px 24px; }
+  .inicio p { margin: 18px 0 24px; font-size: 1.2rem; }
+  .lugar-sombrero .sombrero { position: static; width: min(100%, 420px); margin: 8px auto 24px; }
+  .plazo { padding-block: 24px 72px; }
+  .tira i { flex: 0 1 26px; }
+  .copa .sombrero { width: 2300px; }
   .lejos .sombrero { top: 190px; left: 50%; width: min(340px, 88vw); }
   .registrado { align-self: end; width: auto; margin: 390px 20px 48px; }
   .listas, .proceso li { grid-template-columns: 1fr; }
   .listas { gap: 48px; }
   .cobertura h2 { margin: 64px 0 40px; }
-  .proceso { padding-block: 72px 80px; }
+  .proceso { padding-block: 72px 48px; }
+}
+
+@media (max-width: 480px) {
+  #formulario-plazo { grid-template-columns: 1fr; }
 }
 
 @media (prefers-reduced-motion: reduce) {

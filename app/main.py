@@ -34,6 +34,7 @@ Factura = Annotated[Texto, AfterValidator(reglas.validar_factura)]
 Serie = Annotated[Texto, AfterValidator(reglas.validar_serie)]
 Codigo = Annotated[Texto, AfterValidator(reglas.validar_codigo)]
 TextoCorto = Annotated[Texto, StringConstraints(max_length=80)]
+Periodo = Literal["7", "30", "90"]  # RN-23: días. Llega como texto, en la dirección.
 
 
 def no_futura(fecha: date) -> date:
@@ -194,8 +195,9 @@ def listar(
     tipo: reglas.Tipo | None = None,
     tecnico: str | None = None,
     fecha: date | None = None,
+    dias: Periodo | None = None,
 ):
-    return db.listar(estado, area, urgencia, tipo, tecnico, fecha and fecha.isoformat())
+    return db.listar(estado, area, urgencia, tipo, tecnico, fecha and fecha.isoformat(), dias and int(dias))
 
 
 @app.get("/api/reclamos/{id}")
@@ -221,7 +223,7 @@ def ejecutar_triage(id: int):
 
 
 @app.get("/api/metricas")
-def metricas(dias: Literal["7", "30", "90"] | None = None):
+def metricas(dias: Periodo | None = None):
     return db.metricas(dias and int(dias))
 
 
