@@ -1,0 +1,75 @@
+"""Búsqueda en la política, con Ollama sustituido."""
+
+import httpx2
+import pytest
+
+from app import politica, reglas
+
+# La fixture `servicios_falsos` reemplaza calcular_embeddings; aquí se guarda la función real para probarla.
+calcular_embeddings_real = politica.calcular_embeddings
+
+
+def test_la_politica_se_divide_en_sus_11_secciones():
+    secciones = politica.leer_secciones()
+    assert len(secciones) == 11
+    assert secciones[0]["seccion"] == "Plazo de la garantía"
+    assert secciones[0]["texto"].startswith("La garantía de Electrónica Narval dura 12 meses")
+    assert secciones[-1]["seccion"] == "Facturación"
+    assert not any("##" in seccion["texto"] for seccion in secciones)
+
+
+def test_buscar_devuelve_las_6_secciones_mas_parecidas_en_orden(monkeypatch):
+    parecido = {
+        "Facturación": [1, 0],
+        "Software y configuración": [9, 1],  # Vector largo: cuenta la dirección, no el tamaño.
+        "Defectos cubiertos": [1, 1],
+        "Accesorios y baterías": [1, 2],
+        "Comprobante de compra": [1, 3],
+        "Plazo de la garantía": [1, 9],
+    }
+
+    def vectores(textos):
+        assert textos[0] == "Me cobraron dos veces"
+        return [[1, 0]] + [parecido.get(texto.split("\n")[0], [-1, 0]) for texto in textos[1:]]
+
+    monkeypatch.setattr(politica, "calcular_embeddings", vectores)
+    encontradas = politica.buscar("Me cobraron dos veces")
+    assert [seccion["seccion"] for seccion in encontradas] == list(parecido)
+    assert encontradas[0]["texto"].startswith("Los cobros duplicados")
+
+
+def responder(monkeypatch, respuesta):
+    """Sustituye la red: guarda lo que se pide a Ollama y devuelve `respuesta` o la lanza."""
+    pedidos = []
+
+    def post(url, **opciones):
+        pedidos.append((url, opciones))
+        if isinstance(respuesta, Exception):
+            raise respuesta
+        return respuesta
+
+    monkeypatch.setattr(httpx2, "post", post)
+    return pedidos
+
+
+def test_calcular_embeddings_pide_los_vectores_a_ollama(monkeypatch):
+    monkeypatch.setenv("OLLAMA_URL", "http://ollama.prueba:1234")
+    pedidos = responder(monkeypatch, httpx2.Response(200, json={"embeddings": [[0.1, 0.2], [0.3, 0.4]]}))
+    assert calcular_embeddings_real(["uno", "dos"]) == [[0.1, 0.2], [0.3, 0.4]]
+    assert pedidos == [
+        ("http://ollama.prueba:1234/api/embed", {"json": {"model": "bge-m3", "input": ["uno", "dos"]}, "timeout": 10})
+    ]
+
+
+@pytest.mark.parametrize(
+    ("respuesta", "motivo"),
+    [
+        (httpx2.ConnectError("conexión rechazada"), "conexión rechazada"),
+        (httpx2.ReadTimeout("tiempo agotado"), "tiempo agotado"),
+        (httpx2.Response(404, json={"error": 'model "bge-m3" not found'}), "not found"),
+    ],
+)
+def test_ca40_si_ollama_falla_se_lanza_fallaia_con_el_motivo(monkeypatch, respuesta, motivo):
+    responder(monkeypatch, respuesta)
+    with pytest.raises(reglas.FallaIA, match=motivo):
+        calcular_embeddings_real(["uno"])
