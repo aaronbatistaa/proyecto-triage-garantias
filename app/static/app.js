@@ -53,9 +53,14 @@ async function pedir(metodo, ruta, datos) {
 function limpiarErrores(formulario) {
   for (const campo of formulario.querySelectorAll("[aria-invalid]")) {
     campo.removeAttribute("aria-invalid");
-    campo.removeAttribute("aria-describedby");
+    describir(campo, campo.dataset.nota);
   }
   for (const error of formulario.querySelectorAll(".error-campo")) error.remove();
+}
+
+// Une al campo los textos que lo explican: su error y, en el área y la urgencia, la nota de quién lo puso.
+function describir(campo, ...ids) {
+  campo.setAttribute("aria-describedby", ids.filter(Boolean).join(" "));
 }
 
 // La API responde "cliente: es obligatorio; producto: no puede estar vacío".
@@ -74,7 +79,7 @@ function mostrarErrores(formulario, general, error) {
     p.id = `error-${campo.id}`;
     campo.after(p);
     campo.setAttribute("aria-invalid", "true");
-    campo.setAttribute("aria-describedby", p.id);
+    describir(campo, p.id, campo.dataset.nota);
   }
   mostrarMensaje(general, sueltos.join(". "), true);
   formulario.querySelector("[aria-invalid]")?.focus();
@@ -348,6 +353,7 @@ function mostrarSugerencia(reclamo, cerrado) {
   const esperando = estaEnEspera(reclamo);
 
   $("sugerencia").classList.toggle("es-simulada", origen === "simulado");
+  $("titulo-sugerencia").textContent = origen === "simulado" ? "Sugerencia simulada" : "Sugerencia de la IA";
   $("origen").replaceChildren(crearOrigen(reclamo));
   $("origen-nota").textContent = origen === "simulado" ? ". Reglas fijas por palabras clave, sin IA." : "";
 

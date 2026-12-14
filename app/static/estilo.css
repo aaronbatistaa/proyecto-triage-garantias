@@ -245,7 +245,7 @@ dialog .acciones { justify-content: flex-end; }
   /* Cada fila pasa a ser un bloque, con el rótulo de la columna junto al valor. */
   table, tbody { display: block; }
   thead { display: none; }
-  tbody tr { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; padding: 14px 0 14px 16px; border-bottom: 1px solid var(--linea); }
+  tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; padding: 14px 0 14px 16px; border-bottom: 1px solid var(--linea); }
   tbody td, td.numero { padding: 0; border: 0; }
   td.numero { position: absolute; top: 14px; right: 8px; }
   td.numero::before { content: "N.º "; }
