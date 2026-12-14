@@ -9,6 +9,7 @@ Urgencia = Literal["Baja", "Media", "Alta"]
 Estado = Literal["Pendiente", "Asignado", "Atendido", "Descartado"]
 
 AREAS = get_args(Area)
+URGENCIAS = get_args(Urgencia)
 ESTADOS = get_args(Estado)
 ESTADOS_FINALES = ("Atendido", "Descartado")
 

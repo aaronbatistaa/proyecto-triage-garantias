@@ -3,12 +3,12 @@
 from contextlib import asynccontextmanager
 from typing import Annotated
 
-from fastapi import FastAPI
+from fastapi import BackgroundTasks, FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import AfterValidator, BaseModel, ConfigDict, StringConstraints, model_validator
 
-from app import db, reglas
+from app import db, reglas, triage
 
 
 @asynccontextmanager
@@ -112,8 +112,10 @@ def error_inesperado(request, error):
 
 
 @app.post("/api/reclamos", status_code=201)
-def crear(nuevo: ReclamoNuevo):
-    return db.crear(nuevo.model_dump())
+def crear(nuevo: ReclamoNuevo, tareas: BackgroundTasks):
+    reclamo = db.crear(nuevo.model_dump())
+    tareas.add_task(triage.triage_al_crear, reclamo["id"])  # RN-25: corre después de responder.
+    return reclamo
 
 
 @app.get("/api/reclamos")
@@ -135,6 +137,11 @@ def actualizar(id: int, edicion: Edicion):
 def descartar(id: int):
     """RN-20: borrado lógico. Es la misma edición que enviar el estado Descartado."""
     return db.actualizar(id, {"estado": "Descartado"})
+
+
+@app.post("/api/reclamos/{id}/triage")
+def ejecutar_triage(id: int):
+    return triage.ejecutar_triage(id)
 
 
 @app.get("/api/metricas")

@@ -5,7 +5,7 @@ import pytest
 
 from app import politica, reglas
 
-# La fixture `servicios_falsos` reemplaza calcular_embeddings; aquí se guarda la función real para probarla.
+# La fixture `claude` reemplaza calcular_embeddings; aquí se guarda la función real para probarla.
 calcular_embeddings_real = politica.calcular_embeddings
 
 
