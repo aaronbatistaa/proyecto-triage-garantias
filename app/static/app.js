@@ -9,7 +9,7 @@
 // Los textos de las personas y de la IA se escriben siempre con textContent, nunca como HTML.
 
 const CERRADOS = ["Atendido", "Descartado"];
-const CADA = 2000; // Cada cuánto se pregunta si ya llegó una sugerencia.
+const CADA = 2000; // Cada cuánto se consulta la lista, o un reclamo que espera su sugerencia.
 const LIMITE = 2 * 60 * 1000; // Desde que se crea el reclamo. Después se ofrece "Ejecutar triage".
 
 const $ = (id) => document.getElementById(id);
@@ -80,8 +80,13 @@ function mostrarErrores(formulario, general, error) {
   formulario.querySelector("[aria-invalid]")?.focus();
 }
 
+// Escribe solo si el texto cambia, para que un lector de pantalla no lo anuncie en cada consulta.
+function escribir(elemento, texto) {
+  if (elemento.textContent !== texto) elemento.textContent = texto;
+}
+
 function mostrarMensaje(elemento, texto, esError = false) {
-  elemento.textContent = texto;
+  escribir(elemento, texto);
   elemento.classList.toggle("error", esError);
 }
 
@@ -123,8 +128,8 @@ function cambiarVista() {
   });
 }
 
-// Trae de nuevo lo que se está viendo. Se usa al cambiar de vista, después de cada cambio y mientras
-// se espera una sugerencia.
+// Trae de nuevo lo que se está viendo. Se usa al cambiar de vista, al volver a la pestaña, después de
+// cada cambio, siempre en la lista y, en el detalle, mientras se espera una sugerencia.
 async function actualizar() {
   clearTimeout(consulta);
   const mio = ++turno;
@@ -139,14 +144,14 @@ async function actualizar() {
     $("falla").hidden = true;
   } catch (error) {
     if (mio !== turno) return;
-    $("falla-texto").textContent = error.message;
+    escribir($("falla-texto"), error.message);
     $("reintentar").hidden = error.codigo < 500; // Reintentar no arregla un reclamo que no existe.
     $("falla").hidden = false;
     $("tabla").hidden = $("lista-vacia").hidden = true; // La lista anterior puede no corresponder a los filtros.
-    $("cantidad").textContent = "";
+    escribir($("cantidad"), "");
   }
-  const visibles = vista === "lista" ? lista : [abierto];
-  if (visibles.some(esperaSugerencia)) consulta = setTimeout(actualizar, CADA);
+  // Un reclamo nuevo puede no estar en la lista todavía, si hay un filtro de área: por eso se consulta siempre.
+  if (vista === "lista" || esperaSugerencia(abierto)) consulta = setTimeout(actualizar, CADA);
 }
 
 function esperaSugerencia(reclamo) {
@@ -236,16 +241,21 @@ function rutaDeLaLista() {
 function mostrarLista(reclamos) {
   lista = reclamos;
   const hayFiltros = Boolean($("filtro-estado").value || $("filtro-area").value);
-  const conFoco = document.activeElement.id; // Las filas se rehacen: el foco vuelve a la misma.
 
-  $("filas").replaceChildren(...reclamos.map(crearFila));
+  // Las filas se reemplazan solo si algo cambió: si se rehacen mientras alguien pulsa una, el clic se pierde.
+  const filas = $("filas").cloneNode();
+  filas.append(...reclamos.map(crearFila));
+  if (!filas.isEqualNode($("filas"))) {
+    const conFoco = document.activeElement.id;
+    $("filas").replaceWith(filas);
+    if (conFoco.startsWith("abrir-")) $(conFoco)?.focus(); // El foco vuelve al mismo reclamo.
+  }
+
   $("tabla").hidden = reclamos.length === 0;
   $("lista-vacia").hidden = reclamos.length > 0;
   $("lista-vacia").textContent = hayFiltros ? "Ningún reclamo cumple estos filtros." : "Todavía no hay reclamos.";
   $("quitar-filtros").hidden = !hayFiltros;
   mostrarMensaje($("cantidad"), reclamos.length === 1 ? "1 reclamo" : `${reclamos.length} reclamos`);
-
-  if (conFoco.startsWith("abrir-")) $(conFoco)?.focus();
 }
 
 function crearFila(reclamo) {
@@ -344,9 +354,9 @@ function mostrarSugerencia(reclamo, cerrado) {
   if (esperando) espera = "Preparando la sugerencia. Puede tardar hasta 2 minutos.";
   else if (!origen && cerrado) espera = "El reclamo se cerró sin triage.";
   else if (!origen && !reclamo.recomendacion_ia) espera = "La sugerencia no llegó. El reclamo está guardado y se puede decidir sin ella.";
-  if ($("espera").textContent !== espera) $("espera").textContent = espera; // Si no cambia, no se vuelve a anunciar.
+  escribir($("espera"), espera);
   $("espera").classList.toggle("activa", esperando);
-  $("aviso").textContent = avisosTriage.get(reclamo.id) ?? "";
+  escribir($("aviso"), avisosTriage.get(reclamo.id) ?? "");
 
   // Sin triage puede haber texto: el que se propuso por MCP.
   $("recomendacion-ia").textContent = reclamo.recomendacion_ia ?? "";
