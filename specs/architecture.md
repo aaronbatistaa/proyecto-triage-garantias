@@ -124,11 +124,11 @@ La app son seis módulos de Python y dos páginas.
 | Pieza | Responsabilidad | No hace |
 |---|---|---|
 | `app/main.py` | Define los endpoints, valida el formato de lo que entra, traduce los errores a códigos HTTP, lanza el triage en segundo plano y sirve las dos páginas | Reglas de negocio ni SQL |
-| `app/reglas.py` | Reglas sin red ni base de datos: listas de valores, formato de cédula y factura (RN-03), vigencia (RN-14), transiciones (RN-10 a RN-13, RN-20) y modo simulado (RN-30). También da la hora actual con `ahora()` y define la excepción `FallaIA` | Leer ni guardar datos |
+| `app/reglas.py` | Reglas sin red ni base de datos: listas de valores, formato de cédula y factura (RN-03), ocultarlas antes de salir hacia la IA o n8n (RN-32), vigencia (RN-14), transiciones (RN-10 a RN-13, RN-20) y modo simulado (RN-30). También da la hora actual con `ahora()` y define la excepción `FallaIA` | Leer ni guardar datos |
 | `app/db.py` | Crea las tablas, carga las compras ficticias y hace todas las lecturas y escrituras. Cada cambio lee la fila, aplica las reglas y guarda en una sola transacción. Calcula las métricas (RN-23, RN-24) | Llamar a servicios |
 | `app/politica.py` | Divide la política por secciones, pide los embeddings a Ollama y devuelve las secciones relevantes | Decidir la cobertura |
 | `app/triage.py` | Avisa a n8n, consulta a Claude, valida su respuesta, recurre al modo simulado y entrega el resultado a `db.py` | Calcular fechas ni cambiar el estado |
-| `app/mcp_server.py` | Expone las cuatro herramientas MCP sobre `db.py` y `politica.py`, con la validación y los mensajes de `main.py`. Quita la cédula y la factura (RN-32) | Repetir reglas |
+| `app/mcp_server.py` | Expone las cuatro herramientas MCP sobre `db.py` y `politica.py`, con la validación y los mensajes de `main.py`. Responde sin la cédula ni la factura (RN-32) | Repetir reglas |
 | `app/static/` | La página pública con el formulario, y el portal: dashboard, lista con filtros y detalle | Decidir reglas; muestran lo que responde la API |
 | `n8n/flujo-triage.json` | Recibe el aviso, pide el triage a la app y separa los casos de urgencia alta | Clasificar ni guardar datos |
 | `.claude/skills/evaluador-garantias/SKILL.md` | Instrucciones de evaluación para Claude. Es la única copia: la app la lee en cada triage | — |

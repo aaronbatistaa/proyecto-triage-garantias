@@ -49,12 +49,13 @@ def sin_identidad(reclamo: dict) -> dict:
 
     Quita los dos campos y los tapa en los textos, porque el cliente puede repetirlos al describir la falla.
     """
-    separador = r"[\s.\-–—]*"  # También los encuentra con otros separadores o sin ellos.
-    cedula = separador.join(re.escape(parte) for parte in reclamo["cedula"].split("-"))
-    cifras = reclamo["factura"].removeprefix("FN-")
+    sep = r"[\W_]*"  # Entre cifra y cifra puede haber guiones, espacios, puntos, barras o nada.
+    cedula = sep.join(reclamo["cedula"].replace("-", ""))
+    cifras = sep.join(reclamo["factura"].removeprefix("FN-"))
+    una_factura = rf"FN{sep}\d({sep}\d){{4}}"  # La persona puede mencionar también otra de sus compras.
     tapar = [
-        (re.compile(rf"(?<!\w){cedula}(?!\w)", re.IGNORECASE), "[cédula]"),
-        (re.compile(rf"(?<!\w)(FN{separador})?{cifras}(?!\w)", re.IGNORECASE), "[factura]"),
+        (re.compile(rf"(?<!\d){cedula}(?!\d)", re.IGNORECASE), "[cédula]"),
+        (re.compile(rf"({una_factura}|(?<!\d){cifras})(?!\d)", re.IGNORECASE), "[factura]"),
     ]
     limpio = {campo: valor for campo, valor in reclamo.items() if campo not in ("cedula", "factura")}
     for campo in ("descripcion", "recomendacion_ia", "recomendacion_final"):

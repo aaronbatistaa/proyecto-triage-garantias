@@ -131,6 +131,6 @@ Es un respaldo aproximado: no entiende negaciones ni contexto ("no se mojó" cue
 
 ## Datos de la persona
 
-**RN-32. La IA no recibe la identidad.** La cédula y la factura no se envían a Claude durante el triage, y no están en la respuesta del triage, que también recibe n8n, ni en lo que devuelven las herramientas MCP. Si la persona las repite en un texto del reclamo, ahí aparecen como `[cédula]` y `[factura]`, aunque las escriba con otros separadores o sin ellos. En la base y en el portal el texto queda como se escribió. Escritas con palabras no se detectan.
+**RN-32. La IA no recibe la identidad.** La cédula y la factura no se envían a Claude durante el triage, y no están en la respuesta del triage, que también recibe n8n, ni en lo que devuelven las herramientas MCP. Si la persona las repite en un texto del reclamo, ahí aparecen como `[cédula]` y `[factura]`, aunque las escriba con otros separadores o sin ellos. También se tapa cualquier otra factura escrita con `FN`. En la base y en el portal el texto queda como se escribió. No se detectan escritas con palabras, con ceros añadidos, ni la cédula de otra persona.
 
 **RN-33. Lo que ve el cliente.** Al registrar su reclamo, el cliente ve el número de reclamo, el producto, la fecha de compra y el último día de su garantía. No ve la sugerencia de la IA ni los datos internos. Un reclamo fuera de plazo también se registra, y la página lo avisa.

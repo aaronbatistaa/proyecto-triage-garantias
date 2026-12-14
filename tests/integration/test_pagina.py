@@ -43,6 +43,7 @@ def test_la_pagina_publica_pide_justo_los_campos_de_la_api_y_no_enlaza_el_portal
         html = cliente.get("/").text
     assert re.findall(r'<(?:input|textarea|select)[^>]* name="(\w+)"', html) == ["cedula", "factura", "descripcion"]
     assert "/equipo" not in html
+    assert 'method="post"' in html  # Si el JavaScript no carga, la cédula no queda en la dirección ni en la terminal.
 
 
 def test_rn33_el_sombrero_tiene_una_vuelta_por_mes():

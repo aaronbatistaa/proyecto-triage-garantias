@@ -53,12 +53,16 @@ def test_ca04_cedulas_con_formato_invalido(cedula):
         ("80001001 y FN10482", "[cédula] y [factura]"),
         ("factura N.º 10482.", "factura N.º [factura]."),
         ("el 8.000.1001", "el [cédula]"),
+        ("Factura Nº10482, cédula8/000/1001", "Factura Nº[factura], cédula[cédula]"),
+        ("8_000_1001, 8\u2011000\u20111001 y fn_10482", "[cédula], [cédula] y [factura]"),
+        ("8-000-10 01, FN-10.482", "[cédula], [factura]"),
+        ("También compré el de FN-10571.", "También compré el de [factura]."),  # Otra compra suya.
         ("modelo 104821, serie 18-000-1001", "modelo 104821, serie 18-000-1001"),  # Son otros números.
     ],
 )
 def test_ca45_tapa_la_identidad_escrita_de_otras_formas(texto, limpio):
-    reclamo = {"cedula": "8-000-1001", "factura": "FN-10482", "descripcion": texto, "recomendacion_ia": None, "recomendacion_final": texto}
-    assert reglas.sin_identidad(reclamo) == {"descripcion": limpio, "recomendacion_ia": None, "recomendacion_final": limpio}
+    reclamo = {"cedula": "8-000-1001", "factura": "FN-10482", "descripcion": texto, "recomendacion_ia": texto, "recomendacion_final": None}
+    assert reglas.sin_identidad(reclamo) == {"descripcion": limpio, "recomendacion_ia": limpio, "recomendacion_final": None}
 
 
 def test_ca04_formato_de_factura():

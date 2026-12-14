@@ -18,7 +18,7 @@ Dirección base: `http://127.0.0.1:8000`. Sin autenticación. Todo es JSON en UT
 
 ## El reclamo
 
-Al consultar o cambiar un reclamo, la respuesta es siempre el mismo objeto, con los 19 campos de la tabla. Este es un reclamo ya evaluado por Claude:
+Al consultar o cambiar un reclamo, la respuesta es siempre el mismo objeto, con los 19 campos de la tabla; la del triage omite `cedula` y `factura`. Este es un reclamo ya evaluado por Claude:
 
 ```json
 {
@@ -71,7 +71,7 @@ Los textos se guardan sin espacios al inicio ni al final.
 |---|---|---|
 | `cedula` | Sí | Con guiones, como `8-000-1001` |
 | `factura` | Sí | Como `FN-10482` |
-| `descripcion` | Sí | Texto no vacío |
+| `descripcion` | Sí | Texto no vacío, de hasta 1000 caracteres |
 
 ```json
 {
@@ -95,7 +95,7 @@ Los textos se guardan sin espacios al inicio ni al final.
 
 El triage empieza después de responder. Para ver el resultado, el portal consulta `GET /api/reclamos/{id}` hasta que `triage_origen` tenga valor.
 
-**Errores:** 404 si ninguna compra tiene esa cédula y esa factura; 422 si un dato falta, sobra o no tiene el formato.
+**Errores:** 404 si ninguna compra tiene esa cédula y esa factura; 422 si un dato falta, sobra, no tiene el formato o es demasiado largo.
 
 **Reglas:** RN-01, RN-02, RN-03, RN-09, RN-25, RN-26, RN-33.
 
