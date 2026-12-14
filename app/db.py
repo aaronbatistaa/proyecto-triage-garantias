@@ -86,7 +86,7 @@ class CompraNoExiste(Exception):
     """RN-02: el mensaje no dice qué dato falló, para no revelar las compras de otra persona."""
 
     def __init__(self):
-        super().__init__("No encontramos una compra con esa cédula y esa factura. Revisa los dos datos")
+        super().__init__("No encontramos una compra con esa cédula y esa factura. Revisa los dos datos.")
 
 
 def _ruta() -> Path:

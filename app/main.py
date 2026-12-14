@@ -162,12 +162,17 @@ def metricas():
     return db.metricas()
 
 
-# La página
+# Las páginas
 
 
 @app.get("/", include_in_schema=False)
-def pagina():
+def pagina_publica():
     return FileResponse(ESTATICOS / "index.html")
+
+
+@app.get("/equipo", include_in_schema=False)
+def portal_del_equipo():
+    return FileResponse(ESTATICOS / "equipo.html")
 
 
 app.mount("/static", StaticFiles(directory=ESTATICOS))

@@ -1,18 +1,15 @@
-// La página del portal. Muestra lo que responde la API y no decide reglas: si algo no se permite, enseña su error.
+// El portal del equipo. Muestra lo que responde la API y no decide reglas: si algo no se permite, enseña su error.
 //
 // Cómo está organizado:
 //   1. Estado      lo que la página recuerda
-//   2. API         pedir datos y mostrar errores
-//   3. Vistas      qué se ve según la dirección, y actualizar lo que se ve
-//   4. Dashboard   5. Lista   6. Detalle   7. Crear   8. Eventos
+//   2. Vistas      qué se ve según la dirección, y actualizar lo que se ve
+//   3. Dashboard   4. Lista   5. Detalle   6. Eventos
 //
-// Los textos de las personas y de la IA se escriben siempre con textContent, nunca como HTML.
+// Pedir datos y mostrar errores está en comun.js.
 
 const CERRADOS = ["Atendido", "Descartado"];
 const CADA = 2000; // Cada cuánto se consulta la lista, o un reclamo que espera su sugerencia.
 const LIMITE = 2 * 60 * 1000; // Desde que se crea el reclamo. Después se ofrece "Ejecutar triage".
-
-const $ = (id) => document.getElementById(id);
 
 // 1. Estado
 
@@ -26,88 +23,12 @@ const borradores = new Map(); // id del reclamo -> campos que la persona cambió
 const triagesEnCurso = new Set(); // id de los reclamos con un triage pedido desde esta página.
 const avisosTriage = new Map(); // id del reclamo -> lo que respondió su último triage, si hay algo que avisar.
 
-// 2. API
-
-const SIN_CONEXION = "No se pudo conectar con la aplicación. Comprueba que esté en marcha y vuelve a intentarlo.";
-
-async function pedir(metodo, ruta, datos) {
-  let respuesta, cuerpo;
-  try {
-    respuesta = await fetch(ruta, {
-      method: metodo,
-      headers: datos ? { "Content-Type": "application/json" } : {},
-      body: datos && JSON.stringify(datos),
-    });
-    cuerpo = await respuesta.json();
-  } catch {
-    throw new Error(SIN_CONEXION);
-  }
-  if (!respuesta.ok) {
-    const error = new Error(cuerpo.detail);
-    error.codigo = respuesta.status;
-    throw error;
-  }
-  return cuerpo;
-}
-
-function limpiarErrores(formulario) {
-  for (const campo of formulario.querySelectorAll("[aria-invalid]")) {
-    campo.removeAttribute("aria-invalid");
-    describir(campo, campo.dataset.nota);
-  }
-  for (const error of formulario.querySelectorAll(".error-campo")) error.remove();
-}
-
-// Une al campo los textos que lo explican: su error y, en el área y la urgencia, la nota de quién lo puso.
-function describir(campo, ...ids) {
-  campo.setAttribute("aria-describedby", ids.filter(Boolean).join(" "));
-}
-
-// La API responde "cliente: es obligatorio; producto: no puede estar vacío".
-// Cada parte va debajo de su campo; lo que no es de un campo va en `general`.
-function mostrarErrores(formulario, general, error) {
-  limpiarErrores(formulario);
-  const sueltos = [];
-  for (const parte of error.message.split("; ")) {
-    const [, nombre, mensaje] = parte.match(/^(\w+): (.+)$/) || [];
-    const campo = nombre && formulario.elements[nombre];
-    if (!campo) {
-      sueltos.push(parte);
-      continue;
-    }
-    const p = crearElemento("p", "error-campo", mensaje[0].toUpperCase() + mensaje.slice(1));
-    p.id = `error-${campo.id}`;
-    campo.after(p);
-    campo.setAttribute("aria-invalid", "true");
-    describir(campo, p.id, campo.dataset.nota);
-  }
-  mostrarMensaje(general, sueltos.join(". "), true);
-  formulario.querySelector("[aria-invalid]")?.focus();
-}
-
-// Escribe solo si el texto cambia, para que un lector de pantalla no lo anuncie en cada consulta.
-function escribir(elemento, texto) {
-  if (elemento.textContent !== texto) elemento.textContent = texto;
-}
-
-function mostrarMensaje(elemento, texto, esError = false) {
-  escribir(elemento, texto);
-  elemento.classList.toggle("error", esError);
-}
-
-function crearElemento(etiqueta, clase, texto) {
-  const elemento = document.createElement(etiqueta);
-  if (clase) elemento.className = clase;
-  if (texto !== undefined) elemento.textContent = texto;
-  return elemento;
-}
-
-// 3. Vistas. La dirección dice qué se ve: #/, #/reclamo/12 o #/nuevo.
+// 2. Vistas. La dirección dice qué se ve: #/ o #/reclamo/12.
 
 function leerDireccion() {
   const [, vista, id] = location.hash.split("/");
   if (vista === "reclamo" && id) return { vista: "detalle", id };
-  return { vista: vista === "nuevo" ? "nuevo" : "lista" };
+  return { vista: "lista" };
 }
 
 function cambiarVista() {
@@ -116,16 +37,15 @@ function cambiarVista() {
   const anterior = abierto;
   abierto = null;
   document.body.dataset.vista = vista;
-  for (const nombre of ["lista", "detalle", "nuevo"]) $(`vista-${nombre}`).hidden = nombre !== vista;
+  for (const nombre of ["lista", "detalle"]) $(`vista-${nombre}`).hidden = nombre !== vista;
   // Hasta que llegue el reclamo pedido, no se enseña nada del que estaba abierto.
   $("reclamo").hidden = $("anterior").hidden = $("siguiente").hidden = true;
   $("falla").hidden = true;
   avisarBorrador(Number(id));
   limpiarErrores($("formulario-decision"));
 
-  document.title = { lista: "Portal de reclamos", detalle: `Reclamo ${id}`, nuevo: "Nuevo reclamo" }[vista];
+  document.title = vista === "detalle" ? `Reclamo ${id}` : "Portal de reclamos";
   scrollTo(0, 0);
-  if (vista === "nuevo") $("nuevo-cliente").focus();
 
   return actualizar().then(() => {
     // El foco sigue a la persona: al título del detalle o, al volver, al reclamo del que viene.
@@ -140,9 +60,9 @@ async function actualizar() {
   clearTimeout(consulta);
   const mio = ++turno;
   const { vista, id } = leerDireccion();
-  const ruta = { lista: rutaDeLaLista(), detalle: `/api/reclamos/${id}` }[vista];
+  const ruta = vista === "detalle" ? `/api/reclamos/${id}` : rutaDeLaLista();
   try {
-    const [metricas, datos] = await Promise.all([pedir("GET", "/api/metricas"), ruta && pedir("GET", ruta)]);
+    const [metricas, datos] = await Promise.all([pedir("GET", "/api/metricas"), pedir("GET", ruta)]);
     if (mio !== turno) return;
     mostrarDashboard(metricas);
     if (vista === "lista") mostrarLista(datos);
@@ -171,9 +91,10 @@ function esperaSugerencia(reclamo) {
 
 const estaEnEspera = (reclamo) => triagesEnCurso.has(reclamo.id) || esperaSugerencia(reclamo);
 
-// 4. Dashboard
+// 3. Dashboard
 
 let grafica = null;
+const CHONTA = "#2a1610"; // Los colores de base.css: el lienzo de la gráfica no lee las variables del CSS.
 
 function mostrarDashboard({ total, por_estado, por_area }) {
   $("total").textContent = total;
@@ -195,8 +116,8 @@ const cantidadEnLaBarra = {
   id: "cantidadEnLaBarra",
   afterDatasetsDraw(grafica) {
     const { ctx } = grafica;
-    ctx.font = `600 16px ${Chart.defaults.font.family}`;
-    ctx.fillStyle = "#1b2329";
+    ctx.font = `700 16px ${Chart.defaults.font.family}`;
+    ctx.fillStyle = CHONTA;
     ctx.textBaseline = "middle";
     grafica.getDatasetMeta(0).data.forEach((barra, i) => {
       ctx.fillText(grafica.data.datasets[0].data[i], barra.x + 8, barra.y);
@@ -214,9 +135,8 @@ function crearGrafica(areas) {
         {
           label: "Reclamos",
           data: [],
-          backgroundColor: areas.map((area) => (area === "Sin clasificar" ? "#87929b" : "#14607a")),
+          backgroundColor: areas.map((area) => (area === "Sin clasificar" ? "#b4946c" : "#6d3f26")),
           barThickness: 18,
-          borderRadius: 3,
         },
       ],
     },
@@ -228,14 +148,14 @@ function crearGrafica(areas) {
       plugins: { legend: { display: false } },
       scales: {
         x: { display: false, beginAtZero: true, suggestedMax: 1 },
-        y: { grid: { display: false }, border: { display: false }, ticks: { color: "#1b2329", font: { size: 16 } } },
+        y: { grid: { display: false }, border: { display: false }, ticks: { color: CHONTA, font: { size: 16 } } },
       },
     },
     plugins: [cantidadEnLaBarra],
   });
 }
 
-// 5. Lista
+// 4. Lista
 
 function rutaDeLaLista() {
   const filtros = new URLSearchParams();
@@ -270,17 +190,17 @@ function crearFila(reclamo) {
   fila.classList.toggle("cerrado", cerrado);
   fila.classList.toggle("urgente", reclamo.urgencia === "Alta" && !cerrado);
 
-  const enlace = crearElemento("a", "", reclamo.cliente);
+  const enlace = crearElemento("a", "", reclamo.producto);
   enlace.href = `#/reclamo/${reclamo.id}`;
   enlace.id = `abrir-${reclamo.id}`;
   const problema = crearElemento("p", "", reclamo.descripcion);
 
   const celdas = [
     ["numero", "", [String(reclamo.id)]],
-    ["cliente", "", [enlace, ` · ${reclamo.producto}`, problema]],
+    ["caso", "", [enlace, ` · ${reclamo.cedula}`, problema]],
     ["area", "Área", [reclamo.area ?? crearAusente("Sin clasificar")]],
     ["urgencia", "Urgencia", [crearUrgencia(reclamo.urgencia)]],
-    ["estado", "Estado", [reclamo.estado]],
+    ["estado", "Estado", [crearEstado(reclamo.estado)]],
     ["tecnico", "Técnico", [reclamo.asignado_a ?? crearAusente("Sin asignar")]],
     ["origen", "Origen del triage", [crearOrigen(reclamo)]],
   ];
@@ -293,9 +213,12 @@ function crearFila(reclamo) {
   return fila;
 }
 
+// Un anillo que se llena: vacío, a medias, lleno o tachado. El estado se distingue sin depender del color.
+const crearEstado = (estado) => crearElemento("span", `anillo ${estado.toLowerCase()}`, estado);
+
 function crearUrgencia(urgencia) {
   // La urgencia alta se distingue por el símbolo y el fondo, además del color.
-  if (urgencia === "Alta") return crearElemento("span", "marca alta", "▲ Alta");
+  if (urgencia === "Alta") return crearElemento("span", "marca alta", "Alta");
   return urgencia === null ? crearAusente("Sin clasificar") : crearElemento("span", "", urgencia);
 }
 
@@ -307,9 +230,8 @@ function crearOrigen(reclamo) {
   return crearAusente(estaEnEspera(reclamo) ? "En espera" : "Sin triage");
 }
 
-// 6. Detalle
+// 5. Detalle
 
-const FECHA = new Intl.DateTimeFormat("es", { day: "numeric", month: "short", year: "numeric" });
 const FECHA_Y_HORA = new Intl.DateTimeFormat("es", {
   day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
 });
@@ -320,12 +242,13 @@ function mostrarDetalle(reclamo) {
 
   $("reclamo").classList.toggle("cerrado", cerrado);
   $("numero").textContent = `Reclamo ${reclamo.id}`;
-  $("estado").textContent = reclamo.estado;
-  $("urgencia").replaceChildren(...(reclamo.urgencia === "Alta" ? [crearElemento("span", "marca alta", "▲ Urgencia alta")] : []));
+  $("estado").replaceChildren(crearEstado(reclamo.estado));
+  $("urgencia").replaceChildren(...(reclamo.urgencia === "Alta" ? [crearElemento("span", "marca alta", "Urgencia alta")] : []));
   $("descripcion").textContent = reclamo.descripcion;
-  $("cliente").textContent = reclamo.cliente;
+  $("cedula").textContent = reclamo.cedula;
+  $("factura").textContent = reclamo.factura;
   $("producto").textContent = reclamo.producto;
-  $("fecha-compra").textContent = FECHA.format(new Date(`${reclamo.fecha_compra}T00:00`));
+  $("fecha-compra").textContent = FECHA.format(leerFecha(reclamo.fecha_compra));
   $("creado").textContent = FECHA_Y_HORA.format(new Date(reclamo.created_at));
   $("actualizado").textContent = FECHA_Y_HORA.format(new Date(reclamo.updated_at));
 
@@ -555,35 +478,12 @@ function confirmar(titulo, texto, aceptar) {
   });
 }
 
-// 7. Crear
-
-async function crearReclamo(evento) {
-  evento.preventDefault();
-  const formulario = $("formulario-nuevo");
-  const datos = Object.fromEntries(new FormData(formulario));
-  if (!datos.area) delete datos.area;
-
-  $("crear").disabled = true;
-  limpiarErrores(formulario);
-  mostrarMensaje($("mensaje-nuevo"), "Guardando…");
-  try {
-    const reclamo = await pedir("POST", "/api/reclamos", datos);
-    formulario.reset();
-    mostrarMensaje($("mensaje-nuevo"), "");
-    location.hash = `#/reclamo/${reclamo.id}`;
-  } catch (error) {
-    mostrarErrores(formulario, $("mensaje-nuevo"), error); // Lo escrito sigue en el formulario.
-  }
-  $("crear").disabled = false;
-}
-
-// 8. Eventos
+// 6. Eventos
 
 addEventListener("hashchange", cambiarVista);
 addEventListener("focus", actualizar); // Al volver a la pestaña: pudo haber cambios hechos en otra parte.
 addEventListener("beforeunload", (evento) => {
-  const nuevoEmpezado = [...new FormData($("formulario-nuevo")).values()].some(Boolean);
-  if (borradores.size || nuevoEmpezado) evento.preventDefault(); // El navegador pregunta antes de perder lo escrito.
+  if (borradores.size) evento.preventDefault(); // El navegador pregunta antes de perder lo escrito.
 });
 
 $("reintentar").addEventListener("click", actualizar);
@@ -604,11 +504,6 @@ $("formulario-decision").addEventListener("submit", (evento) => {
 });
 $("avanzar").addEventListener("click", () => guardarDecision(abierto.estado === "Pendiente" ? "Asignado" : "Atendido"));
 $("descartar").addEventListener("click", descartar);
-$("formulario-nuevo").addEventListener("submit", crearReclamo);
-$("cancelar-nuevo").addEventListener("click", () => {
-  $("formulario-nuevo").reset();
-  limpiarErrores($("formulario-nuevo"));
-  mostrarMensaje($("mensaje-nuevo"), "");
-});
 
 cambiarVista();
+document.fonts.ready.then(() => grafica?.update()); // La gráfica pudo dibujarse antes de que cargara la letra.

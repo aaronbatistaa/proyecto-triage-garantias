@@ -1,0 +1,72 @@
+/* Lo común a la página pública y al portal. El sistema visual se explica en DESIGN.md.
+   Los colores llevan el nombre de los materiales de un sombrero pintao y de la cocina: */
+:root {
+  --chonta: #2a1610;   /* chocolate amargo: texto, líneas y acción principal */
+  --cacao: #6d3f26;    /* chocolate con leche: texto secundario y bordes */
+  --canela: #b4632a;   /* lo que está en curso. Nunca en texto: no contrasta lo suficiente */
+  --fibra: #dfcbaa;    /* beige: fondo de la página pública */
+  --leche: #f1e5d0;    /* beige claro: fondo del portal y de los campos */
+  --espuma: #fbf6ec;   /* casi blanco: campos y paneles del portal */
+  --achiote: #8f1d14;  /* rojo: errores y urgencia alta */
+  --miel: #e9b45c;     /* lo simulado, lo que no hizo la IA */
+  --serif: "Besley", Georgia, serif;
+  --sans: "Hanken Grotesk", system-ui, sans-serif;
+}
+
+@font-face { font-family: "Besley"; src: url("letras/besley.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: "Hanken Grotesk"; src: url("letras/hanken-grotesk.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+
+* { box-sizing: border-box; }
+html { scrollbar-color: var(--cacao) var(--leche); }
+[hidden] { display: none !important; }
+body { margin: 0; color: var(--chonta); accent-color: var(--chonta); caret-color: var(--canela); }
+h1, h2, h3, p, dl, dd, ul, ol { margin: 0; padding: 0; }
+h1, h2, h3 { text-wrap: balance; }
+h1:focus { outline: none; } /* Recibe el foco al cambiar de vista, pero no es un control. */
+::selection { background: var(--chonta); color: var(--fibra); }
+
+a { color: inherit; text-decoration-color: var(--canela); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+a:hover { text-decoration-color: currentColor; }
+:focus-visible { outline: 3px solid var(--chonta); outline-offset: 3px; }
+
+/* La cinta tejida. El color es el del texto. */
+.cinta { height: 40px; background: currentColor; -webkit-mask: url("cinta.svg") repeat-x center; mask: url("cinta.svg") repeat-x center; }
+
+.boton {
+  display: inline-block;
+  min-height: 44px;
+  padding: 9px 20px;
+  border: 2px solid var(--chonta);
+  background: transparent;
+  color: var(--chonta);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 160ms ease-out, color 160ms ease-out;
+}
+.boton:hover { background: var(--chonta); color: var(--leche); }
+.boton.principal { background: var(--chonta); color: var(--leche); }
+.boton.principal:hover { border-color: var(--cacao); background: var(--cacao); }
+.boton.peligro { border-color: var(--achiote); background: var(--achiote); color: var(--espuma); }
+.boton:disabled, .boton:disabled:hover { border-color: var(--cacao); border-style: dashed; background: transparent; color: var(--cacao); cursor: default; }
+
+label { font-weight: 600; }
+input, select, textarea {
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 12px;
+  border: 2px solid var(--cacao);
+  border-radius: 0;
+  background: var(--espuma);
+  color: var(--chonta);
+  font: inherit;
+}
+input:hover, select:hover, textarea:hover { border-color: var(--chonta); }
+input:focus-visible, select:focus-visible, textarea:focus-visible { border-color: var(--chonta); outline-offset: 0; }
+textarea { display: block; resize: vertical; }
+::placeholder { color: var(--cacao); opacity: 1; }
+[aria-invalid] { border-color: var(--achiote); box-shadow: inset 0 0 0 1px var(--achiote); }
+.error-campo { margin-top: 4px; color: var(--achiote); font-weight: 600; }
+.mensaje { font-weight: 600; }
+.mensaje.error { color: var(--achiote); }
