@@ -110,7 +110,7 @@ La hizo el Coordinador el 2026-12-14 sobre las páginas actuales, en Chrome a 14
 | CA-42 | En la lista, "Simulado" y "Claude". En el detalle, "Sugerencia simulada" con su origen resaltado, y "Sugerencia de la IA" con origen Claude |
 | CA-48 | Con `FN-10482`, la laptop dice "Quedan 1 año, 2 meses y 25 días" y el sombrero marca la vuelta 4 de 8; el cargador, "La garantía terminó" |
 | CA-49 | El celular comprado el 14 de diciembre de 2025 dice "Hoy es el último día"; el comprado un día antes, "La garantía terminó" |
-| CA-55 | Con los 23 reclamos de ejemplo se pulsó cada barra con reclamos de las cinco gráficas con filtro, y las cinco cifras con 7 días. Todas abrieron una lista con esa misma cantidad |
+| CA-55 | Con los 23 reclamos de ejemplo se pulsó cada barra con reclamos de las seis gráficas con filtro, y las cinco cifras con 7 días. Todas abrieron una lista con esa misma cantidad |
 
 Se comprobó además: campos vacíos y series que no están en la factura; ingresar una factura con dos unidades iguales, con una serie repetida y con todo vacío; buscar facturas, y volver del detalle a la lista con sus filtros. A 390, 820, 1366 y 1440 px ninguna página se desplaza de lado.
 

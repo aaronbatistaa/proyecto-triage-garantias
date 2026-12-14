@@ -191,7 +191,7 @@ Al agregar los plazos por tipo, la búsqueda con 6 secciones incluyó la esperad
 
 ### Automáticas
 
-`uv run pytest`: 434 pruebas pasan y 1 falla de forma esperada, la de los [40 triages](#con-40-triages-a-la-vez-la-app-deja-de-responder). Ninguna llama a Claude, Ollama ni n8n.
+`uv run pytest`: 446 pruebas pasan y 1 falla de forma esperada, la de los [40 triages](#con-40-triages-a-la-vez-la-app-deja-de-responder). Ninguna llama a Claude, Ollama ni n8n.
 
 - **CI:** ejecuta la suite en Ubuntu 24.04, en cada PR y en cada push a `main`. Pasó en el [PR #16](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/16).
 - **Cobertura:** qué prueba comprueba cada uno de los 55 criterios está en [`cobertura_criterios.md`](../docs/cobertura_criterios.md).
