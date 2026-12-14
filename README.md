@@ -63,6 +63,8 @@ Las demás variables están explicadas en [`.env.example`](.env.example).
 uv run pytest
 ```
 
+Es normal que una salga como `xfailed`: demuestra un [límite conocido](#límites).
+
 **Recorrido a mano**, también con el modo simulado:
 
 1. **Crear.** "Nuevo reclamo", con una compra de hace menos de un año y la descripción "El cargador saca chispas y tiene un rayón".
@@ -128,7 +130,10 @@ El servidor no lee `.env`. Si cambias `DB_PATH` u `OLLAMA_URL`, añade `--env-fi
 | Issues | [Issues](https://github.com/aaronbatistaa/proyecto-triage-garantias/issues?q=is%3Aissue) |
 | Commits identificables | Cada mensaje empieza con su autor: `[Coordinador]` o `[Agente #N]` ([detalle](specs/ai-log.md#cómo-leer-los-commits)) |
 | PRs | [PRs](https://github.com/aaronbatistaa/proyecto-triage-garantias/pulls?q=is%3Apr), con la revisión del Agente #5 en los comentarios |
-| Pruebas unitarias y automatizadas | [`tests/`](tests) |
+| Pruebas unitarias | [`tests/unit`](tests/unit) |
+| Pruebas de integración | [`tests/integration`](tests/integration) |
+| Pruebas automatizadas (CI) | [`ci.yml`](.github/workflows/ci.yml) ejecuta toda la suite en cada PR y en cada push a `main` |
+| Cobertura de los criterios | [`docs/cobertura_criterios.md`](docs/cobertura_criterios.md): qué prueba comprueba cada uno |
 | Historial de cambios | [`CHANGELOG.md`](CHANGELOG.md) |
 | Modelo de datos | [`docs/modelo_datos.md`](docs/modelo_datos.md) |
 | Diagramas de arquitectura, inicial y final | [`specs/architecture.md`](specs/architecture.md) |
@@ -150,4 +155,7 @@ El servidor no lee `.env`. Si cambias `DB_PATH` u `OLLAMA_URL`, añade `--env-fi
 
 ## Límites
 
-Es una demo local: no tiene usuarios ni contraseñas y solo responde en `127.0.0.1`. Si la app se cierra durante un triage, no lo retoma sola; se repite con "Ejecutar triage". Lo que no se probó está en el [ai-log](specs/ai-log.md#sin-probar).
+- Es una demo local: no tiene usuarios ni contraseñas y solo responde en `127.0.0.1`.
+- Si la app se cierra durante un triage, no lo retoma sola; se repite con "Ejecutar triage".
+- Con 40 triages a la vez, la app deja de responder hasta que termina alguno ([detalle](docs/cobertura_criterios.md#error-conocido)).
+- Lo que no se probó está en el [ai-log](specs/ai-log.md#sin-probar).
