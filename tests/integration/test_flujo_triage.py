@@ -237,6 +237,7 @@ def test_ca30_crear_no_espera_al_triage(claude, monkeypatch):
     monkeypatch.setattr(triage, "consultar_claude", claude_lento)
     with socket.socket() as enchufe:
         enchufe.bind(("127.0.0.1", 0))
+        enchufe.listen()  # Desde aquí los pedidos esperan a uvicorn; sin esto, Linux los rechaza si aún no arrancó.
         servidor = uvicorn.Server(uvicorn.Config(app, log_level="warning"))
         hilo = threading.Thread(target=servidor.run, kwargs={"sockets": [enchufe]})
         hilo.start()
