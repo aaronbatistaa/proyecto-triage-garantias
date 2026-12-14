@@ -1,0 +1,337 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-14T16:28:07Z",
+  "title": "Design System: Electrónica Narval",
+  "extensions": {
+    "colorMeta": {
+      "chonta": {
+        "role": "primary",
+        "displayName": "Chonta",
+        "canonical": "#2a1610",
+        "tonalRamp": [
+          "oklch(15% 0.016 37)",
+          "oklch(27% 0.026 37)",
+          "oklch(38% 0.035 37)",
+          "oklch(50% 0.035 37)",
+          "oklch(61% 0.035 37)",
+          "oklch(73% 0.030 37)",
+          "oklch(84% 0.019 37)",
+          "oklch(95% 0.008 37)"
+        ]
+      },
+      "cacao": {
+        "role": "secondary",
+        "displayName": "Cacao",
+        "canonical": "#6d3f26",
+        "tonalRamp": [
+          "oklch(15% 0.034 48)",
+          "oklch(27% 0.056 48)",
+          "oklch(38% 0.075 48)",
+          "oklch(50% 0.075 48)",
+          "oklch(61% 0.075 48)",
+          "oklch(73% 0.063 48)",
+          "oklch(84% 0.041 48)",
+          "oklch(95% 0.016 48)"
+        ]
+      },
+      "canela": {
+        "role": "secondary",
+        "displayName": "Canela",
+        "canonical": "#b4632a",
+        "tonalRamp": [
+          "oklch(15% 0.056 52)",
+          "oklch(27% 0.094 52)",
+          "oklch(38% 0.125 52)",
+          "oklch(50% 0.125 52)",
+          "oklch(61% 0.125 52)",
+          "oklch(73% 0.107 52)",
+          "oklch(84% 0.069 52)",
+          "oklch(95% 0.028 52)"
+        ]
+      },
+      "fibra": {
+        "role": "neutral",
+        "displayName": "Fibra",
+        "canonical": "#dfcbaa",
+        "tonalRamp": [
+          "oklch(15% 0.022 80)",
+          "oklch(27% 0.037 80)",
+          "oklch(38% 0.049 80)",
+          "oklch(50% 0.049 80)",
+          "oklch(61% 0.049 80)",
+          "oklch(73% 0.042 80)",
+          "oklch(84% 0.027 80)",
+          "oklch(95% 0.011 80)"
+        ]
+      },
+      "leche": {
+        "role": "neutral",
+        "displayName": "Leche",
+        "canonical": "#f1e5d0",
+        "tonalRamp": [
+          "oklch(15% 0.014 82)",
+          "oklch(27% 0.023 82)",
+          "oklch(38% 0.031 82)",
+          "oklch(50% 0.031 82)",
+          "oklch(61% 0.031 82)",
+          "oklch(73% 0.026 82)",
+          "oklch(84% 0.017 82)",
+          "oklch(95% 0.007 82)"
+        ]
+      },
+      "espuma": {
+        "role": "neutral",
+        "displayName": "Espuma",
+        "canonical": "#fbf6ec",
+        "tonalRamp": [
+          "oklch(15% 0.006 85)",
+          "oklch(27% 0.011 85)",
+          "oklch(38% 0.014 85)",
+          "oklch(50% 0.014 85)",
+          "oklch(61% 0.014 85)",
+          "oklch(73% 0.012 85)",
+          "oklch(84% 0.008 85)",
+          "oklch(95% 0.003 85)"
+        ]
+      },
+      "achiote": {
+        "role": "tertiary",
+        "displayName": "Achiote",
+        "canonical": "#8f1d14",
+        "tonalRamp": [
+          "oklch(15% 0.068 29)",
+          "oklch(27% 0.113 29)",
+          "oklch(38% 0.151 29)",
+          "oklch(50% 0.151 29)",
+          "oklch(61% 0.151 29)",
+          "oklch(73% 0.128 29)",
+          "oklch(84% 0.083 29)",
+          "oklch(95% 0.033 29)"
+        ]
+      },
+      "miel": {
+        "role": "tertiary",
+        "displayName": "Miel",
+        "canonical": "#e9b45c",
+        "tonalRamp": [
+          "oklch(15% 0.055 78)",
+          "oklch(27% 0.092 78)",
+          "oklch(38% 0.122 78)",
+          "oklch(50% 0.122 78)",
+          "oklch(61% 0.122 78)",
+          "oklch(73% 0.104 78)",
+          "oklch(84% 0.067 78)",
+          "oklch(95% 0.027 78)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Título de la copa."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Títulos de sección de la página pública."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Pasos del proceso."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Texto de la página pública."
+      },
+      "portal-headline": {
+        "displayName": "Headline del portal",
+        "purpose": "Título de cada vista."
+      },
+      "portal-title": {
+        "displayName": "Title del portal",
+        "purpose": "Paneles y diálogos."
+      },
+      "portal-body": {
+        "displayName": "Body del portal",
+        "purpose": "Datos, tablas y textos."
+      },
+      "portal-label": {
+        "displayName": "Label del portal",
+        "purpose": "Etiquetas, botones y marcas."
+      },
+      "portal-cifra": {
+        "displayName": "Cifra",
+        "purpose": "Indicadores."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "control",
+        "value": "160ms ease-out",
+        "purpose": "Cambio de color en botones y filas."
+      },
+      {
+        "name": "alejar-sombrero",
+        "value": "1100ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "La vista se aleja al registrar el reclamo."
+      },
+      {
+        "name": "mes",
+        "value": "500ms ease-out 500ms",
+        "purpose": "Aparecen el mes y los números cuando el sombrero ya se alejó."
+      },
+      {
+        "name": "espera",
+        "value": "3s linear infinite",
+        "purpose": "Gira el anillo mientras llega la sugerencia. Quieto con menos movimiento."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "publica-sin-numeros",
+        "value": "1100px"
+      },
+      {
+        "name": "portal-una-columna",
+        "value": "1000px"
+      },
+      {
+        "name": "publica-una-columna",
+        "value": "800px"
+      },
+      {
+        "name": "portal-telefono",
+        "value": "600px"
+      },
+      {
+        "name": "publica-ventana-baja",
+        "value": "(min-width: 801px) and (max-height: 859px)"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Botón principal",
+      "kind": "button",
+      "refersTo": "boton-principal",
+      "description": "La acción principal de cada tarea.",
+      "html": "<button class=\"ds-principal\">Enviar reclamo</button>",
+      "css": ".ds-principal { display: inline-block; min-height: 44px; padding: 9px 20px; border: 2px solid var(--chonta, #2a1610); background: transparent; color: var(--chonta, #2a1610); font: 600 1.0625rem/1.45 var(--sans, 'Hanken Grotesk', system-ui, sans-serif); cursor: pointer; transition: background-color 160ms ease-out, color 160ms ease-out; background: var(--chonta, #2a1610); color: var(--leche, #f1e5d0); } .ds-principal:hover { border-color: var(--cacao, #6d3f26); background: var(--cacao, #6d3f26); } .ds-principal:focus-visible { outline: 3px solid var(--chonta, #2a1610); outline-offset: 3px; }"
+    },
+    {
+      "name": "Botón secundario",
+      "kind": "button",
+      "refersTo": "boton",
+      "description": "Acciones de apoyo. Se llena al pasar el puntero.",
+      "html": "<button class=\"ds-boton\">Guardar cambios</button> <button class=\"ds-boton\" disabled>Guardar cambios</button>",
+      "css": ".ds-boton { display: inline-block; min-height: 44px; padding: 9px 20px; border: 2px solid var(--chonta, #2a1610); background: transparent; color: var(--chonta, #2a1610); font: 600 1.0625rem/1.45 var(--sans, 'Hanken Grotesk', system-ui, sans-serif); cursor: pointer; transition: background-color 160ms ease-out, color 160ms ease-out; } .ds-boton:hover { background: var(--chonta, #2a1610); color: var(--leche, #f1e5d0); } .ds-boton:focus-visible { outline: 3px solid var(--chonta, #2a1610); outline-offset: 3px; } .ds-boton:disabled, .ds-boton:disabled:hover { border-color: rgb(109 63 38 / 35%); background: transparent; color: var(--cacao, #6d3f26); cursor: default; }"
+    },
+    {
+      "name": "Botón de peligro",
+      "kind": "button",
+      "refersTo": "boton-peligro",
+      "description": "Solo en el diálogo que confirma el descarte.",
+      "html": "<button class=\"ds-peligro\">Descartar reclamo</button>",
+      "css": ".ds-peligro { display: inline-block; min-height: 44px; padding: 9px 20px; border: 2px solid var(--chonta, #2a1610); background: transparent; color: var(--chonta, #2a1610); font: 600 1.0625rem/1.45 var(--sans, 'Hanken Grotesk', system-ui, sans-serif); cursor: pointer; transition: background-color 160ms ease-out, color 160ms ease-out; border-color: var(--achiote, #8f1d14); background: var(--achiote, #8f1d14); color: var(--espuma, #fbf6ec); } .ds-peligro:focus-visible { outline: 3px solid var(--chonta, #2a1610); outline-offset: 3px; }"
+    },
+    {
+      "name": "Campo del portal",
+      "kind": "input",
+      "refersTo": "campo-portal",
+      "description": "Etiqueta visible encima; normal y con error.",
+      "html": "<div class=\"ds-campo\"><label for=\"ds-t1\">Técnico</label><input id=\"ds-t1\"></div><div class=\"ds-campo\"><label for=\"ds-t2\">Técnico</label><input id=\"ds-t2\" aria-invalid=\"true\" aria-describedby=\"ds-e2\"><p id=\"ds-e2\">Escribe quién atenderá el reclamo</p></div>",
+      "css": ".ds-campo { font: 600 1.0625rem/1.45 var(--sans, 'Hanken Grotesk', system-ui, sans-serif); color: var(--chonta, #2a1610); margin-bottom: 18px; } .ds-campo label { display: block; margin-bottom: 4px; } .ds-campo input { box-sizing: border-box; width: 100%; min-height: 46px; padding: 8px 12px; border: 2px solid var(--cacao, #6d3f26); border-radius: 0; background: var(--espuma, #fbf6ec); color: inherit; font: inherit; font-weight: 400; } .ds-campo input:hover { border-color: var(--chonta, #2a1610); } .ds-campo input:focus-visible { border-color: var(--chonta, #2a1610); outline: 3px solid var(--chonta, #2a1610); outline-offset: 0; } .ds-campo input[aria-invalid] { border-color: var(--achiote, #8f1d14); box-shadow: inset 0 0 0 1px var(--achiote, #8f1d14); } .ds-campo p { margin: 4px 0 0; color: var(--achiote, #8f1d14); }"
+    },
+    {
+      "name": "Enlace",
+      "kind": "nav",
+      "description": "Subrayado canela; el texto nunca es canela.",
+      "html": "<a class=\"ds-enlace\" href=\"#\">Volver a la lista</a>",
+      "css": ".ds-enlace { font: 600 1.0625rem/1.45 var(--sans, 'Hanken Grotesk', system-ui, sans-serif); color: var(--chonta, #2a1610); font-weight: 400; text-decoration: underline 2px var(--canela, #b4632a); text-underline-offset: 4px; } .ds-enlace:hover { text-decoration-color: currentColor; } .ds-enlace:focus-visible { outline: 3px solid var(--chonta, #2a1610); outline-offset: 3px; }"
+    },
+    {
+      "name": "Marca Simulado",
+      "kind": "chip",
+      "refersTo": "marca-simulado",
+      "description": "Identifica lo que no hizo la IA.",
+      "html": "<span class=\"ds-simulado\">Simulado</span>",
+      "css": ".ds-simulado { font: 600 1.0625rem/1.45 var(--sans, 'Hanken Grotesk', system-ui, sans-serif); color: var(--chonta, #2a1610); display: inline-flex; padding: 1px 9px; background: var(--miel, #e9b45c); outline: 2px dashed var(--chonta, #2a1610); outline-offset: -2px; }"
+    },
+    {
+      "name": "Marca de urgencia alta",
+      "kind": "chip",
+      "refersTo": "marca-alta",
+      "description": "Triángulo, texto y fondo achiote.",
+      "html": "<span class=\"ds-alta\">Alta</span>",
+      "css": ".ds-alta { font: 600 1.0625rem/1.45 var(--sans, 'Hanken Grotesk', system-ui, sans-serif); color: var(--chonta, #2a1610); display: inline-flex; align-items: center; gap: 6px; padding: 1px 9px; background: var(--achiote, #8f1d14); color: var(--espuma, #fbf6ec); } .ds-alta::before { content: ''; border: 5px solid transparent; border-top: 0; border-bottom: 9px solid; }"
+    },
+    {
+      "name": "Anillo de estado",
+      "kind": "custom",
+      "description": "Vacío, a medias, lleno o tachado, siempre con su nombre.",
+      "html": "<div class=\"ds-estados\"><span>Pendiente</span><span class=\"ds-asignado\">Asignado</span><span class=\"ds-atendido\">Atendido</span><span class=\"ds-descartado\">Descartado</span></div>",
+      "css": ".ds-estados { font: 600 1.0625rem/1.45 var(--sans, 'Hanken Grotesk', system-ui, sans-serif); color: var(--chonta, #2a1610); display: flex; flex-wrap: wrap; gap: 8px 20px; font-weight: 400; } .ds-estados span { display: inline-flex; align-items: center; gap: 8px; } .ds-estados span::before { content: ''; flex: none; width: 15px; height: 15px; border: 3px solid var(--chonta, #2a1610); border-radius: 50%; } .ds-estados .ds-asignado::before { background: linear-gradient(0deg, var(--chonta, #2a1610) 50%, transparent 50%); } .ds-estados .ds-atendido::before { background: var(--chonta, #2a1610); } .ds-estados .ds-descartado::before { border-color: var(--cacao, #6d3f26); background: linear-gradient(135deg, transparent 38%, var(--cacao, #6d3f26) 38% 62%, transparent 62%); }"
+    },
+    {
+      "name": "Paneles de sugerencia y decisión",
+      "kind": "card",
+      "refersTo": "panel-sugerencia",
+      "description": "Fibra: lo que dice la IA. Espuma: lo que decide la persona.",
+      "html": "<div class=\"ds-paneles\"><section><h2>Sugerencia de la IA</h2><p>La garantía cubre el producto.</p></section><section><h2>Decisión de la persona</h2><p>Reparar sin costo.</p></section></div>",
+      "css": ".ds-paneles { font: 600 1.0625rem/1.45 var(--sans, 'Hanken Grotesk', system-ui, sans-serif); color: var(--chonta, #2a1610); display: grid; grid-template-columns: 1fr 1fr; border: 2px solid var(--chonta, #2a1610); font-weight: 400; } .ds-paneles section { padding: 24px 28px 28px; background: var(--fibra, #dfcbaa); } .ds-paneles section + section { background: var(--espuma, #fbf6ec); } .ds-paneles h2 { margin: 0 0 14px; font: 700 1.3rem/1.25 var(--serif, Besley, Georgia, serif); letter-spacing: -0.015em; } .ds-paneles p { margin: 0; }"
+    },
+    {
+      "name": "Cinta tejida",
+      "kind": "custom",
+      "description": "Banda de borde a borde. Toma el color del texto.",
+      "html": "<div class=\"ds-fondo\"><div class=\"ds-cinta\"></div></div>",
+      "css": ".ds-fondo { background: var(--chonta, #2a1610); color: var(--fibra, #dfcbaa); } .ds-cinta { height: 40px; background: currentColor; -webkit-mask: url(\"data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2248%22 height=%2240%22 shape-rendering=%22crispEdges%22%3E  %3Cpath d=%22M0 0h48v4H0zM0 36h48v4H0z%22/%3E  %3Cpath d=%22M0 8h16v5H0zM8 13h16v5H8zM16 18h16v5H16zM8 23h16v5H8zM0 28h16v5H0z%22/%3E%3C/svg%3E\") repeat-x center; mask: url(\"data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2248%22 height=%2240%22 shape-rendering=%22crispEdges%22%3E  %3Cpath d=%22M0 0h48v4H0zM0 36h48v4H0z%22/%3E  %3Cpath d=%22M0 8h16v5H0zM8 13h16v5H8zM16 18h16v5H16zM8 23h16v5H8zM0 28h16v5H0z%22/%3E%3C/svg%3E\") repeat-x center; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Doce vueltas, doce meses",
+    "overview": "El sombrero pintao de La Pintada, Coclé, se teje en vueltas. Aquí tiene doce, una por cada mes de garantía. De él salen los colores, los anillos y la cinta tejida.\n\nLa página pública (`/`) convence y tiene una sola tarea: registrar el reclamo. El sombrero llena la pantalla y el formulario va en su centro, la copa. Al enviar, la vista se aleja y muestra los meses usados, el actual y los que quedan.\n\nEl portal (`/equipo`) es para trabajar. Usa los mismos materiales con más calma: la cinta queda solo en el encabezado y el resto son datos, líneas y dos paneles. Lo que dice la IA y lo que decide la persona nunca se mezclan.",
+    "keyCharacteristics": [
+      "Chocolate y beige, sin blanco ni negro puros.",
+      "Esquinas rectas y líneas de 2 px. Lo redondo es solo para los anillos.",
+      "Superficies planas: ninguna sombra.",
+      "Cada estado se entiende por su texto o su forma, además del color."
+    ],
+    "rules": [
+      {
+        "name": "La regla de la canela",
+        "body": "Como señal de estado, la canela marca solo lo que está en curso: el mes actual y la espera de la sugerencia. Siempre la acompaña un texto que dice lo mismo. Fuera de eso solo es un hilo fino: el subrayado de los enlaces, el cursor de escritura y una hebra del tejido. Nunca colorea texto.",
+        "section": "colors"
+      },
+      {
+        "name": "La regla de las dos voces",
+        "body": "En los paneles del detalle, fibra es lo que dice la IA y espuma es lo que decide la persona. No se intercambian.",
+        "section": "colors"
+      },
+      {
+        "name": "La regla de la serif",
+        "body": "En el portal, Besley queda para la marca y los títulos. Todo lo que se lee, se llena o se pulsa va en Hanken Grotesk.",
+        "section": "typography"
+      },
+      {
+        "name": "La regla de la línea cortada",
+        "body": "En el portal, un borde de guiones significa «simulado» y nada más. En la página pública, la única línea de guiones es la que encabeza «No cubre». Las pintas del sombrero son tejido, no bordes.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "**Do** usar los colores por su nombre (`var(--chonta)`), desde `base.css`.",
+      "**Do** acompañar cada color de estado con un texto o una forma.",
+      "**Do** mantener doce vueltas: cada una es un mes de garantía.",
+      "**Do** usar la cinta para unir secciones, de borde a borde.",
+      "**Do** respetar la preferencia de menos movimiento en cada animación nueva."
+    ],
+    "donts": [
+      "**Don't** escribir texto en canela.",
+      "**Don't** usar miel ni bordes de guiones en el portal para algo que no sea simulado.",
+      "**Don't** mostrar en el panel de la persona un valor que puso la IA sin decirlo debajo («Sugerida por la IA»).",
+      "**Don't** agregar sombras ni esquinas redondeadas.",
+      "**Don't** usar Besley en tablas, campos o botones del portal."
+    ]
+  }
+}

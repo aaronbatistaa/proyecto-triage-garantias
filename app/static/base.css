@@ -3,7 +3,7 @@
 :root {
   --chonta: #2a1610;   /* chocolate amargo: texto, líneas y acción principal */
   --cacao: #6d3f26;    /* chocolate con leche: texto secundario y bordes */
-  --canela: #b4632a;   /* lo que está en curso. Nunca en texto: no contrasta lo suficiente */
+  --canela: #b4632a;   /* lo que está en curso, y líneas finas. Nunca en texto: no contrasta lo suficiente */
   --fibra: #dfcbaa;    /* beige: fondo de la página pública */
   --leche: #f1e5d0;    /* beige claro: fondo del portal y de los campos */
   --espuma: #fbf6ec;   /* casi blanco: campos y paneles del portal */
@@ -49,6 +49,7 @@ a:hover { text-decoration-color: currentColor; }
 .boton.principal { background: var(--chonta); color: var(--leche); }
 .boton.principal:hover { border-color: var(--cacao); background: var(--cacao); }
 .boton.peligro { border-color: var(--achiote); background: var(--achiote); color: var(--espuma); }
+.boton.peligro:hover { border-color: var(--chonta); background: var(--chonta); }
 .boton:disabled, .boton:disabled:hover { border-color: rgb(109 63 38 / 35%); background: transparent; color: var(--cacao); cursor: default; }
 
 label { font-weight: 600; }
