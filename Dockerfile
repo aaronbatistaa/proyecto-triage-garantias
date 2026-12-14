@@ -17,6 +17,9 @@ ENV UV_MANAGED_PYTHON=1 \
     UV_LINK_MODE=copy \
     UV_COMPILE_BYTECODE=1
 
+# La imagen no trae los certificados. Sin ellos fallan las conexiones seguras con Clerk y con Claude.
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
+
 COPY --from=ollama /usr/bin/ollama /usr/bin/ollama
 COPY --from=ollama /usr/lib/ollama /usr/lib/ollama
 COPY --from=ollama /root/.ollama/models /root/.ollama/models
