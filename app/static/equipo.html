@@ -11,6 +11,7 @@
   <script src="/static/comun.js" defer></script>
   <script src="/static/dashboards.js" defer></script>
   <script src="/static/facturas.js" defer></script>
+  <script src="/static/progreso.js" defer></script>
   <script src="/static/sesion.js" defer></script>
   <script src="/static/equipo.js" defer></script>
 </head>
@@ -22,6 +23,7 @@
     <a class="portal" href="#/">Electrónica Narval <span>Portal del equipo</span></a>
     <nav aria-label="Secciones" id="navegacion" hidden>
       <a href="#/" data-seccion="reclamos">Reclamos</a>
+      <a href="#/progreso" class="solo-tecnico" data-seccion="progreso">Mi progreso</a>
       <a href="#/dashboards" class="solo-supervisor" data-seccion="dashboards">Dashboards</a>
       <a href="#/facturas" class="solo-supervisor" data-seccion="facturas">Facturas</a>
     </nav>
@@ -209,6 +211,29 @@
           <p class="mensaje" id="mensaje-decision" role="status"></p>
         </section>
       </div>
+    </div>
+  </section>
+
+  <section id="vista-progreso" hidden>
+    <div class="encabezado-lista"><h1 tabindex="-1">Mi progreso</h1></div>
+    <div id="progreso" hidden>
+      <div class="meta">
+        <div>
+          <h2>Meta de hoy</h2>
+          <p class="avance"><strong id="meta-hoy"></strong> <span id="meta-diaria"></span></p>
+          <div class="tramos" id="meta-tramos" aria-hidden="true"></div>
+          <p id="meta-mensaje" role="status"></p>
+        </div>
+        <form id="formulario-meta">
+          <label for="meta-nueva">Mi meta de casos por día</label>
+          <div><input type="number" id="meta-nueva" min="1" max="20" step="1" required> <button type="submit" class="boton">Guardar meta</button></div>
+          <p class="mensaje" id="mensaje-meta" role="status"></p>
+        </form>
+      </div>
+      <div class="estados" id="cifras-progreso"></div>
+      <p id="mas-antiguo"></p>
+      <!-- dashboards.js dibuja la gráfica y su tabla. -->
+      <div class="graficas"><figure id="grafica-progreso" class="ancha"><figcaption>Casos que atendí en los últimos 14 días</figcaption></figure></div>
     </div>
   </section>
 

@@ -7,6 +7,7 @@ Cada entrega es una rama que se une a `main` con un PR. De la más reciente a la
 **Agregado**
 - Inicio de sesión con Clerk en el portal del equipo. Es opcional en la computadora y obligatorio en Railway: sin las claves, la app no arranca ahí.
 - Dos roles. El supervisor ve todo, clasifica, asigna y descarta; el técnico ve solo sus casos, registra la solución y los atiende. La API comprueba cada permiso.
+- Sección Mi progreso para cada técnico: meta diaria, casos por atender, tiempo medio y atendidos por día.
 - El técnico se elige de una lista de usuarios. El detalle muestra quién tomó la última decisión.
 - Rutas `GET /api/acceso` y `GET /api/yo`, y los campos `tecnico_id` y `decidido_por` en el reclamo.
 - Archivos para publicar en Railway: un contenedor con la app y Ollama, y `publicar.yml`, que corre las pruebas antes de publicar.

@@ -194,3 +194,12 @@ Se rechaza si el número de factura ya existe o si una serie ya está en otra fa
 El técnico lee el caso y la sugerencia, registra la solución que aplicó y lo marca como atendido; su solución es la recomendación final. Para él, el reclamo de otro responde igual que uno que no existe. Si el supervisor lo reasigna, deja de verlo. Los permisos los comprueba la API; la página solo oculta lo que no se puede usar.
 
 **RN-42. Quién decidió.** Con inicio de sesión, cada cambio hecho por una persona guarda su nombre en `decidido_por`. Como un estado final no admite cambios, ahí queda quién atendió o descartó el reclamo. El triage no lo cambia. No se guarda el historial completo.
+
+**RN-43. Mi progreso.** Cada técnico ve cómo va, solo con los reclamos que tiene asignados y sin compararse con sus compañeros:
+
+- **Meta de hoy:** cuántos se atendieron hoy y cuántos faltan. Cada técnico elige su meta, un entero de 1 a 20; mientras no la elija, es 3.
+- **Por atender:** cuántos tiene `Asignado`, cuántos de esos con urgencia `Alta` y cuál se registró primero.
+- **Atendidos** en total, y por día de cierre en los últimos 14 días.
+- **Tiempo medio de atención,** como en RN-34: desde que se registra hasta que se atiende, no desde que se le asigna.
+
+Un reclamo cuenta para quien lo tiene asignado, aunque lo cierre el supervisor. Sin inicio de sesión no hay técnicos, así que esta sección no aparece.

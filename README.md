@@ -119,6 +119,7 @@ El cliente no tiene usuario. El portal del equipo pide iniciar sesión con [Cler
 | Corregir el área y la urgencia; ejecutar el triage | Sí | No |
 | Asignar, reasignar y descartar | Sí | No |
 | Dashboards y facturas | Sí | No |
+| Mi progreso: su meta diaria, sus casos y su tiempo de atención | No | Sí |
 
 Para activarlo:
 

@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints, model_validator
 
 from app import db, ejemplo, personas, reglas, triage
-from app.personas import Actual, Supervisor
+from app.personas import Actual, Supervisor, Tecnico
 
 ESTATICOS = Path(__file__).parent / "static"
 registro = logging.getLogger("uvicorn.error")  # El registro que uvicorn ya muestra en la terminal.
@@ -291,6 +291,22 @@ def ejecutar_triage(id: int, persona: Supervisor):
 @app.get("/api/metricas")
 def metricas(persona: Supervisor, dias: Periodo | None = None):
     return db.metricas(dias and int(dias))
+
+
+class Meta(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    diaria: Annotated[int, Field(strict=True, ge=1, le=20)]
+
+
+@app.get("/api/progreso")
+def progreso(persona: Tecnico):
+    return db.progreso(persona.id)
+
+
+@app.put("/api/progreso/meta")
+def cambiar_meta(meta: Meta, persona: Tecnico):
+    db.guardar_meta(persona.id, meta.diaria)
+    return db.progreso(persona.id)
 
 
 @app.post("/api/garantia")

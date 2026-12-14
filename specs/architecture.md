@@ -229,7 +229,7 @@ Cuatro detalles del portal:
 │   └── static/
 │       ├── base.css            Colores, letra, botones y campos comunes
 │       ├── index.html          Página pública, con landing.css y landing.js
-│       ├── equipo.html         Portal: equipo.css, sesion.js, equipo.js (Reclamos), dashboards.js y facturas.js
+│       ├── equipo.html         Portal: equipo.css, sesion.js, equipo.js (Reclamos), progreso.js, dashboards.js y facturas.js
 │       ├── comun.js            Pedidos, fechas y errores de campo comunes
 │       ├── cinta.svg, icono.svg
 │       ├── letras/             Besley y Hanken Grotesk, con sus licencias
@@ -462,7 +462,7 @@ Los tres se pueden apagar o cortar a mitad de un pedido. El servidor MCP de esto
 
 | Decisión | Alternativa descartada | Motivo |
 |---|---|---|
-| Siete módulos en una carpeta | Capas de servicios, repositorios y modelos | Para tres tablas y trece endpoints, las capas solo añaden archivos que explicar |
+| Siete módulos en una carpeta | Capas de servicios, repositorios y modelos | Para cuatro tablas y quince endpoints, las capas solo añaden archivos que explicar |
 | Cédula, factura y serie, comprobadas contra las facturas | Pedir solo la cédula | Cualquiera puede escribir la cédula de otra persona. Con la factura hace falta además un dato que tiene quien compró, y el producto y la fecha ya no se pueden inventar. La serie demuestra que el producto es el que se vendió, y no otro igual |
 | El error no dice si falló la cédula o la factura | Un mensaje para cada caso | Serviría para averiguar quién compró. Si las dos coinciden, sí dice que falló la serie: quien escribe ya tiene la factura |
 | Una fila por unidad, con la serie como clave | Una columna de cantidad | Dos televisores iguales tienen series distintas, y cada reclamo es de uno |

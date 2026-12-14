@@ -1,4 +1,4 @@
-"""Todas las lecturas y escrituras de la base. El diseño de sus tres tablas se explica en docs/modelo_datos.md."""
+"""Todas las lecturas y escrituras de la base. El diseño de sus cuatro tablas se explica en docs/modelo_datos.md."""
 
 import json
 import os
@@ -101,6 +101,12 @@ CREATE TABLE IF NOT EXISTS reclamos (
         OR (triage_origen IS NOT NULL AND aplica_garantia IS NOT NULL AND politica_citada IS NOT NULL
             AND area IS NOT NULL AND urgencia IS NOT NULL AND recomendacion_ia IS NOT NULL)
     )
+);
+
+CREATE TABLE IF NOT EXISTS metas (
+    tecnico_id          TEXT PRIMARY KEY NOT NULL,
+    diaria              INTEGER NOT NULL
+                        CONSTRAINT meta_valida CHECK (diaria BETWEEN 1 AND 20)
 );
 """
 
@@ -391,6 +397,47 @@ def guardar_triage(id: int, vigente: bool, sugerencia: dict | None) -> dict:
         return _cambiar(con, id, valores)
 
 
+def _horas_de_atencion(reclamo) -> float:
+    """RN-12: un reclamo atendido ya no cambia, así que su último cambio fue el cierre."""
+    abierto = datetime.fromisoformat(reclamo["updated_at"]) - datetime.fromisoformat(reclamo["created_at"])
+    return abierto.total_seconds() / 3600
+
+
+def _promedio(horas: list[float]) -> float | None:
+    return round(sum(horas) / len(horas), 2) if horas else None
+
+
+def progreso(tecnico_id: str) -> dict:
+    """RN-43: cómo va un técnico, solo con sus reclamos."""
+    with _conexion() as con:
+        meta = con.execute("SELECT diaria FROM metas WHERE tecnico_id = ?", (tecnico_id,)).fetchone()
+    suyos = listar(solo_de=tecnico_id)
+    abiertos = [r for r in suyos if r["estado"] == "Asignado"]
+    atendidos = [r for r in suyos if r["estado"] == "Atendido"]
+    hoy = reglas.ahora().date()
+    por_dia = {(hoy - timedelta(days=n)).isoformat(): 0 for n in range(13, -1, -1)}
+    for reclamo in atendidos:
+        cierre = reclamo["updated_at"][:10]
+        if cierre in por_dia:
+            por_dia[cierre] += 1
+    antiguo = min(abiertos, key=lambda r: r["created_at"], default=None)
+    return {
+        "meta": meta["diaria"] if meta else reglas.META_DIARIA,
+        "hoy": por_dia[hoy.isoformat()],
+        "por_dia": [{"fecha": fecha, "cantidad": cantidad} for fecha, cantidad in por_dia.items()],
+        "abiertos": len(abiertos),
+        "urgentes": sum(r["urgencia"] == "Alta" for r in abiertos),
+        "mas_antiguo": antiguo and {campo: antiguo[campo] for campo in ("id", "producto", "created_at")},
+        "atendidos": len(atendidos),
+        "horas_atencion": _promedio([_horas_de_atencion(r) for r in atendidos]),
+    }
+
+
+def guardar_meta(tecnico_id: str, diaria: int) -> None:
+    with _transaccion() as con:
+        con.execute("INSERT OR REPLACE INTO metas VALUES (?, ?)", (tecnico_id, diaria))
+
+
 def metricas(dias: int | None = None) -> dict:
     """RN-23, RN-24 y RN-34. Con `dias`, solo los reclamos registrados en ese periodo, contando hoy."""
     primer_dia = _primer_dia(dias)
@@ -431,9 +478,8 @@ def metricas(dias: int | None = None) -> dict:
         if fila["asignado_a"]:
             suyos = por_tecnico.setdefault(fila["asignado_a"], {"Asignado": 0, "Atendido": 0, "Descartado": 0})
             suyos[fila["estado"]] += 1
-        if fila["estado"] == "Atendido":  # RN-12: ya no cambia, así que su último cambio fue el cierre.
-            abierto = datetime.fromisoformat(fila["updated_at"]) - datetime.fromisoformat(fila["created_at"])
-            horas.append(abierto.total_seconds() / 3600)
+        if fila["estado"] == "Atendido":
+            horas.append(_horas_de_atencion(fila))
 
     tecnicos = sorted(por_tecnico.items(), key=lambda par: (-sum(par[1].values()), par[0]))
     return {
@@ -445,5 +491,5 @@ def metricas(dias: int | None = None) -> dict:
         "por_tecnico": [{"tecnico": tecnico, **estados} for tecnico, estados in tecnicos],
         "por_dia": [{"fecha": fecha, "cantidad": cantidad} for fecha, cantidad in por_dia.items()],
         "cobertura": cobertura,
-        "horas_atencion": round(sum(horas) / len(horas), 2) if horas else None,
+        "horas_atencion": _promedio(horas),
     }

@@ -150,4 +150,11 @@ def supervisor(persona: Actual) -> Persona:
     return persona
 
 
+def tecnico(persona: Actual) -> Persona:
+    if persona.rol != "tecnico":
+        raise SinAcceso(403, "Esta sección es de los técnicos")
+    return persona
+
+
 Supervisor = Annotated[Persona, Depends(supervisor)]
+Tecnico = Annotated[Persona, Depends(tecnico)]

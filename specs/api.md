@@ -19,6 +19,8 @@ Dirección base en la computadora: `http://127.0.0.1:8000`. Publicada, la que as
 | `GET` | `/api/facturas` | [Listar las facturas](#listar-las-facturas) | Supervisor |
 | `GET` | `/api/acceso` | [Saber si hay que iniciar sesión](#saber-si-hay-que-iniciar-sesión) | Público |
 | `GET` | `/api/yo` | [Quién soy](#quién-soy) | Equipo |
+| `GET` | `/api/progreso` | [Mi progreso](#mi-progreso) | Técnico |
+| `PUT` | `/api/progreso/meta` | [Elegir mi meta](#mi-progreso) | Técnico |
 | `GET` | `/` | La página pública, con el formulario | Público |
 | `GET` | `/equipo` | El portal del equipo. La página no trae datos: los pide a la API | Público |
 
@@ -441,6 +443,33 @@ Los ids del ejemplo son inventados. `nombre` es el de Clerk o, si no tiene, el c
 
 **Reglas:** RN-39 a RN-41.
 
+## Mi progreso
+
+`GET /api/progreso`. Solo con los reclamos del técnico que la pide.
+
+**200.**
+
+```json
+{
+  "meta": 3,
+  "hoy": 1,
+  "por_dia": [{ "fecha": "2026-12-14", "cantidad": 0 }, { "fecha": "2026-12-15", "cantidad": 1 }],
+  "abiertos": 1,
+  "urgentes": 1,
+  "mas_antiguo": { "id": 3, "producto": "Laptop N14", "created_at": "2026-12-14T12:00:03.000000-05:00" },
+  "atendidos": 1,
+  "horas_atencion": 24.0
+}
+```
+
+`por_dia` trae siempre 14 días; aquí se muestran dos. `mas_antiguo` es nulo si no tiene casos por atender, y `horas_atencion`, si no ha atendido ninguno.
+
+`PUT /api/progreso/meta` con `{ "diaria": 5 }` guarda su meta y responde lo mismo que arriba.
+
+**Errores:** 403 si no es un técnico; 422 si `diaria` no es un entero de 1 a 20.
+
+**Reglas:** RN-43.
+
 ## Webhook de n8n
 
 Lo llama la app después de crear un reclamo, si `N8N_WEBHOOK_URL` tiene valor (RN-26).
@@ -586,3 +615,4 @@ Guarda el texto en `recomendacion_ia`, actualiza `updated_at` y devuelve el recl
 | CA-58 | `GET /api/reclamos`, y `GET` y `PATCH /api/reclamos/{id}` con la sesión de un técnico |
 | CA-59 | `PATCH`, `DELETE`, `POST .../triage`, `GET /api/metricas` y `/api/facturas` con la sesión de un técnico, y el portal |
 | CA-60 | `decidido_por` en `PATCH`, `DELETE` y `GET`, y el detalle del portal |
+| CA-61 | `GET /api/progreso`, `PUT /api/progreso/meta` y el portal |

@@ -6,7 +6,7 @@ Salvo que se diga otra cosa, hoy es 2026-12-14 y la cédula `8-000-1001` tiene l
 
 Algunos criterios necesitan una comprobación a mano, cuyo resultado se anota en `specs/ai-log.md`:
 
-- **CA-07, CA-27 a CA-29, CA-42, CA-48, CA-49, CA-55, CA-59 y CA-60:** los datos se comprueban en la API con pruebas automáticas; lo que muestra la pantalla, a mano.
+- **CA-07, CA-27 a CA-29, CA-42, CA-48, CA-49, CA-55 y CA-59 a CA-61:** los datos se comprueban en la API con pruebas automáticas; lo que muestra la pantalla, a mano.
 - **CA-35:** se comprueba a mano con la API real de Claude.
 
 ## Crear
@@ -378,3 +378,8 @@ En estos criterios, Ana es supervisora y Luis e Iris son técnicos. El reclamo 1
 - **Dado** el reclamo 1
 - **Cuando** Luis lo atiende
 - **Entonces** el detalle muestra `Luis Gómez` como última decisión, también para Ana.
+
+**CA-61. Mi progreso** (RN-43)
+- **Dado** que Luis tiene asignados los reclamos 1 y 3, registrados el `2026-12-14`, y el 3 es de urgencia `Alta`
+- **Cuando** el `2026-12-15` atiende el 1 y abre Mi progreso
+- **Entonces** ve 1 de 3 casos atendidos hoy, 1 por atender, 1 de urgencia alta, el 3 como el que más espera y un tiempo medio de 24 horas. Si cambia su meta a 5, la de Iris sigue en 3. Ana recibe 403 y no ve la sección.

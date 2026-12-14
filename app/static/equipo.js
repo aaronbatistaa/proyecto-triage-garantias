@@ -5,7 +5,7 @@
 //   2. Vistas    qué se ve según la dirección, y actualizar lo que se ve
 //   3. Lista     4. Detalle    5. Eventos
 //
-// Pedir datos y mostrar errores está en comun.js. Las otras secciones, en dashboards.js y facturas.js.
+// Pedir datos y mostrar errores está en comun.js. Las otras secciones, en progreso.js, dashboards.js y facturas.js.
 
 const CERRADOS = ["Atendido", "Descartado"];
 const CADA = 2000; // Cada cuánto se consulta la lista, o un reclamo que espera su sugerencia.
@@ -27,8 +27,8 @@ const avisosTriage = new Map(); // id del reclamo -> lo que respondió su últim
 //      #/?estado=Pendiente&area=Hardware    #/reclamo/12    #/dashboards?dias=7
 //      #/facturas    #/facturas/nueva       #/factura/FN-10482
 
-const VISTAS = ["lista", "detalle", "dashboards", "facturas", "factura", "nueva"];
-const SECCION = { detalle: "reclamos", lista: "reclamos", dashboards: "dashboards" }; // Las demás son de facturas.
+const VISTAS = ["lista", "detalle", "progreso", "dashboards", "facturas", "factura", "nueva"];
+const SECCION = { detalle: "reclamos", lista: "reclamos", progreso: "progreso", dashboards: "dashboards" }; // Las demás son de facturas.
 let filtrosDeLaLista = ""; // Los de la última lista vista, para volver a ella.
 
 function leerDireccion() {
@@ -37,6 +37,7 @@ function leerDireccion() {
   if (seccion === "reclamo" && id) return { vista: "detalle", id };
   if (seccion === "factura" && id) return { vista: "factura", id };
   if (seccion === "facturas") return { vista: id === "nueva" ? "nueva" : "facturas" };
+  if (seccion === "progreso") return { vista: "progreso" };
   if (seccion === "dashboards") return { vista: "dashboards", filtros };
   return { vista: "lista", filtros };
 }
@@ -45,12 +46,13 @@ function leerDireccion() {
 const CONTENIDO = {
   lista: ({ filtros }) => [`/api/reclamos?${filtros}`, mostrarLista],
   detalle: ({ id }) => [`/api/reclamos/${id}`, mostrarDetalle],
+  progreso: () => ["/api/progreso", mostrarProgreso],
   dashboards: ({ filtros }) => [`/api/metricas?${filtros}`, mostrarDashboards],
   facturas: () => ["/api/facturas", mostrarFacturas],
   factura: ({ id }) => ["/api/facturas", (facturas) => mostrarFactura(facturas, id)],
   nueva: () => ["/api/facturas", prepararFormulario],
 };
-const TITULO = { lista: "Reclamos", dashboards: "Dashboards", facturas: "Facturas", nueva: "Ingresar factura" };
+const TITULO = { lista: "Reclamos", progreso: "Mi progreso", dashboards: "Dashboards", facturas: "Facturas", nueva: "Ingresar factura" };
 
 function marcarActual(enlace, actual) {
   if (actual) enlace.setAttribute("aria-current", "page");
@@ -114,7 +116,7 @@ async function actualizar() {
     escribir($("cantidad"), "");
   }
   // Un reclamo nuevo puede no estar en la lista todavía, si hay un filtro de área: por eso se consulta siempre.
-  if (vista === "lista" || vista === "dashboards" || esperaSugerencia(abierto)) consulta = setTimeout(actualizar, CADA);
+  if (["lista", "progreso", "dashboards"].includes(vista) || esperaSugerencia(abierto)) consulta = setTimeout(actualizar, CADA);
 }
 
 function esperaSugerencia(reclamo) {

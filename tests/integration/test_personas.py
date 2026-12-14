@@ -63,7 +63,7 @@ def api(usuarios, monkeypatch):
 DEL_EQUIPO = [
     ("GET", "/api/yo"), ("GET", "/api/reclamos"), ("GET", "/api/reclamos/1"), ("PATCH", "/api/reclamos/1"),
     ("DELETE", "/api/reclamos/1"), ("POST", "/api/reclamos/1/triage"), ("GET", "/api/metricas"),
-    ("GET", "/api/facturas"), ("POST", "/api/facturas"),
+    ("GET", "/api/facturas"), ("POST", "/api/facturas"), ("GET", "/api/progreso"), ("PUT", "/api/progreso/meta"),
 ]  # fmt: skip
 PUBLICAS = {("GET", "/"), ("GET", "/equipo"), ("GET", "/api/acceso"), ("GET", "/api/plazos"), ("POST", "/api/garantia"), ("POST", "/api/reclamos")}
 
@@ -206,6 +206,39 @@ def test_ca59_el_tecnico_no_clasifica_ni_asigna_ni_descarta(api, cambio):
 def test_ca59_lo_del_supervisor(api, metodo, ruta):
     respuesta = api.request(metodo, ruta, headers=LUIS)
     assert (respuesta.status_code, respuesta.json()["detail"]) == (403, "Solo un supervisor puede hacer esto")
+
+
+def test_ca61_mi_progreso(api, reloj):
+    vacio = api.get("/api/progreso", headers=LUIS).json()
+    assert (vacio["meta"], vacio["hoy"], vacio["abiertos"], vacio["atendidos"], vacio["horas_atencion"]) == (3, 0, 1, 0, None)
+    assert vacio["mas_antiguo"]["id"] == 1
+
+    api.patch("/api/reclamos/3", json={"asignado_a": "luis", "urgencia": "Alta"}, headers=ANA)
+    reloj.poner("2026-12-15")
+    atender = {"estado": "Atendido", "recomendacion_final": "Cambié el disco"}
+    api.patch("/api/reclamos/1", json=atender, headers=LUIS)
+    api.patch("/api/reclamos/2", json=atender, headers=IRIS)  # No cuenta para Luis.
+    progreso = api.get("/api/progreso", headers=LUIS).json()
+    assert progreso.pop("horas_atencion") == pytest.approx(24, abs=0.1)
+    dias = progreso.pop("por_dia")
+    assert len(dias) == 14 and dias[-1] == {"fecha": "2026-12-15", "cantidad": 1} and sum(d["cantidad"] for d in dias) == 1
+    assert progreso.pop("mas_antiguo")["id"] == 3
+    assert progreso == {"meta": 3, "hoy": 1, "abiertos": 1, "urgentes": 1, "atendidos": 1}
+
+    reloj.poner("2026-12-29")  # Al otro día la cuenta empieza en 0, y un cierre de hace 14 días sale de la gráfica.
+    despues = api.get("/api/progreso", headers=LUIS).json()
+    assert (despues["hoy"], despues["atendidos"], sum(d["cantidad"] for d in despues["por_dia"])) == (0, 1, 0)
+
+
+def test_ca61_cada_tecnico_elige_su_meta(api):
+    assert api.put("/api/progreso/meta", json={"diaria": 5}, headers=LUIS).json()["meta"] == 5
+    assert api.put("/api/progreso/meta", json={"diaria": 4}, headers=LUIS).json()["meta"] == 4
+    assert api.get("/api/progreso", headers=IRIS).json()["meta"] == 3
+    for valor in (0, 21, 2.5, "4", None):
+        assert api.put("/api/progreso/meta", json={"diaria": valor}, headers=LUIS).status_code == 422, valor
+    assert api.get("/api/progreso", headers=LUIS).json()["meta"] == 4
+    for metodo, ruta in (("GET", "/api/progreso"), ("PUT", "/api/progreso/meta")):
+        assert api.request(metodo, ruta, json={"diaria": 4}, headers=ANA).status_code == 403
 
 
 def test_ca60_queda_quien_lo_decidio(api):

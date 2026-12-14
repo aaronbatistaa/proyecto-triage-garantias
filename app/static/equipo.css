@@ -75,6 +75,23 @@ header nav a[aria-current]:focus-visible { outline-color: var(--chonta); }
 .cifra-estado.descartado { background: repeating-linear-gradient(135deg, rgb(109 63 38 / 22%) 0 2px, transparent 2px 9px) var(--fibra); }
 .cifra-estado.descartado .nombre::before { background: linear-gradient(135deg, transparent 38%, currentColor 38% 62%, transparent 62%); }
 
+/* Mi progreso */
+
+.meta { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 24px 56px; padding: 22px 28px 24px; border: 2px solid var(--chonta); background: var(--espuma); }
+.meta > div { flex: 1 1 380px; }
+.meta p { margin: 0; }
+.avance { font-size: 1.4rem; font-weight: 700; }
+.avance strong { font-size: 3.6rem; line-height: 1.1; letter-spacing: -0.03em; font-variant-numeric: lining-nums tabular-nums; }
+.tramos { display: flex; gap: 4px; margin-block: 10px 12px; }
+.tramos span { flex: 1; height: 22px; border: 2px solid var(--chonta); }
+.tramos .hecho { background: var(--cacao); }
+#formulario-meta label { display: block; margin-bottom: 8px; font-weight: 600; }
+#formulario-meta input { width: 5em; }
+#progreso .estados { grid-template-columns: repeat(4, 1fr); margin-top: 16px; }
+#progreso .cifra-estado { background: var(--fibra); }
+#progreso .cifra-estado .nombre::before { content: none; }
+#mas-antiguo { margin: 18px 0 0; }
+
 .graficas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 56px; margin-top: 32px; }
 .graficas figure { margin: 0; padding-top: 14px; border-top: 2px solid var(--chonta); }
 .graficas .ancha { grid-column: 1 / -1; }
@@ -248,7 +265,8 @@ dialog .acciones { justify-content: flex-end; }
   .sesion { padding: 10px 16px; }
   header nav { width: 100%; }
   header nav a { flex: 1; padding-inline: 8px; text-align: center; }
-  .estados { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .estados, #progreso .estados { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .meta { padding: 16px; }
   .cifra-estado { padding: 12px; }
   .cifra-estado strong { font-size: 2.6rem; }
   .periodo { width: 100%; }

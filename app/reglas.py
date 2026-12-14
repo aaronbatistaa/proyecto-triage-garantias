@@ -147,6 +147,9 @@ def garantia(tipo: str, fecha_compra: str) -> dict:
     }
 
 
+META_DIARIA = 3  # RN-43: la meta de casos atendidos al día de un técnico que todavía no eligió la suya.
+
+
 def totales(precios: list[int]) -> dict:
     """RN-37: en centavos enteros, para no perder ninguno al redondear."""
     subtotal = sum(precios)

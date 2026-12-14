@@ -1,6 +1,6 @@
 # Modelo de datos
 
-Una base SQLite con tres tablas: `facturas` y `productos`, lo que vendió la tienda, y `reclamos`. Los campos salen de la [constitución](../constitution.md) y las reglas citadas (`RN`) están en [`business-rules.md`](../specs/business-rules.md).
+Una base SQLite con cuatro tablas: `facturas` y `productos`, lo que vendió la tienda; `reclamos`; y `metas`, la meta diaria que eligió cada técnico. Los campos salen de la [constitución](../constitution.md) y las reglas citadas (`RN`) están en [`business-rules.md`](../specs/business-rules.md).
 
 Las facturas son ficticias. La app carga las de `app/facturas_ficticias.json` al iniciar y el director ingresa otras en la sección Facturas del portal. En una empresa real las generaría y guardaría el sistema de facturación, y esta app solo las consultaría.
 
@@ -54,6 +54,10 @@ erDiagram
         TEXT triage_origen "claude, simulado o nulo"
         TEXT created_at "ISO 8601 con zona horaria"
         TEXT updated_at "ISO 8601 con zona horaria"
+    }
+    metas {
+        TEXT tecnico_id PK "Id del técnico en Clerk"
+        INTEGER diaria "De 1 a 20"
     }
 ```
 
@@ -149,6 +153,12 @@ CREATE TABLE IF NOT EXISTS reclamos (
         OR (triage_origen IS NOT NULL AND aplica_garantia IS NOT NULL AND politica_citada IS NOT NULL
             AND area IS NOT NULL AND urgencia IS NOT NULL AND recomendacion_ia IS NOT NULL)
     )
+);
+
+CREATE TABLE IF NOT EXISTS metas (
+    tecnico_id          TEXT PRIMARY KEY NOT NULL,
+    diaria              INTEGER NOT NULL
+                        CONSTRAINT meta_valida CHECK (diaria BETWEEN 1 AND 20)
 );
 ```
 
