@@ -11,7 +11,7 @@ from mcp import Client, StdioServerParameters
 from app import db, mcp_server, politica, reglas
 from app.main import app
 
-RAIZ = Path(__file__).parent.parent
+RAIZ = Path(__file__).parents[2]
 VALIDO = {
     "cliente": "Ana Pérez",
     "producto": "Laptop N14",
@@ -110,9 +110,10 @@ def test_obtener_reclamo_devuelve_todos_sus_campos():
 # proponer_recomendacion
 
 
-def test_ca21_proponer_una_recomendacion():
+@pytest.mark.parametrize("sugerencia", [DE_CLAUDE, None], ids=["claude", "simulado"])
+def test_ca21_proponer_una_recomendacion(sugerencia):
     db.crear(VALIDO)
-    db.guardar_triage(1, True, DE_CLAUDE)
+    db.guardar_triage(1, True, sugerencia)  # Sin sugerencia de Claude, guarda una simulada.
     antes = db.actualizar(1, {"asignado_a": "Luis Gómez", "recomendacion_final": "Reparar"})
 
     despues = datos(usar("proponer_recomendacion", id=1, texto=" Reemplazar el cargador "))
