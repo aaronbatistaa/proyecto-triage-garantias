@@ -56,21 +56,21 @@ def buscar_politica(consulta: Texto) -> list[dict[str, Any]]:
 @servidor.tool()
 def listar_reclamos(estado: reglas.Estado | None = None, area: reglas.Area | None = None) -> list[dict[str, Any]]:
     """Lista los reclamos, del más reciente al más antiguo. Se puede filtrar por estado, por área o por ambos."""
-    return db.listar(estado, area)
+    return [reglas.sin_identidad(reclamo) for reclamo in db.listar(estado, area)]
 
 
 @servidor.tool()
 def obtener_reclamo(id: int) -> dict[str, Any]:
-    """Muestra todos los datos de un reclamo."""
-    return db.obtener(id)
+    """Muestra los datos de un reclamo, sin la cédula ni la factura de la persona."""
+    return reglas.sin_identidad(db.obtener(id))
 
 
 @servidor.tool()
 def proponer_recomendacion(id: int, texto: Texto) -> dict[str, Any]:
     """Guarda el texto como recomendación de la IA. La recomendación final y el estado los decide una persona."""
-    return db.proponer_recomendacion(id, texto)
+    return reglas.sin_identidad(db.proponer_recomendacion(id, texto))
 
 
 if __name__ == "__main__":
-    db.crear_tabla()  # Por si la app todavía no se inició nunca.
+    db.crear_tablas()  # Por si la app todavía no se inició nunca.
     servidor.run()  # Sin argumentos, el transporte es stdio.

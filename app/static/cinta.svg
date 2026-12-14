@@ -1,0 +1,5 @@
+<!-- Cinta tejida que separa secciones. Es una pieza que se repite; el color lo pone el CSS, que la usa como máscara. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="40" shape-rendering="crispEdges">
+  <path d="M0 0h48v4H0zM0 36h48v4H0z"/>
+  <path d="M0 8h16v5H0zM8 13h16v5H8zM16 18h16v5H16zM8 23h16v5H8zM0 28h16v5H0z"/>
+</svg>

@@ -13,9 +13,8 @@ from app import db, politica, reglas, triage
 from app.main import app
 
 VALIDO = {
-    "cliente": "Ana Pérez",
-    "producto": "Laptop N14",
-    "fecha_compra": "2026-03-10",
+    "cedula": "8-000-1001",
+    "factura": "FN-10482",
     "descripcion": "La pantalla parpadea",
 }
 CAMPOS_DEL_TRIAGE = ("area", "urgencia", "aplica_garantia", "politica_citada", "recomendacion_ia", "triage_origen")
@@ -30,17 +29,24 @@ def api():
 
 
 @pytest.fixture
-def sin_triage(api):
-    """Crea reclamos directamente en la base, para pedir el triage a mano."""
-    return lambda **datos: db.crear(VALIDO | datos)
+def sin_triage(api, comprar):
+    """Crea reclamos directamente en la base, para pedir el triage a mano. Con otra fecha, registra antes la compra."""
+
+    def crear(fecha_compra=None, area=None, **datos):
+        compra = comprar(fecha_compra) if fecha_compra else {}
+        reclamo = db.crear(**(VALIDO | compra | datos))
+        return db.actualizar(reclamo["id"], {"area": area}) if area else reclamo
+
+    return crear
 
 
 def pedir_triage(api, id=1):
     respuesta = api.post(f"/api/reclamos/{id}/triage")
     assert respuesta.status_code == 200
     assert list(respuesta.json()) == ["reclamo", "aviso"]
-    assert respuesta.json()["reclamo"] == db.obtener(id)
-    return respuesta.json()
+    guardado = db.obtener(id)
+    assert respuesta.json()["reclamo"] == reglas.sin_identidad(guardado)
+    return respuesta.json() | {"reclamo": guardado}  # El completo, para compararlo con lo que había antes.
 
 
 def apagar_claude(claude, monkeypatch):
@@ -55,6 +61,23 @@ def apagar_ollama(claude, monkeypatch):
 
 
 # Triage con Claude
+
+
+def test_ca45_claude_no_recibe_la_cedula_ni_la_factura(api, claude, caplog):
+    caplog.set_level("DEBUG")
+    descripcion = "Soy 8-000-1001, factura fn 10482: la pantalla parpadea"
+    api.post("/api/reclamos", json=VALIDO | {"descripcion": descripcion})
+    respuesta = api.post("/api/reclamos/1/triage").json()  # La misma que recibe n8n.
+    claude.respuesta = reglas.FallaIA("Claude apagado")  # Una falla se anota en la terminal.
+    api.post("/api/reclamos/1/triage")
+    assert "Claude apagado" in caplog.text
+
+    sin_identidad = "Soy [cédula], factura [factura]: la pantalla parpadea"
+    assert [mensaje["descripcion"] for _, mensaje in claude.consultas] == [sin_identidad] * 3
+    assert respuesta["reclamo"]["descripcion"] == sin_identidad
+    for texto in (str(claude.consultas), str(respuesta), caplog.text):
+        assert "1001" not in texto and "10482" not in texto
+    assert api.get("/api/reclamos/1").json()["descripcion"] == descripcion  # El equipo lo ve como se escribió.
 
 
 def test_ca31_triage_con_claude(api, sin_triage, claude):
@@ -246,7 +269,6 @@ def test_ca30_crear_no_espera_al_triage(claude, monkeypatch):
             url = f"http://127.0.0.1:{enchufe.getsockname()[1]}/api/reclamos"
             creado = httpx2.post(url, json=VALIDO, timeout=5)
             assert creado.status_code == 201
-            assert creado.json()["triage_origen"] is None
             assert empezo.wait(5)  # El triage ya corre y todavía no terminó.
             assert httpx2.get(f"{url}/1", timeout=5).json()["triage_origen"] is None
             terminar.set()
@@ -429,9 +451,9 @@ def test_un_error_inesperado_al_crear_no_se_oculta(claude):
 
 def test_ca43_un_fallo_del_triage_no_pierde_el_reclamo(api, claude):
     claude.respuesta = TypeError("error inesperado")
-    creado = api.post("/api/reclamos", json=VALIDO)
-    assert creado.status_code == 201
-    assert db.obtener(1) == creado.json()
+    assert api.post("/api/reclamos", json=VALIDO).status_code == 201
+    reclamo = db.obtener(1)
+    assert (reclamo["estado"], reclamo["triage_origen"]) == ("Pendiente", None)
 
     cambios = {"area": "Hardware", "recomendacion_final": "Reparar", "asignado_a": "Luis Gómez"}
     assert api.patch("/api/reclamos/1", json=cambios).status_code == 200

@@ -1,5 +1,6 @@
 """Lecturas y escrituras sobre una base temporal."""
 
+import csv
 import sqlite3
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -9,31 +10,49 @@ import pytest
 from app import db, reglas
 
 VALIDO = {
-    "cliente": "Ana Pérez",
-    "producto": "Laptop N14",
-    "fecha_compra": "2026-03-10",
+    "cedula": "8-000-1001",
+    "factura": "FN-10482",
     "descripcion": "La pantalla parpadea",
 }
+
+def crear(area=None, **cambios):
+    """Crea el reclamo válido y, si se pide, le pone un área como lo haría una persona."""
+    reclamo = db.crear(**(VALIDO | cambios))
+    return db.actualizar(reclamo["id"], {"area": area}) if area else reclamo
+
 
 
 @pytest.fixture(autouse=True)
 def tabla():
-    db.crear_tabla()
+    db.crear_tablas()
 
 
-def test_crear_tabla_dos_veces_conserva_los_datos():
-    db.crear(VALIDO)
-    db.crear_tabla()
+def test_crear_las_tablas_dos_veces_conserva_los_datos():
+    crear()
+    db.crear_tablas()
     assert len(db.listar()) == 1
+
+
+def test_crear_las_tablas_repone_las_compras_que_faltan_y_no_cambia_las_demas(base_temporal):
+    con = sqlite3.connect(base_temporal)
+    with con:
+        con.execute("DELETE FROM compras WHERE factura = 'FN-10517'")
+        con.execute("UPDATE compras SET producto = 'Otro' WHERE factura = 'FN-10482'")
+    db.crear_tablas()
+    productos = dict(con.execute("SELECT factura, producto FROM compras"))
+    con.close()
+    assert (productos["FN-10517"], productos["FN-10482"]) == ("Router Enlace 5", "Otro")
 
 
 # Crear
 
 
 def test_ca01_crear_guarda_el_reclamo_pendiente():
-    creado = db.crear(VALIDO)
+    creado = crear()
     assert creado == VALIDO | {
         "id": 1,
+        "producto": "Laptop N14",
+        "fecha_compra": "2026-03-10",
         "area": None,
         "urgencia": None,
         "area_manual": 0,
@@ -51,38 +70,67 @@ def test_ca01_crear_guarda_el_reclamo_pendiente():
     assert db.obtener(1) == creado
 
 
-def test_ca05_el_area_indicada_al_crear_queda_como_manual():
-    creado = db.crear(VALIDO | {"area": "Software"})
-    assert (creado["area"], creado["area_manual"]) == ("Software", 1)
+@pytest.mark.parametrize(
+    ("cedula", "factura"),
+    [
+        ("8-000-1002", "FN-10482"),  # Las dos existen, pero son de compras distintas.
+        ("8-000-1001", "FN-99999"),
+        ("8-000-9999", "FN-10482"),
+    ],
+)
+def test_ca03_la_cedula_y_la_factura_deben_ser_de_la_misma_compra(cedula, factura):
+    with pytest.raises(db.CompraNoExiste):
+        crear(cedula=cedula, factura=factura)
+    assert db.listar() == []
 
 
-def test_ca05_un_area_nula_no_cuenta_como_manual():
-    creado = db.crear(VALIDO | {"area": None})
-    assert (creado["area"], creado["area_manual"]) == (None, 0)
+def test_una_persona_con_dos_compras_reclama_la_de_su_factura():
+    assert crear(factura="FN-10571")["producto"] == "Parlante Eco 2"
+
+
+def test_cada_compra_ficticia_se_puede_reclamar():
+    """Comprueba el archivo: el formato de cada dato y que la fecha no sea futura."""
+    with db.COMPRAS_FICTICIAS.open(encoding="utf-8", newline="") as archivo:
+        for compra in csv.DictReader(archivo):
+            cedula, factura = reglas.validar_cedula(compra["cedula"]), reglas.validar_factura(compra["factura"])
+            reclamo = crear(cedula=cedula, factura=factura)
+            assert {campo: reclamo[campo] for campo in compra} == compra
+
+
+@pytest.mark.parametrize("fecha", ["2026-02-30", "10/03/2026"])
+def test_la_tabla_rechaza_una_compra_con_fecha_imposible(comprar, fecha):
+    with pytest.raises(sqlite3.IntegrityError, match="fecha_compra_real"):
+        comprar(fecha)
+
+
+def test_la_tabla_rechaza_reclamar_una_compra_futura(comprar):
+    with pytest.raises(sqlite3.IntegrityError, match="fecha_compra_no_futura"):
+        crear(**comprar("2026-12-15"))
+    assert db.listar() == []
 
 
 @pytest.mark.parametrize(
-    ("campo", "valor", "check"),
+    ("campo", "valor", "error"),
     [
-        ("cliente", "   ", "cliente_no_vacio"),
-        ("fecha_compra", "2026-02-30", "fecha_compra_real"),
-        ("fecha_compra", "2026-12-15", "fecha_compra_no_futura"),
         ("area", "Ventas", "area_valida"),
+        ("descripcion", "   ", "descripcion_no_vacia"),
+        ("factura", "FN-99999", "FOREIGN KEY"),
     ],
 )
-def test_la_tabla_rechaza_datos_invalidos_aunque_python_falle(campo, valor, check):
-    with pytest.raises(sqlite3.IntegrityError, match=check):
-        db.crear(VALIDO | {campo: valor})
-    assert db.listar() == []
+def test_la_tabla_rechaza_datos_invalidos_aunque_python_falle(campo, valor, error):
+    antes = crear()
+    with pytest.raises(sqlite3.IntegrityError, match=error):
+        db.actualizar(1, {campo: valor})
+    assert db.obtener(1) == antes
 
 
 # Consultar
 
 
 def test_ca06_listar_y_filtrar():
-    db.crear(VALIDO | {"area": "Hardware"})
-    db.crear(VALIDO | {"area": "Software"})
-    db.crear(VALIDO | {"area": "Hardware"})
+    crear(area="Hardware")
+    crear(area="Software")
+    crear(area="Hardware")
     db.actualizar(3, {"estado": "Descartado"})
 
     def ids(**filtros):
@@ -108,7 +156,7 @@ def test_ca08_un_reclamo_inexistente_se_informa(id):
 
 
 def test_ca09_guardar_la_recomendacion_final(escribir_fila):
-    db.crear(VALIDO)
+    crear()
     escribir_fila(1, recomendacion_ia="Reparar la pantalla")
     antes = db.obtener(1)
 
@@ -123,7 +171,7 @@ def test_ca09_guardar_la_recomendacion_final(escribir_fila):
 
 
 def test_ca11_corregir_area_y_urgencia_las_marca_como_manuales(escribir_fila):
-    db.crear(VALIDO)
+    crear()
     escribir_fila(1, area="Hardware", urgencia="Media")
 
     reclamo = db.actualizar(1, {"area": "Software"})
@@ -134,13 +182,13 @@ def test_ca11_corregir_area_y_urgencia_las_marca_como_manuales(escribir_fila):
 
 
 def test_rn07_confirmar_el_valor_de_la_ia_tambien_lo_marca_como_manual(escribir_fila):
-    db.crear(VALIDO)
+    crear()
     escribir_fila(1, area="Hardware")
     assert db.actualizar(1, {"area": "Hardware"})["area_manual"] == 1
 
 
 def test_ca13_un_cambio_rechazado_no_guarda_nada():
-    db.crear(VALIDO)
+    crear()
     antes = db.obtener(1)
     with pytest.raises(reglas.CambioNoPermitido):
         db.actualizar(1, {"recomendacion_final": "Reparar", "estado": "Atendido"})
@@ -150,13 +198,13 @@ def test_ca13_un_cambio_rechazado_no_guarda_nada():
 
 
 def test_ca14_asignar_un_tecnico_cambia_el_estado():
-    db.crear(VALIDO)
+    crear()
     reclamo = db.actualizar(1, {"asignado_a": "Luis Gómez"})
     assert (reclamo["estado"], reclamo["asignado_a"]) == ("Asignado", "Luis Gómez")
 
 
 def test_ca20_descartar_conserva_la_fila():
-    db.crear(VALIDO)
+    crear()
     antes = db.actualizar(1, {"asignado_a": "Luis Gómez"})
     db.actualizar(1, {"estado": "Descartado"})
     despues = db.obtener(1)
@@ -165,7 +213,7 @@ def test_ca20_descartar_conserva_la_fila():
 
 def test_rn12_dos_cambios_a_la_vez_no_se_pisan(monkeypatch):
     """Descartar a la vez desde dos hilos: el segundo debe ver el estado que dejó el primero."""
-    db.crear(VALIDO)
+    crear()
     original = reglas.estado_siguiente
 
     def lenta(*args):
@@ -188,7 +236,7 @@ def test_rn12_dos_cambios_a_la_vez_no_se_pisan(monkeypatch):
 
 
 def test_ca21_proponer_una_recomendacion_solo_cambia_recomendacion_ia():
-    db.crear(VALIDO)
+    crear()
     antes = db.actualizar(1, {"asignado_a": "Luis Gómez", "recomendacion_final": "Reparar"})
     despues = db.proponer_recomendacion(1, "Reemplazar el cargador")
     assert despues["updated_at"] > antes["updated_at"]
@@ -197,7 +245,7 @@ def test_ca21_proponer_una_recomendacion_solo_cambia_recomendacion_ia():
 
 
 def test_rn12_no_se_propone_en_un_estado_final():
-    db.crear(VALIDO)
+    crear()
     antes = db.actualizar(1, {"estado": "Descartado"})
     with pytest.raises(reglas.CambioNoPermitido, match="Descartado"):
         db.proponer_recomendacion(1, "Reemplazar el cargador")
@@ -217,7 +265,7 @@ DE_CLAUDE = {
 
 
 def test_ca31_guardar_la_sugerencia_solo_cambia_los_datos_del_triage():
-    antes = db.crear(VALIDO)
+    antes = crear()
     despues = db.guardar_triage(1, True, DE_CLAUDE)
     assert despues["updated_at"] > antes["updated_at"]
     assert despues == antes | DE_CLAUDE | {"updated_at": despues["updated_at"]}
@@ -225,7 +273,7 @@ def test_ca31_guardar_la_sugerencia_solo_cambia_los_datos_del_triage():
 
 
 def test_ca32_guardar_la_sugerencia_respeta_los_valores_manuales():
-    db.crear(VALIDO | {"area": "Garantía"})
+    crear(area="Garantía")
     db.actualizar(1, {"urgencia": "Baja"})
     reclamo = db.guardar_triage(1, True, DE_CLAUDE)
     assert (reclamo["area"], reclamo["area_manual"]) == ("Garantía", 1)
@@ -234,7 +282,7 @@ def test_ca32_guardar_la_sugerencia_respeta_los_valores_manuales():
 
 
 def test_sin_respuesta_de_claude_se_guarda_una_sugerencia_simulada():
-    db.crear(VALIDO | {"area": "Facturación"})
+    crear(area="Facturación")
     reclamo = db.guardar_triage(1, True, None)
     assert reclamo["triage_origen"] == "simulado"
     assert reclamo["politica_citada"] == "Facturación"  # Usa el área manual de la fila recién leída.
@@ -242,7 +290,7 @@ def test_sin_respuesta_de_claude_se_guarda_una_sugerencia_simulada():
 
 
 def test_ca44_sin_respuesta_de_claude_se_conserva_su_sugerencia_anterior():
-    db.crear(VALIDO)
+    crear()
     antes = db.guardar_triage(1, True, DE_CLAUDE)
     assert db.guardar_triage(1, True, None) == antes
     assert db.obtener(1) == antes
@@ -250,7 +298,7 @@ def test_ca44_sin_respuesta_de_claude_se_conserva_su_sugerencia_anterior():
 
 @pytest.mark.parametrize("sugerencia", [DE_CLAUDE, None])
 def test_ca34_un_estado_final_no_guarda_el_triage(sugerencia):
-    db.crear(VALIDO)
+    crear()
     antes = db.actualizar(1, {"estado": "Descartado"})
     with pytest.raises(reglas.CambioNoPermitido, match="Descartado"):
         db.guardar_triage(1, True, sugerencia)
@@ -263,7 +311,7 @@ def test_ca34_un_estado_final_no_guarda_el_triage(sugerencia):
 def test_ca27_indicadores_por_estado():
     # Áreas alternadas, para que el total de un estado sume reclamos de varias áreas.
     for area in ["Hardware", "Software"] * 5:
-        db.crear(VALIDO | {"area": area})
+        crear(area=area)
     for id in range(5, 10):
         db.actualizar(id, {"asignado_a": "Luis Gómez"})
     for id in (8, 9):
@@ -277,7 +325,7 @@ def test_ca27_indicadores_por_estado():
 
 def test_ca28_reclamos_por_area():
     for area in ["Hardware"] * 5 + ["Software"] * 2 + ["Facturación"] + [None] * 2:
-        db.crear(VALIDO | {"area": area})
+        crear(area=area)
     db.actualizar(1, {"estado": "Descartado"})  # RN-24: se cuentan todos los estados
 
     assert db.metricas()["por_area"] == {

@@ -49,7 +49,7 @@ def ejecutar_triage(reclamo_id: int) -> dict:
     reglas.comprobar_que_admite_cambios(reclamo)
     vigente = reglas.esta_vigente(reclamo["fecha_compra"], reclamo["created_at"])
     try:
-        sugerencia = _pedir_sugerencia(reclamo["descripcion"], vigente)
+        sugerencia = _pedir_sugerencia(reglas.sin_identidad(reclamo)["descripcion"], vigente)
     except reglas.FallaIA as falla:  # Solo esta: un error de programación no debe parecer un triage simulado.
         registro.warning("Reclamo %s: triage sin Claude. %s", reclamo_id, falla)
         sugerencia = None

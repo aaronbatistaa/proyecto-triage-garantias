@@ -4,7 +4,7 @@ Principios y decisiones que todo agente respeta. Si una spec o el código contra
 
 ## Qué construimos
 
-Portal para el equipo de soporte técnico de una empresa ficticia. Muestra un dashboard de reclamos y permite crearlos, leerlos, modificar su recomendación y descartarlos. Al crear un reclamo, la IA sugiere área, urgencia, cobertura y una recomendación. Una persona siempre decide.
+Portal de reclamos de garantía de una empresa ficticia. En la página pública, el cliente registra su reclamo con su cédula y su factura. En el portal interno, el equipo de soporte ve un dashboard y puede leer los reclamos, modificar su recomendación y descartarlos. Al crear un reclamo, la IA sugiere área, urgencia, cobertura y una recomendación. Una persona siempre decide.
 
 La descripción aprobada por el profesor está en `docs/referencia/descripcion-inicial.md`, sección 1. El enunciado está en `docs/referencia/enunciado.pdf`. El resto de `descripcion-inicial.md` es el plan inicial: donde difiera de este archivo, vale este archivo.
 
@@ -25,7 +25,7 @@ La descripción aprobada por el profesor está en `docs/referencia/descripcion-i
 | Lenguaje | Python 3.13, dependencias con `uv` |
 | API | FastAPI |
 | Datos | SQLite con `sqlite3` de la biblioteca estándar, sin ORM |
-| Interfaz | Una página HTML con CSS y JavaScript sin framework ni compilación; Chart.js para la gráfica |
+| Interfaz | Dos páginas HTML, la pública en `/` y la del equipo en `/equipo`, con CSS y JavaScript sin framework ni compilación; Chart.js para la gráfica. El sistema visual está en `DESIGN.md` |
 | LLM | API de Claude con el SDK oficial `anthropic`; modelo configurable en `CLAUDE_MODEL`, por defecto `claude-opus-5-5` |
 | RAG | `docs/politicas_garantia.md` dividido por secciones; embeddings con Ollama `bge-m3`; similitud coseno en memoria; sin base vectorial. Medición en `docs/evaluacion_rag.md` |
 | Orquestación | n8n local con un flujo mínimo |
@@ -38,13 +38,14 @@ La descripción aprobada por el profesor está en `docs/referencia/descripcion-i
 
 ### Reclamo
 
-Una sola tabla, `reclamos`:
+Cada reclamo nace de una compra de la tabla `compras`, que trae `factura`, `cedula`, `producto` y `fecha_compra` ficticios. La tabla `reclamos`:
 
 | Campo | Notas |
 |---|---|
 | `id` | Autoincremental |
-| `cliente` | Quién reclama. Obligatorio |
-| `producto`, `fecha_compra`, `descripcion` | Obligatorios. La fecha no puede ser futura |
+| `cedula`, `factura` | Las escribe el cliente. Deben ser de la misma compra |
+| `producto`, `fecha_compra` | Se copian de la compra; el cliente no los escribe |
+| `descripcion` | La falla, en palabras del cliente. Obligatoria |
 | `area` | `Hardware`, `Software`, `Garantía`, `Facturación`, o nulo hasta clasificar |
 | `urgencia` | `Baja`, `Media`, `Alta`, o nulo hasta clasificar |
 | `area_manual`, `urgencia_manual` | 1 si el valor lo puso una persona; 0 si no. La IA no cambia un valor manual |
@@ -61,7 +62,7 @@ Una sola tabla, `reclamos`:
 
 `Hardware`: falla física. `Software`: falla de programa, configuración o firmware. `Facturación`: cobros, facturas o comprobantes. `Garantía`: disputa sobre cobertura, reemplazo o reembolso, no la falla en sí.
 
-Si una persona indica o corrige el área o la urgencia, la IA no la cambia.
+Si una persona del equipo corrige el área o la urgencia, la IA no la cambia.
 
 ### Estados
 
@@ -71,7 +72,7 @@ Si una persona indica o corrige el área o la urgencia, la IA no la cambia.
 - `Pendiente` y `Asignado` pueden pasar a `Descartado`.
 - `Atendido` y `Descartado` son finales: no admiten cambios, tampoco un triage.
 - Antes de un estado final, la persona puede editar `recomendacion_final`, `asignado_a`, `area` y `urgencia`. En `Asignado` se puede cambiar de técnico, pero no dejarlo vacío.
-- `cliente`, `producto`, `fecha_compra` y `descripcion` no se editan: si hay un error, se descarta y se crea otro reclamo.
+- `cedula`, `factura`, `producto`, `fecha_compra` y `descripcion` no se editan: si hay un error, se descarta y se crea otro reclamo.
 - Descartar es siempre un borrado lógico. `DELETE` cambia el estado y conserva la fila.
 
 ### Cobertura
@@ -99,6 +100,7 @@ La lógica vive en Python, donde se puede probar. n8n solo orquesta.
 ### Skill y MCP
 
 - La Skill `.claude/skills/evaluador-garantias/SKILL.md` contiene las instrucciones de evaluación. La app carga ese mismo archivo como instrucciones para Claude, así que hay una sola fuente.
+- Ni Claude ni el servidor MCP reciben la cédula o la factura.
 - El servidor MCP ofrece `buscar_politica`, `listar_reclamos`, `obtener_reclamo` y `proponer_recomendacion`. Esta última escribe solo `recomendacion_ia`. Se registra en `.mcp.json`.
 
 ## Fuera de alcance

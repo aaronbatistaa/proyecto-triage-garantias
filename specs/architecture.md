@@ -54,11 +54,13 @@ Fecha: 2026-12-14. Muestra lo que existe en el código al terminar el desarrollo
 
 ```mermaid
 flowchart LR
+    cliente(["Cliente"])
     persona(["Equipo de soporte"])
     cliente_mcp(["Cliente MCP<br/>por ejemplo, Claude Code"])
 
     subgraph local["Computadora local"]
-        web["Página web<br/>HTML, CSS, JS y Chart.js"]
+        publica["Página pública<br/>/"]
+        web["Portal del equipo<br/>/equipo, con Chart.js"]
         n8n["n8n<br/>flujo-triage.json"]
         mcp["Servidor MCP<br/>mcp_server.py<br/>proceso aparte"]
         subgraph app["App Python"]
@@ -68,13 +70,15 @@ flowchart LR
             datos["Datos<br/>db.py"]
             reglas["Reglas y modo simulado<br/>reglas.py"]
         end
-        bd[("SQLite<br/>reclamos")]
+        bd[("SQLite<br/>compras y reclamos")]
         docs["politicas_garantia.md"]
         skill["SKILL.md<br/>evaluador-garantias"]
         ollama["Ollama<br/>bge-m3"]
     end
     claude["API de Claude"]
 
+    cliente --> publica
+    publica -->|"cédula, factura y falla"| api
     persona --> web
     web -->|"HTTP JSON"| api
     api --> datos
@@ -99,10 +103,11 @@ flowchart LR
 
 ### Diferencias con la inicial
 
-Los componentes y el recorrido del triage son los previstos. Cambió esto:
+El recorrido del triage es el previsto. Cambió esto:
 
 | Cambio | Motivo |
 |---|---|
+| Hay una página pública para el cliente y una tabla `compras` | El director lo pidió al probar la app: el cliente registra su propio reclamo y se identifica con cédula y factura, para que nadie reclame la compra de otra persona |
 | El servidor MCP importa de `main.py` la validación de textos y los mensajes de error | Así responde lo mismo que la API sin repetir código. Por eso su proceso también carga FastAPI, pero no abre ningún puerto |
 | El servidor MCP se inicia sin `.env` | `uv` falla si el archivo no existe, y el servidor debe funcionar sin él. De paso, no recibe la clave de Claude |
 | Reglas y datos aparecen separados, y el modo simulado está a la vista | Es más fiel al código: `db.py` arma la sugerencia simulada al guardar, con los valores que la persona tenga en ese momento |
@@ -114,21 +119,21 @@ Frente al plan de [`descripcion-inicial.md`](../docs/referencia/descripcion-inic
 
 ## Componentes
 
-La app son seis módulos de Python y una página.
+La app son seis módulos de Python y dos páginas.
 
 | Pieza | Responsabilidad | No hace |
 |---|---|---|
-| `app/main.py` | Define los endpoints, valida el formato de lo que entra, traduce los errores a códigos HTTP, lanza el triage en segundo plano y sirve la página | Reglas de negocio ni SQL |
-| `app/reglas.py` | Reglas sin red ni base de datos: listas de valores, vigencia (RN-14), transiciones (RN-10 a RN-13, RN-20) y modo simulado (RN-30). También da la hora actual con `ahora()` y define la excepción `FallaIA` | Leer ni guardar datos |
-| `app/db.py` | Crea la tabla y hace todas las lecturas y escrituras. Cada cambio lee la fila, aplica las reglas y guarda en una sola transacción. Calcula las métricas (RN-23, RN-24) | Llamar a servicios |
+| `app/main.py` | Define los endpoints, valida el formato de lo que entra, traduce los errores a códigos HTTP, lanza el triage en segundo plano y sirve las dos páginas | Reglas de negocio ni SQL |
+| `app/reglas.py` | Reglas sin red ni base de datos: listas de valores, formato de cédula y factura (RN-03), ocultarlas antes de salir hacia la IA o n8n (RN-32), vigencia (RN-14), transiciones (RN-10 a RN-13, RN-20) y modo simulado (RN-30). También da la hora actual con `ahora()` y define la excepción `FallaIA` | Leer ni guardar datos |
+| `app/db.py` | Crea las tablas, carga las compras ficticias y hace todas las lecturas y escrituras. Cada cambio lee la fila, aplica las reglas y guarda en una sola transacción. Calcula las métricas (RN-23, RN-24) | Llamar a servicios |
 | `app/politica.py` | Divide la política por secciones, pide los embeddings a Ollama y devuelve las secciones relevantes | Decidir la cobertura |
 | `app/triage.py` | Avisa a n8n, consulta a Claude, valida su respuesta, recurre al modo simulado y entrega el resultado a `db.py` | Calcular fechas ni cambiar el estado |
-| `app/mcp_server.py` | Expone las cuatro herramientas MCP sobre `db.py` y `politica.py`, con la validación y los mensajes de `main.py` | Repetir reglas |
-| `app/static/` | La página: dashboard, lista con filtros, formulario y detalle | Decidir reglas; muestra lo que responde la API |
+| `app/mcp_server.py` | Expone las cuatro herramientas MCP sobre `db.py` y `politica.py`, con la validación y los mensajes de `main.py`. Responde sin la cédula ni la factura (RN-32) | Repetir reglas |
+| `app/static/` | La página pública con el formulario, y el portal: dashboard, lista con filtros y detalle | Decidir reglas; muestran lo que responde la API |
 | `n8n/flujo-triage.json` | Recibe el aviso, pide el triage a la app y separa los casos de urgencia alta | Clasificar ni guardar datos |
 | `.claude/skills/evaluador-garantias/SKILL.md` | Instrucciones de evaluación para Claude. Es la única copia: la app la lee en cada triage | — |
 
-Tres detalles de la página:
+Tres detalles del portal:
 
 - Muestra los textos de las personas y de la IA con `textContent`, nunca como HTML, porque son texto libre.
 - Al editar envía solo los campos que la persona cambió, porque enviar `area` o `urgencia` las marca como manuales (RN-07).
@@ -146,10 +151,14 @@ Tres detalles de la página:
 │   ├── politica.py
 │   ├── triage.py
 │   ├── mcp_server.py
+│   ├── compras_ficticias.csv   Ventas inventadas para la demo
 │   └── static/
-│       ├── index.html
-│       ├── estilo.css
-│       ├── app.js
+│       ├── base.css            Colores, letra, botones y campos comunes
+│       ├── index.html          Página pública, con landing.css y landing.js
+│       ├── equipo.html         Portal, con equipo.css y equipo.js
+│       ├── comun.js            Pedidos, fechas y errores de campo comunes
+│       ├── cinta.svg, icono.svg
+│       ├── letras/             Besley y Hanken Grotesk, con sus licencias
 │       └── chart.umd.js        Chart.js guardado en el repo
 ├── n8n/
 │   └── flujo-triage.json       Flujo exportado
@@ -168,6 +177,8 @@ Tres detalles de la página:
 ├── README.md                   Instalación y uso
 ├── CHANGELOG.md                Historial de cambios
 ├── constitution.md             Principios y decisiones; es la autoridad
+├── PRODUCT.md                  Para quién es el producto, según el director
+├── DESIGN.md                   Sistema visual de las dos páginas
 ├── data/reclamos.db            Se crea al iniciar; no se versiona
 ├── docs/
 │   ├── politicas_garantia.md   Fuente de la búsqueda
@@ -191,17 +202,19 @@ Tres detalles de la página:
 
 ```mermaid
 sequenceDiagram
-    actor P as Persona
-    participant W as Página
+    actor C0 as Cliente
+    participant L as Página pública
+    actor P as Equipo
+    participant W as Portal
     participant A as App
     participant N as n8n
     participant O as Ollama
     participant C as Claude
 
-    P->>W: Registra el reclamo
-    W->>A: POST /api/reclamos
-    A->>A: Valida y guarda como Pendiente
-    A-->>W: 201 con el reclamo, sin triage
+    C0->>L: Cédula, factura y falla
+    L->>A: POST /api/reclamos
+    A->>A: Busca la compra y guarda como Pendiente
+    A-->>L: 201 con el número y el último día de garantía
     Note over A: Desde aquí, en segundo plano
     opt n8n configurado
         A->>N: Aviso al webhook, máximo 60 s
@@ -225,11 +238,11 @@ sequenceDiagram
 
 ### Al crear
 
-1. La página envía `POST /api/reclamos`. La app valida, guarda el reclamo como `Pendiente` y responde 201 (RN-01 a RN-03, RN-09, RN-25).
+1. La página pública envía `POST /api/reclamos`. La app valida el formato, busca la compra con esa cédula y esa factura, guarda el reclamo como `Pendiente` y responde 201 con lo que le interesa al cliente (RN-01 a RN-03, RN-09, RN-25, RN-33).
 2. Después de responder, FastAPI ejecuta la tarea en segundo plano con `BackgroundTasks`.
 3. Si `N8N_WEBHOOK_URL` tiene valor, la app avisa a n8n y espera hasta 60 segundos (RN-26). n8n llama a `POST /api/reclamos/{id}/triage` y, con el resultado, separa los casos de urgencia `Alta`.
 4. La app vuelve a leer el reclamo. Si `triage_origen` sigue nulo y el reclamo no está en un estado final, ejecuta el triage directamente. No le importa por qué falló n8n ni qué respondió: lo que cuenta es si la sugerencia está guardada.
-5. La página consulta el reclamo cada 2 segundos hasta que aparece la sugerencia, con un límite de 2 minutos. Si no llega, ofrece el botón "Ejecutar triage". La lista se consulta cada 2 segundos mientras está abierta, porque un reclamo nuevo puede no aparecer todavía en un filtro de área.
+5. El portal consulta el reclamo cada 2 segundos hasta que aparece la sugerencia, con un límite de 2 minutos. Si no llega, ofrece el botón "Ejecutar triage". La lista se consulta cada 2 segundos mientras está abierta, porque un reclamo nuevo puede no aparecer todavía en un filtro de área.
 
 ### El triage
 
@@ -306,7 +319,7 @@ Las variables van en `.env`, que no se versiona; `.env.example` muestra los nomb
 | `APP_URL` | `http://127.0.0.1:8000` | Dirección con la que n8n llama a la app. Si n8n corre en Docker Desktop: `http://host.docker.internal:8000` |
 | `DB_PATH` | `data/reclamos.db` | Archivo de SQLite |
 
-La app escucha solo en `127.0.0.1`, porque no tiene autenticación.
+La app escucha solo en `127.0.0.1`, porque no tiene autenticación: quien abra `/equipo` ve las cédulas. Publicarla exigiría un inicio de sesión para el equipo y un límite de intentos en el formulario, para que nadie pruebe facturas hasta acertar.
 
 ## Sustituir los servicios en las pruebas
 
@@ -348,7 +361,9 @@ Los tres se pueden apagar o cortar a mitad de un pedido. El servidor MCP de esto
 
 | Decisión | Alternativa descartada | Motivo |
 |---|---|---|
-| Seis módulos en una carpeta | Capas de servicios, repositorios y modelos | Para una tabla y siete endpoints, las capas solo añaden archivos que explicar |
+| Seis módulos en una carpeta | Capas de servicios, repositorios y modelos | Para dos tablas y siete endpoints, las capas solo añaden archivos que explicar |
+| Cédula y factura, comprobadas contra las compras | Pedir solo la cédula | Cualquiera puede escribir la cédula de otra persona. Con la factura hace falta además un dato que tiene quien compró, y el producto y la fecha ya no se pueden inventar |
+| El error no dice si falló la cédula o la factura | Un mensaje para cada caso | Serviría para averiguar quién compró |
 | Una función de triage para n8n, respaldo y botón | Lógica dentro de n8n | En Python se prueba y hay un solo comportamiento |
 | La app decide el respaldo leyendo `triage_origen` | Confiar en la respuesta de n8n | n8n puede responder bien sin haber hecho el triage (CA-37) |
 | `BackgroundTasks` de FastAPI | Celery, Redis o una cola propia | No añade procesos. El costo es que un triage interrumpido no se retoma solo; se repite con el botón |

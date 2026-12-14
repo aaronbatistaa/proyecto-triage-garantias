@@ -2,7 +2,7 @@
 
 Qué prueba comprueba cada criterio de [`acceptance-criteria.md`](../specs/acceptance-criteria.md). Cada fila se verificó leyendo la prueba, no su nombre.
 
-**Resumen al 2026-12-14:** los 44 criterios se cumplen. 38 los comprueba por completo la suite, 5 necesitan además mirar la pantalla y uno, CA-35, se comprobó a mano con la API real de Claude.
+**Resumen al 2026-12-14:** los 46 criterios se cumplen. 40 los comprueba por completo la suite, 5 necesitan además mirar la pantalla y uno, CA-35, se comprobó a mano con la API real de Claude.
 
 Los archivos están en `tests/unit/` (`test_reglas`, `test_db`, `test_politica`, `test_triage`, `test_flujo_n8n`) y en `tests/integration/` (los demás). Cuando un criterio tiene varias pruebas, la primera es la más directa.
 
@@ -17,10 +17,10 @@ Los archivos están en `tests/unit/` (`test_reglas`, `test_db`, `test_politica`,
 | Criterio | Prueba | Estado |
 |---|---|---|
 | CA-01 | `test_api`: `test_ca01_crear` · `test_db`: `test_ca01_crear_guarda_el_reclamo_pendiente` | Pasa |
-| CA-02 | `test_api`: `test_ca02_falta_un_campo_obligatorio` (los cuatro campos) y `test_ca02_un_texto_con_solo_espacios_cuenta_como_ausente` | Pasa |
-| CA-03 | `test_api`: `test_ca03_limite_de_la_fecha_de_compra` | Pasa |
-| CA-04 | `test_api`: `test_ca04_fecha_de_compra_invalida` | Pasa |
-| CA-05 | `test_api`: `test_ca05_area_opcional_al_crear` | Pasa |
+| CA-02 | `test_api`: `test_ca02_la_descripcion_tiene_un_maximo`, `test_ca02_falta_un_campo_obligatorio` (los tres campos) y `test_ca02_un_texto_con_solo_espacios_cuenta_como_ausente` | Pasa |
+| CA-03 | `test_db`: `test_ca03_la_cedula_y_la_factura_deben_ser_de_la_misma_compra` · `test_api`: `test_ca03_el_error_no_dice_que_dato_fallo` | Pasa |
+| CA-04 | `test_api`: `test_ca04_formato_de_cedula_y_factura` y `test_ca04_acepta_minusculas_y_espacios` · `test_reglas`: las tres que empiezan por `test_ca04` | Pasa |
+| CA-05 | `test_api`: `test_ca05_ca46_el_cliente_solo_recibe_lo_que_le_interesa` y `test_ca05_crear_no_admite_otros_campos` | Pasa |
 | CA-06 | `test_api`: `test_ca06_listar_y_filtrar` | Pasa |
 | CA-07 | `test_api`: `test_ca07_ver_el_detalle` | Pasa + pantalla |
 | CA-08 | `test_api`: `test_ca08_reclamo_inexistente` (las cuatro operaciones) | Pasa |
@@ -32,7 +32,7 @@ Los archivos están en `tests/unit/` (`test_reglas`, `test_db`, `test_politica`,
 | CA-09 | `test_api`: `test_ca09_modificar_la_recomendacion` | Pasa |
 | CA-10 | `test_api`: `test_ca10_ca15_ningun_campo_se_puede_vaciar` | Pasa |
 | CA-11 | `test_api`: `test_ca11_corregir_area_y_urgencia` | Pasa |
-| CA-12 | `test_api`: `test_ca12_campos_no_editables` (los seis campos) | Pasa |
+| CA-12 | `test_api`: `test_ca12_campos_no_editables` (todos los campos del criterio) | Pasa |
 | CA-13 | `test_api`: `test_ca13_una_edicion_con_un_valor_invalido_no_guarda_nada` | Pasa |
 | CA-14 | `test_api`: `test_ca14_ca15_asignar_y_cambiar_de_tecnico` | Pasa |
 | CA-15 | `test_api`: `test_ca14_ca15_asignar_y_cambiar_de_tecnico` (cambiar) y `test_ca10_ca15_ningun_campo_se_puede_vaciar` (dejar vacío) | Pasa |
@@ -81,17 +81,26 @@ Los archivos están en `tests/unit/` (`test_reglas`, `test_db`, `test_politica`,
 | CA-43 | `test_flujo_triage`: `test_ca43_un_fallo_del_triage_no_pierde_el_reclamo` | Pasa |
 | CA-44 | `test_flujo_triage`: `test_ca44_un_fallo_no_reemplaza_una_sugerencia_de_claude` · `test_recorrido_caidas`: `test_un_servicio_de_ia_se_cae_y_vuelve` | Pasa |
 
+## Identidad y página pública
+
+| Criterio | Prueba | Estado |
+|---|---|---|
+| CA-45 | `test_flujo_triage`: `test_ca45_claude_no_recibe_la_cedula_ni_la_factura` · `test_reglas`: `test_ca45_tapa_la_identidad_escrita_de_otras_formas` · `test_mcp`: `test_ca45_ninguna_herramienta_muestra_la_cedula_ni_la_factura` | Pasa |
+| CA-46 | `test_api`: `test_ca05_ca46_el_cliente_solo_recibe_lo_que_le_interesa` | Pasa |
+
 ## Comprobación a mano de la pantalla
 
-La hizo el Agente #4 el 2026-12-14 en el navegador de Orca, con la app real sobre una base temporal y con Claude y Ollama sustituidos. Fue antes de los últimos retoques de la página, que solo cambian el diálogo de atender y el foco. Ninguna prueba automática ejecuta `app.js`, así que hay que repetirla si cambia la página.
+La hizo el Coordinador el 2026-12-14 sobre las dos páginas rediseñadas, en Chromium a 1440 px y con bases temporales. Antes, el Agente #4 la había hecho sobre la página anterior, con el mismo resultado. Ninguna prueba automática ejecuta el JavaScript de las páginas, así que hay que repetirla si cambian.
 
 | Criterio | Qué se vio |
 |---|---|
 | CA-07 | El detalle muestra los datos del reclamo, con la sugerencia y la decisión de la persona en paneles separados |
 | CA-27 | Total 10, Pendientes 4, Asignados 3, Atendidos 2, Descartados 1 |
-| CA-28 | Hardware 5, Software 2, Garantía 0, Facturación 1, Sin clasificar 2. Los dos reclamos sin área se prepararon directamente en la base |
-| CA-29 | Todos los indicadores y todas las áreas en 0 |
+| CA-28 | Hardware 5, Software 2, Garantía 0, Facturación 1, Sin clasificar 2. Los estados y las áreas se prepararon directamente en la base |
+| CA-29 | Todos los indicadores y todas las áreas en 0, y "Todavía no hay reclamos" |
 | CA-42 | En la lista, "Simulado" y "Claude". En el detalle, "Sugerencia simulada" con su origen resaltado, y "Sugerencia de la IA" con origen Claude |
+
+En la página pública se comprobó además: enviar usando solo el teclado, los campos vacíos, una cédula y una factura que no coinciden, una compra vigente y una vencida. A 360, 390, 820, 1280, 1440 y 1920 px no hay desplazamiento horizontal, y el botón de enviar se ve sin bajar.
 
 ## Error conocido
 

@@ -1,16 +1,21 @@
 # Portal de reclamos de garantía
 
-Portal para el equipo de soporte técnico de una empresa ficticia. Muestra un dashboard de reclamos y permite crearlos, consultarlos, modificar su recomendación y descartarlos.
+Una empresa ficticia, Electrónica Narval, recibe y atiende reclamos de garantía en dos páginas:
 
-Al crear un reclamo, la IA sugiere el área, la urgencia, si la garantía lo cubre y una recomendación, apoyada en una sección de la política. **La IA sugiere; una persona siempre decide.**
+- **La pública**, donde el cliente reclama con su cédula y el número de su factura.
+- **El portal del equipo**, con un dashboard y la lista de reclamos, donde soporte los consulta, modifica la recomendación, los atiende o los descarta.
 
-![Dashboard y lista de reclamos](docs/capturas/01-dashboard-y-lista.png)
+Al crearse un reclamo, la IA sugiere el área, la urgencia, si la garantía lo cubre y una recomendación, apoyada en una sección de la política. **La IA sugiere; una persona siempre decide.**
+
+![Página pública con el formulario de reclamo](docs/capturas/01-pagina-publica.png)
+
+![Portal del equipo, con el dashboard y la lista](docs/capturas/03-portal-lista.png)
 
 Proyecto final de Tópicos Especiales II, U.T.P. Lo construyeron agentes de IA con roles definidos, dirigidos por Aaron Batista. Cómo se hizo: [`specs/ai-log.md`](specs/ai-log.md).
 
 ## Cómo funciona
 
-1. La persona registra el reclamo. Se guarda al instante y el resto ocurre en segundo plano.
+1. El cliente escribe su cédula, su factura y qué falla. La app comprueba que las dos sean de la misma compra y toma de ahí el producto y la fecha. El reclamo se guarda al instante y el resto ocurre en segundo plano.
 2. La app avisa a n8n, que pide el triage. Sin n8n, lo ejecuta ella misma.
 3. Ollama, en el equipo, encuentra las 6 secciones de la política más parecidas al problema (RAG).
 4. Claude recibe la descripción, esas secciones y las instrucciones de la Skill, y responde un JSON que la app valida. Los plazos los calcula el código.
@@ -30,7 +35,12 @@ ollama pull bge-m3
 uv run --env-file .env uvicorn app.main:app
 ```
 
-Abre <http://127.0.0.1:8000>. Para detener la app, pulsa `Ctrl+C`.
+| Página | Dirección |
+|---|---|
+| Pública, para el cliente | <http://127.0.0.1:8000> |
+| Portal del equipo | <http://127.0.0.1:8000/equipo> |
+
+Para detener la app, pulsa `Ctrl+C`.
 
 - `cp -n` crea `.env` solo si no existe, así que no borra una clave ya guardada.
 - `bge-m3` ocupa 1,2 GB y se descarga una sola vez.
@@ -53,6 +63,7 @@ Las demás variables están explicadas en [`.env.example`](.env.example).
 | `No environment file found at: .env` | Falta `cp -n .env.example .env` |
 | Todo sale `Simulado` | La terminal dice el motivo después de "triage sin Claude": falta la clave, u Ollama está cerrado o sin el modelo |
 | La página se ve como antes de actualizar la rama | Recárgala sin caché: `Cmd+Shift+R` en macOS o `Ctrl+Shift+R` en Windows y Linux |
+| Crear un reclamo falla y la terminal dice `has no column named cedula` | La base es de una versión anterior: cambia de nombre `data/reclamos.db` y reinicia la app |
 | Cambiaste `.env` y no pasa nada | Reinicia la app; lo lee solo al iniciar |
 
 ## Probarlo
@@ -67,13 +78,22 @@ Es normal que una salga como `xfailed`: demuestra un [límite conocido](#límite
 
 **Recorrido a mano**, también con el modo simulado:
 
-1. **Crear.** "Nuevo reclamo", con una compra de hace menos de un año y la descripción "El cargador saca chispas y tiene un rayón".
-2. **Ver la sugerencia.** Aparece sola, con urgencia `Alta`, la cobertura, la sección citada y el origen del triage.
+1. **Crear.** En la página pública, con una compra de la tabla y la descripción "El cargador saca chispas y tiene un rayón".
+2. **Ver la sugerencia.** Abre el reclamo en `/equipo`. Aparece sola, con urgencia `Alta`, la cobertura, la sección citada y el origen del triage.
 3. **Decidir.** "Usar la sugerencia", cambia el texto, escribe un técnico y pulsa "Asignar".
 4. **Atender.** Pide confirmación y muestra la recomendación con la que se cerrará. Ya no admite cambios.
 5. **Descartar otro.** Crea un segundo reclamo y pulsa "Descartar". Sale de los pendientes, pero se conserva y sigue contando en el total.
 
-Con este ejemplo se nota para qué sirve la IA: Claude entiende que el rayón no causó la falla y mantiene la cobertura; el modo simulado encuentra la palabra "rayón" y la niega. Las respuestas de Claude están en [`docs/prueba_claude.md`](docs/prueba_claude.md).
+Las compras son inventadas y están en [`app/compras_ficticias.csv`](app/compras_ficticias.csv). Estas sirven para probar:
+
+| Cédula | Factura | Qué muestra |
+|---|---|---|
+| `4-000-1004` | `FN-10546` | Cargador en garantía |
+| `8-000-1001` | `FN-10482` | Laptop en garantía |
+| `8-000-1009` | `FN-09871` | Garantía vencida: se registra y lo avisa |
+| `8-000-1002` | `FN-10482` | La factura es de otra persona: no se registra |
+
+Con el ejemplo del cargador se nota para qué sirve la IA: Claude entiende que el rayón no causó la falla y mantiene la cobertura; el modo simulado encuentra la palabra "rayón" y la niega. Las respuestas de Claude están en [`docs/prueba_claude.md`](docs/prueba_claude.md).
 
 ## n8n (opcional)
 
@@ -134,6 +154,7 @@ El servidor no lee `.env`. Si cambias `DB_PATH` u `OLLAMA_URL`, añade `--env-fi
 | Pruebas de integración | [`tests/integration`](tests/integration) |
 | Pruebas automatizadas (CI) | [`ci.yml`](.github/workflows/ci.yml) ejecuta toda la suite en cada PR y en cada push a `main` |
 | Cobertura de los criterios | [`docs/cobertura_criterios.md`](docs/cobertura_criterios.md): qué prueba comprueba cada uno |
+| Sistema visual | [`DESIGN.md`](DESIGN.md) |
 | Historial de cambios | [`CHANGELOG.md`](CHANGELOG.md) |
 | Modelo de datos | [`docs/modelo_datos.md`](docs/modelo_datos.md) |
 | Diagramas de arquitectura, inicial y final | [`specs/architecture.md`](specs/architecture.md) |
@@ -155,7 +176,8 @@ El servidor no lee `.env`. Si cambias `DB_PATH` u `OLLAMA_URL`, añade `--env-fi
 
 ## Límites
 
-- Es una demo local: no tiene usuarios ni contraseñas y solo responde en `127.0.0.1`.
+- Es una demo local: no tiene usuarios ni contraseñas y solo responde en `127.0.0.1`. La página pública no enlaza el portal, pero cualquiera que conozca la dirección `/equipo` puede abrirlo.
+- La cédula y la factura evitan que alguien reclame solo con saber un nombre. Quien tenga los dos datos de otra persona sí podría hacerlo.
 - Si la app se cierra durante un triage, no lo retoma sola; se repite con "Ejecutar triage".
 - Con 40 triages a la vez, la app deja de responder hasta que termina alguno ([detalle](docs/cobertura_criterios.md#error-conocido)).
 - Lo que no se probó está en el [ai-log](specs/ai-log.md#sin-probar).

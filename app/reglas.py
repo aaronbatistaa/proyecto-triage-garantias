@@ -1,5 +1,6 @@
 """Reglas de negocio: no usan la red ni la base de datos. Los códigos RN están en specs/business-rules.md."""
 
+import re
 import unicodedata
 from datetime import date, datetime
 from typing import Literal, get_args
@@ -27,29 +28,55 @@ def ahora() -> datetime:
     return datetime.now().astimezone()
 
 
-def validar_fecha_compra(texto: str) -> str:
-    """RN-02: fecha real, AAAA-MM-DD y no posterior a hoy."""
+def validar_cedula(texto: str) -> str:
+    """RN-03: provincia, tomo y asiento, separados por guiones."""
+    cedula = texto.upper()
+    if not re.fullmatch(r"(([1-9]|1[0-3])(AV|PI)?|PE|E|N)-[0-9]{1,4}-[0-9]{1,6}", cedula):
+        raise ValueError("debe llevar guiones, como 8-000-1001")
+    return cedula
+
+
+def validar_factura(texto: str) -> str:
+    """RN-03: FN- y cinco cifras."""
+    factura = texto.upper()
+    if not re.fullmatch(r"FN-[0-9]{5}", factura):
+        raise ValueError("debe ser como FN-10482")
+    return factura
+
+
+def sin_identidad(reclamo: dict) -> dict:
+    """RN-32: el reclamo como sale hacia la IA y hacia n8n, sin decir quién reclama.
+
+    Quita los dos campos y los tapa en los textos, porque el cliente puede repetirlos al describir la falla.
+    """
+    sep = r"[\W_]*"  # Entre cifra y cifra puede haber guiones, espacios, puntos, barras o nada.
+    cedula = sep.join(reclamo["cedula"].replace("-", ""))
+    cifras = sep.join(reclamo["factura"].removeprefix("FN-"))
+    una_factura = rf"FN{sep}\d({sep}\d){{4}}"  # La persona puede mencionar también otra de sus compras.
+    tapar = [
+        (re.compile(rf"(?<!\d){cedula}(?!\d)", re.IGNORECASE), "[cédula]"),
+        (re.compile(rf"({una_factura}|(?<!\d){cifras})(?!\d)", re.IGNORECASE), "[factura]"),
+    ]
+    limpio = {campo: valor for campo, valor in reclamo.items() if campo not in ("cedula", "factura")}
+    for campo in ("descripcion", "recomendacion_ia", "recomendacion_final"):
+        for patron, marca in tapar:
+            limpio[campo] = limpio[campo] and patron.sub(marca, limpio[campo])
+    return limpio
+
+
+def ultimo_dia(fecha_compra: str) -> date:
+    """RN-14: último día cubierto, 12 meses después de la compra."""
+    compra = date.fromisoformat(fecha_compra)
     try:
-        fecha = date.fromisoformat(texto)
-    except ValueError:
-        fecha = None
-    # fromisoformat también lee formatos como 20260310; por eso se compara con el texto recibido.
-    if fecha is None or fecha.isoformat() != texto:
-        raise ValueError("debe ser una fecha real con formato AAAA-MM-DD")
-    if fecha > ahora().date():
-        raise ValueError("no puede ser posterior a hoy")
-    return texto
+        return compra.replace(year=compra.year + 1)
+    except ValueError:  # 29 de febrero: el año siguiente no tiene ese día.
+        return date(compra.year + 1, 2, 28)
 
 
 def esta_vigente(fecha_compra: str, created_at: str) -> bool:
-    """RN-14: 12 meses desde la compra, con el último día incluido."""
-    compra = date.fromisoformat(fecha_compra)
-    try:
-        ultimo_dia = compra.replace(year=compra.year + 1)
-    except ValueError:  # 29 de febrero: el año siguiente no tiene ese día.
-        ultimo_dia = date(compra.year + 1, 2, 28)
+    """RN-14: cuenta la fecha del reclamo, con el último día incluido."""
     # Los primeros 10 caracteres de created_at son la fecha local en que se creó el reclamo.
-    return date.fromisoformat(created_at[:10]) <= ultimo_dia
+    return date.fromisoformat(created_at[:10]) <= ultimo_dia(fecha_compra)
 
 
 def comprobar_que_admite_cambios(reclamo: dict) -> None:

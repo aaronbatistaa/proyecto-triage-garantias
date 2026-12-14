@@ -17,7 +17,7 @@ ESTATICOS = Path(__file__).parent / "static"
 
 @asynccontextmanager
 async def al_iniciar(app: FastAPI):
-    db.crear_tabla()
+    db.crear_tablas()
     yield
 
 
@@ -27,17 +27,16 @@ app = FastAPI(title="Portal de reclamos", lifespan=al_iniciar)
 # Datos que entran. Los campos que no están aquí se rechazan (extra="forbid").
 
 Texto = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
-FechaCompra = Annotated[Texto, AfterValidator(reglas.validar_fecha_compra)]
+Cedula = Annotated[Texto, AfterValidator(reglas.validar_cedula)]
+Factura = Annotated[Texto, AfterValidator(reglas.validar_factura)]
 
 
 class ReclamoNuevo(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    cliente: Texto
-    producto: Texto
-    fecha_compra: FechaCompra
-    descripcion: Texto
-    area: reglas.Area | None = None
+    cedula: Cedula
+    factura: Factura
+    descripcion: Annotated[Texto, StringConstraints(max_length=1000)]
 
 
 class Edicion(BaseModel):
@@ -64,6 +63,7 @@ MENSAJES = {
     "missing": "es obligatorio",
     "extra_forbidden": "no se puede indicar",
     "string_too_short": "no puede estar vacío",
+    "string_too_long": "no puede pasar de 1000 caracteres",
     "string_type": "debe ser un texto",
     "int_parsing": "debe ser un número entero",
     "int_type": "debe ser un número entero",
@@ -74,9 +74,9 @@ MENSAJES = {
 
 
 def describir(error: dict) -> str:
-    """Convierte un error de FastAPI, por ejemplo en "cliente: es obligatorio"."""
+    """Convierte un error de FastAPI, por ejemplo en "cedula: es obligatorio"."""
     tipo, lugar = error["type"], error["loc"]
-    # `lugar` es ("body", "cliente"), o solo ("body",) si el problema es el cuerpo entero.
+    # `lugar` es ("body", "cedula"), o solo ("body",) si el problema es el cuerpo entero.
     campo = "cuerpo" if len(lugar) == 1 or tipo == "json_invalid" else lugar[1]
     if tipo == "literal_error":
         mensaje = "debe ser " + error["ctx"]["expected"].replace(" or ", " o ")
@@ -99,6 +99,7 @@ def cuerpo_ilegible(request, error):
 
 
 @app.exception_handler(db.ReclamoNoExiste)
+@app.exception_handler(db.CompraNoExiste)
 def no_existe(request, error):
     return JSONResponse({"detail": str(error)}, 404)
 
@@ -119,9 +120,16 @@ def error_inesperado(request, error):
 
 @app.post("/api/reclamos", status_code=201)
 def crear(nuevo: ReclamoNuevo, tareas: BackgroundTasks):
-    reclamo = db.crear(nuevo.model_dump())
+    reclamo = db.crear(**nuevo.model_dump())
     tareas.add_task(triage.triage_al_crear, reclamo["id"])  # RN-25: corre después de responder.
-    return reclamo
+    # RN-33: lo usa la página pública, así que solo devuelve lo que le interesa al cliente.
+    return {
+        "id": reclamo["id"],
+        "producto": reclamo["producto"],
+        "fecha_compra": reclamo["fecha_compra"],
+        "ultimo_dia": reglas.ultimo_dia(reclamo["fecha_compra"]),
+        "vigente": reglas.esta_vigente(reclamo["fecha_compra"], reclamo["created_at"]),
+    }
 
 
 @app.get("/api/reclamos")
@@ -147,7 +155,8 @@ def descartar(id: int):
 
 @app.post("/api/reclamos/{id}/triage")
 def ejecutar_triage(id: int):
-    return triage.ejecutar_triage(id)
+    resultado = triage.ejecutar_triage(id)
+    return resultado | {"reclamo": reglas.sin_identidad(resultado["reclamo"])}  # RN-32: también lo recibe n8n.
 
 
 @app.get("/api/metricas")
@@ -155,12 +164,17 @@ def metricas():
     return db.metricas()
 
 
-# La página
+# Las páginas
 
 
 @app.get("/", include_in_schema=False)
-def pagina():
+def pagina_publica():
     return FileResponse(ESTATICOS / "index.html")
+
+
+@app.get("/equipo", include_in_schema=False)
+def portal_del_equipo():
+    return FileResponse(ESTATICOS / "equipo.html")
 
 
 app.mount("/static", StaticFiles(directory=ESTATICOS))

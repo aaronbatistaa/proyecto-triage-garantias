@@ -2,6 +2,22 @@
 
 Cada entrega es una rama que se une a `main` con un PR. De la más reciente a la más antigua; todas son del 2026-12-14. Quién hizo cada una y cómo se revisó está en el [`ai-log`](specs/ai-log.md).
 
+## Página pública y rediseño · [PR #19](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/19) · Issues [#17](https://github.com/aaronbatistaa/proyecto-triage-garantias/issues/17) y [#18](https://github.com/aaronbatistaa/proyecto-triage-garantias/issues/18)
+
+**Agregado**
+- Página pública en `/`, donde el cliente registra su reclamo y ve en qué mes de la garantía está.
+- Tabla `compras`, con 12 ventas inventadas, para comprobar que la cédula y la factura son de la misma compra.
+- [`DESIGN.md`](DESIGN.md): el sistema visual, en chocolate y beige, basado en el sombrero pintao. Sus doce vueltas son los doce meses de garantía.
+
+**Cambiado**
+- El cliente se identifica con su cédula y su factura, no con su nombre. El producto y la fecha salen de la compra.
+- El portal del equipo pasa a `/equipo` y ya no crea reclamos.
+- Claude, n8n y las herramientas MCP no reciben la cédula ni la factura. Si el cliente las repite en la descripción, se tapan antes de enviarla.
+- La descripción admite hasta 1000 caracteres.
+
+**Al actualizar**
+- Las bases anteriores no sirven: cambia de nombre `data/reclamos.db` y la app crea otra.
+
 ## Documentación final · Issue [#9](https://github.com/aaronbatistaa/proyecto-triage-garantias/issues/9)
 
 - `README.md`, este historial y el registro del desarrollo con IA.
@@ -12,7 +28,7 @@ Cada entrega es una rama que se une a `main` con un PR. De la más reciente a la
 **Agregado**
 - Recorridos completos con la app en un servidor real: la demo, el paso por n8n, la caída de cada servicio, una persona que decide durante el triage, y la API y MCP sobre la misma base.
 - CI que ejecuta la suite en cada PR y en cada push a `main`.
-- Tabla que relaciona los 44 criterios con sus pruebas, en [`docs/cobertura_criterios.md`](docs/cobertura_criterios.md).
+- Tabla que relaciona los 44 criterios de entonces con sus pruebas, en [`docs/cobertura_criterios.md`](docs/cobertura_criterios.md).
 
 **Cambiado**
 - Las pruebas se separan en `tests/unit` y `tests/integration`.

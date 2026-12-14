@@ -12,9 +12,8 @@ from app.main import app
 
 RAIZ = Path(__file__).parents[2]
 VALIDO = {
-    "cliente": "Ana Pérez",
-    "producto": "Laptop N14",
-    "fecha_compra": "2026-03-10",
+    "cedula": "8-000-1001",
+    "factura": "FN-10482",
     "descripcion": "La pantalla parpadea",
 }
 
@@ -36,7 +35,7 @@ class Portal:
     def crear(self, **datos):
         respuesta = self.http.post("/api/reclamos", json=VALIDO | datos)
         assert respuesta.status_code == 201, respuesta.text
-        return respuesta.json()
+        return self.ver(respuesta.json()["id"])
 
     def ver(self, id):
         return self.http.get(f"/api/reclamos/{id}").json()

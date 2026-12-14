@@ -2,7 +2,7 @@
 
 Cada criterio indica entre paréntesis las reglas de [`business-rules.md`](business-rules.md) que comprueba.
 
-Salvo que se diga otra cosa, hoy es 2026-12-14 y un **reclamo válido** tiene cliente `Ana Pérez`, producto `Laptop N14`, fecha de compra `2026-03-10` y descripción `La pantalla parpadea`. "Se rechaza" tiene el significado definido en las reglas. En las pruebas, Claude, Ollama y n8n se sustituyen por versiones controladas.
+Salvo que se diga otra cosa, hoy es 2026-12-14 y la cédula `8-000-1001` compró una `Laptop N14` el `2026-03-10` con la factura `FN-10482`. Un **reclamo válido** tiene esa cédula, esa factura y la descripción `La pantalla parpadea`. "Se rechaza" tiene el significado definido en las reglas. En las pruebas, Claude, Ollama y n8n se sustituyen por versiones controladas.
 
 Algunos criterios necesitan una comprobación a mano, cuyo resultado se anota en `specs/ai-log.md`:
 
@@ -18,23 +18,23 @@ Algunos criterios necesitan una comprobación a mano, cuyo resultado se anota en
 
 **CA-02. Falta un campo obligatorio** (RN-01)
 - **Dado** el reclamo válido
-- **Cuando** se envía cuatro veces, cada vez sin uno de `cliente`, `producto`, `fecha_compra` o `descripcion`, y una quinta con `cliente` igual a tres espacios
+- **Cuando** se envía tres veces, cada vez sin uno de `cedula`, `factura` o `descripcion`, una cuarta con `descripcion` igual a tres espacios y una quinta con 1001 caracteres
 - **Entonces** las cinco se rechazan, el error nombra el campo y no se crea ningún reclamo.
 
-**CA-03. Límite de la fecha de compra** (RN-02)
-- **Dado** que hoy es 2026-12-14
-- **Cuando** se crea un reclamo con compra `2026-12-14` y otro con `2026-12-15`
-- **Entonces** el primero se acepta y el segundo se rechaza.
+**CA-03. La cédula y la factura deben ser de la misma compra** (RN-02)
+- **Dado** que la cédula `8-000-1002` también tiene una compra, con otra factura
+- **Cuando** se envía la cédula `8-000-1002` con la factura `FN-10482`, la cédula `8-000-1001` con una factura que no existe, y una cédula sin compras con la factura `FN-10482`
+- **Entonces** las tres se rechazan con el mismo mensaje y no se crea ningún reclamo.
 
-**CA-04. Fecha de compra inválida** (RN-02)
+**CA-04. Formato de cédula y factura** (RN-03)
 - **Dado** el reclamo válido
-- **Cuando** se envía con fecha `2026-02-30` o `10/03/2026`
-- **Entonces** se rechaza en ambos casos.
+- **Cuando** se envía con cédula `80001001` o `14-000-1001`, o con factura `10482`
+- **Entonces** se rechaza y el error muestra un ejemplo; con ` fn-10482 ` se acepta y se guarda `FN-10482`.
 
-**CA-05. Área opcional al crear** (RN-03, RN-06, RN-07)
+**CA-05. El producto y la fecha salen de la compra** (RN-01, RN-02, RN-33)
 - **Dado** el reclamo válido
-- **Cuando** se crea sin área, con área `Software` y con área `Ventas`
-- **Entonces** el primero queda sin área y con `area_manual` 0, el segundo queda con `Software` y `area_manual` 1, y el tercero se rechaza.
+- **Cuando** se crea, y después se intenta crear otro enviando también `producto`, `fecha_compra` o `area`
+- **Entonces** el primero queda con `Laptop N14`, `2026-03-10` y sin área, el cliente ve que su garantía llega al `2027-03-10`, y los demás se rechazan.
 
 ## Consultar
 
@@ -72,7 +72,7 @@ Algunos criterios necesitan una comprobación a mano, cuyo resultado se anota en
 
 **CA-12. Campos no editables** (RN-04, RN-17)
 - **Dado** un reclamo `Pendiente`
-- **Cuando** se intenta editar `cliente`, `producto`, `fecha_compra`, `descripcion`, `recomendacion_ia` o `politica_citada`
+- **Cuando** se intenta editar `cedula`, `factura`, `producto`, `fecha_compra`, `descripcion`, `recomendacion_ia` o `politica_citada`
 - **Entonces** se rechaza en cada caso.
 
 **CA-13. Una edición con un valor inválido no guarda nada** (RN-05, RN-08)
@@ -275,3 +275,15 @@ Algunos criterios necesitan una comprobación a mano, cuyo resultado se anota en
 - **Dado** tres reclamos `Pendiente`: uno con triage `claude` y recomendación de la IA "Reparar la pantalla", otro con triage `simulado` y otro sin triage
 - **Cuando** se pide el triage de los tres con Claude apagado, y se repite la prueba con Ollama apagado
 - **Entonces** el primero conserva toda su sugerencia, con `triage_origen` `claude`, y la operación informa que Claude no está disponible; los otros dos reciben el resultado simulado.
+
+## Datos de la persona
+
+**CA-45. La IA no recibe la identidad** (RN-32)
+- **Dado** el reclamo válido, con la descripción "Soy 8-000-1001, factura fn 10482: la pantalla parpadea"
+- **Cuando** se ejecuta su triage y se consulta con las herramientas MCP
+- **Entonces** ni la cédula ni la factura aparecen en lo que recibe Claude, en la respuesta del triage ni en los resultados de las herramientas; en su lugar se lee "Soy [cédula], factura [factura]: la pantalla parpadea".
+
+**CA-46. Lo que ve el cliente** (RN-33)
+- **Dado** una compra del `2025-12-13`, un día fuera de plazo
+- **Cuando** el cliente registra su reclamo
+- **Entonces** se crea, y la respuesta trae solo el número, el producto, la fecha de compra, el último día `2026-12-13` y que la garantía no está vigente.
