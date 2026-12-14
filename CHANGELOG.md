@@ -7,6 +7,24 @@ Cada entrega es una rama que se une a `main` con un PR. De la más reciente a la
 - `README.md`, este historial y el registro del desarrollo con IA.
 - Diagrama de la arquitectura final y sus diferencias con la inicial.
 
+## Pruebas de integración y CI · [PR #16](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/16) · Issue [#8](https://github.com/aaronbatistaa/proyecto-triage-garantias/issues/8)
+
+**Agregado**
+- Recorridos completos con la app en un servidor real: la demo, el paso por n8n, la caída de cada servicio, una persona que decide durante el triage, y la API y MCP sobre la misma base.
+- CI que ejecuta la suite en cada PR y en cada push a `main`.
+- Tabla que relaciona los 44 criterios con sus pruebas, en [`docs/cobertura_criterios.md`](docs/cobertura_criterios.md).
+
+**Cambiado**
+- Las pruebas se separan en `tests/unit` y `tests/integration`.
+
+**Corregido en la revisión**
+- La CI falla si `uv.lock` no corresponde a `pyproject.toml`.
+- Pruebas nuevas o más estrictas para cuatro errores que la suite no detectaba.
+- La prueba del límite de 40 triages ya no acepta un bloqueo con menos.
+
+**Límite conocido**
+- Con 40 triages a la vez, la app deja de responder hasta que termina alguno.
+
 ## Evidencia con Claude real · [`2b54fb4`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/2b54fb4) y [`5f473f8`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/5f473f8)
 
 - Resultado de 10 casos con la API real, en [`docs/prueba_claude.md`](docs/prueba_claude.md).
