@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Solo lee el código. No usa secretos: las pruebas sustituyen a Claude, Ollama y n8n.
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      # El Python de uv trae su propio SQLite, el mismo en todos los equipos. Uno antiguo, como el 3.40 de Debian 12,
+      # acepta 2026-02-30 como fecha real y deja pasar lo que la tabla debe rechazar.
+      UV_MANAGED_PYTHON: 1
+    steps:
+      # Cada acción se fija por su commit, que no puede cambiar; la versión va al lado.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.13.10
+      - run: uv sync --locked # Falla si uv.lock no corresponde a pyproject.toml.
+      - run: uv run --frozen pytest

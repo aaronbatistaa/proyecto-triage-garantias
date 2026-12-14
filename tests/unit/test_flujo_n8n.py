@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-RAIZ = Path(__file__).parent.parent
+RAIZ = Path(__file__).parents[2]
 FLUJO = json.loads((RAIZ / "n8n" / "flujo-triage.json").read_text(encoding="utf-8"))
 NODOS = {nodo["name"]: nodo for nodo in FLUJO["nodes"]}
 

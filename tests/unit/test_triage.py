@@ -1,4 +1,4 @@
-"""Las llamadas a Claude y a n8n, con la red sustituida. El flujo completo se prueba en tests/test_flujo_triage.py."""
+"""Las llamadas a Claude y a n8n, con la red sustituida. El flujo completo se prueba en tests/integration/test_flujo_triage.py."""
 
 import json
 

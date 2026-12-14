@@ -165,6 +165,7 @@ def test_ca25_cuenta_la_fecha_del_reclamo_y_no_la_del_triage(api, sin_triage, re
     sin_triage(fecha_compra="2025-12-14")
     pedir_triage(api)
     reloj.poner("2026-12-20")
+    db.actualizar(1, {"asignado_a": "Luis Gómez"})  # Tampoco cuenta la fecha de la última edición.
     assert pedir_triage(api)["reclamo"]["aplica_garantia"] == 1
 
 
@@ -237,6 +238,7 @@ def test_ca30_crear_no_espera_al_triage(claude, monkeypatch):
     monkeypatch.setattr(triage, "consultar_claude", claude_lento)
     with socket.socket() as enchufe:
         enchufe.bind(("127.0.0.1", 0))
+        enchufe.listen()  # Desde aquí los pedidos esperan a uvicorn; sin esto, Linux los rechaza si aún no arrancó.
         servidor = uvicorn.Server(uvicorn.Config(app, log_level="warning"))
         hilo = threading.Thread(target=servidor.run, kwargs={"sockets": [enchufe]})
         hilo.start()
@@ -305,6 +307,15 @@ def test_si_se_descarta_mientras_n8n_responde_no_se_consulta_a_claude(claude, mo
     with TestClient(app) as api:
         api.post("/api/reclamos", json=VALIDO)
     assert claude.consultas == []
+
+
+def test_una_propuesta_por_mcp_mientras_n8n_responde_no_reemplaza_al_triage(api, claude, monkeypatch):
+    """Ya hay una recomendación, pero el reclamo sigue sin triage: la app debe hacerlo (RN-26)."""
+    monkeypatch.setenv("N8N_WEBHOOK_URL", "http://n8n.prueba/webhook")
+    monkeypatch.setattr(triage, "avisar_n8n", lambda reclamo_id: db.proponer_recomendacion(reclamo_id, "Otra cosa"))
+    api.post("/api/reclamos", json=VALIDO)
+    reclamo = db.obtener(1)
+    assert (reclamo["triage_origen"], reclamo["recomendacion_ia"]) == ("claude", "Reparar la pantalla")
 
 
 # Fallos de Claude y Ollama
@@ -406,6 +417,14 @@ def test_un_error_de_programacion_no_activa_el_modo_simulado(api, sin_triage, cl
     assert respuesta.status_code == 500
     assert "detalle interno" not in respuesta.text
     assert db.obtener(1) == antes
+
+
+def test_un_error_inesperado_al_crear_no_se_oculta(claude):
+    """Si la tarea en segundo plano lo capturara, el error completo no llegaría al log."""
+    claude.respuesta = TypeError("error inesperado")
+    with TestClient(app) as api, pytest.raises(TypeError, match="error inesperado"):
+        api.post("/api/reclamos", json=VALIDO)
+    assert db.obtener(1)["triage_origen"] is None
 
 
 def test_ca43_un_fallo_del_triage_no_pierde_el_reclamo(api, claude):
