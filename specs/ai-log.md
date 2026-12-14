@@ -6,7 +6,7 @@ Cómo se construyó el proyecto con agentes de IA. Todo lo que está aquí se pu
 
 - Un director humano, un coordinador y cinco roles de agente. Todos los agentes usaron Claude Opus 5.5.
 - Primero las specs, después el código. Los PRs #10 a #14, el #16 y el #19 los revisó un agente que no los había escrito.
-- Las revisiones de los siete PRs dejaron 52 hallazgos. Tres bloqueaban, dos en la página y uno de privacidad, y se corrigieron antes de aprobar.
+- Las revisiones de los siete PRs dejaron 54 hallazgos. Tres bloqueaban, dos en la página y uno de privacidad, y se corrigieron antes de aprobar.
 - Lo más útil fue separar a quien escribe de quien revisa, y pedir que cada hallazgo viniera con los pasos para reproducirlo.
 
 ## Equipo y herramientas
@@ -68,7 +68,7 @@ Las revisiones del Agente #5 son comentarios en cada PR, no commits:
 | [PR #13](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/13) | [10](prompts/10-agente5-revision-interfaz.md), [10b](prompts/10b-agente5-confirmacion-interfaz.md) | **Corregir antes de aprobar:** 13 hallazgos, 2 bloqueaban. Aprobado en la segunda vuelta, con 2 nuevos |
 | [PR #14](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/14) | [11](prompts/11-agente5-revision-mcp-n8n.md) | Aprobado, 5 hallazgos. Las pruebas detectaron los 7 errores introducidos en el código de MCP |
 | [PR #16](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/16) | [14](prompts/14-agente5-revision-integracion-ci.md) | Aprobado, 5 hallazgos. Las pruebas detectaron 35 de 39 errores introducidos; desde [`9d0732d`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/9d0732d) detectan también los otros cuatro |
-| [PR #19](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/19) | [15](prompts/15-agente5-revision-pagina-publica.md), [15b](prompts/15b-agente5-confirmacion-pagina-publica.md) | **Corregir antes de aprobar:** 6 hallazgos, 1 bloqueaba. En la segunda vuelta ese seguía a medias y hubo 3 nuevos. De 28 errores introducidos, las pruebas detectaron 22; de los demás, tres pasaron a ser pruebas |
+| [PR #19](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/19) | [15](prompts/15-agente5-revision-pagina-publica.md), [15b](prompts/15b-agente5-confirmacion-pagina-publica.md) | **Corregir antes de aprobar:** 6 hallazgos, 1 bloqueaba. En la segunda vuelta ese seguía a medias y hubo 3 nuevos. Aprobado en la tercera, con 2 observaciones. De 28 errores introducidos, las pruebas detectaron 22; de los demás, tres pasaron a ser pruebas |
 
 ## Errores de la IA y cómo se detectaron
 
@@ -159,6 +159,7 @@ Cada triage ocupa uno de los 40 hilos que FastAPI usa también para atender pedi
 
 ### Lo que no se corrigió
 
+- Al ocultar la cédula y la factura se tapan también algunos textos parecidos, como "teclas Fn, 1, 2, 3, 4, 5". El equipo ve el original ([PR #19](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/19)).
 - Una ruta que no existe responde en inglés: está fuera del contrato ([PR #11](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/11)).
 - El esquema que recibe Claude cambia en casi cada reclamo y podía añadir demora. Se midió con la API real, entre 2,2 y 7,8 s, y se dejó igual ([PR #12](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/12)).
 - Con dos ventanas visibles a la vez, asignar puede reemplazar al técnico que la otra acaba de guardar ([PR #13](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/13)).

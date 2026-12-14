@@ -61,8 +61,8 @@ def test_ca04_cedulas_con_formato_invalido(cedula):
     ],
 )
 def test_ca45_tapa_la_identidad_escrita_de_otras_formas(texto, limpio):
-    reclamo = {"cedula": "8-000-1001", "factura": "FN-10482", "descripcion": texto, "recomendacion_ia": texto, "recomendacion_final": None}
-    assert reglas.sin_identidad(reclamo) == {"descripcion": limpio, "recomendacion_ia": limpio, "recomendacion_final": None}
+    reclamo = {"cedula": "8-000-1001", "factura": "FN-10482", "descripcion": texto, "recomendacion_ia": texto, "recomendacion_final": texto}
+    assert reglas.sin_identidad(reclamo) == {"descripcion": limpio, "recomendacion_ia": limpio, "recomendacion_final": limpio}
 
 
 def test_ca04_formato_de_factura():
