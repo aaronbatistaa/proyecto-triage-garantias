@@ -168,6 +168,8 @@ def test_los_errores_explican_el_motivo(herramienta, argumentos, texto):
         ("listar_reclamos", {"estado": "Abierto"}, "/api/reclamos?estado=Abierto"),
         ("listar_reclamos", {"area": "Ventas"}, "/api/reclamos?area=Ventas"),
         ("obtener_reclamo", {"id": "uno"}, "/api/reclamos/uno"),
+        ("obtener_reclamo", {"id": 1.5}, "/api/reclamos/1.5"),
+        ("obtener_reclamo", {"id": None}, "/api/reclamos/null"),
         ("obtener_reclamo", {"id": 999}, "/api/reclamos/999"),
     ],
 )
