@@ -219,6 +219,7 @@ tr.cerrado td { color: var(--tinta-suave); }
 .decision .recomendacion { margin: 4px 0 14px; font-size: 1.15rem; }
 .decision .mensaje:not(:empty) { margin-top: 14px; }
 .cierre { margin-bottom: 14px; }
+#sin-guardar { margin-top: 18px; }
 .rotulo { display: flex; flex-wrap: wrap; column-gap: 16px; align-items: baseline; justify-content: space-between; }
 #descartar { margin-left: auto; }
 

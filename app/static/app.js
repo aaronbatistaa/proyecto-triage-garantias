@@ -401,7 +401,12 @@ function quienLoPuso(reclamo, campo) {
 }
 
 function mostrarDecisionCerrada(reclamo) {
-  borradores.delete(reclamo.id);
+  // Si lo cerraron en otra parte mientras se escribía aquí, el texto sigue a la vista para poder copiarlo.
+  const { recomendacion_final: sinGuardar } = borradores.get(reclamo.id) ?? {};
+  if (!sinGuardar) borradores.delete(reclamo.id);
+  $("sin-guardar").hidden = !sinGuardar;
+  $("texto-sin-guardar").textContent = sinGuardar ?? "";
+
   $("cierre").textContent = `Reclamo ${reclamo.estado.toLowerCase()}. Ya no admite cambios.`;
   $("final-cerrada").textContent = reclamo.recomendacion_final ?? "Sin recomendación final.";
   for (const campo of ["area", "urgencia"]) {
@@ -460,10 +465,12 @@ async function descartar() {
     `Sus datos se conservan, pero ya no se podrá cambiar ni reabrir.${sinGuardar}`,
     "Descartar reclamo",
   );
-  if (seguir) await cambiar(id, () => pedir("DELETE", `/api/reclamos/${id}`), {});
+  // Al descartar, los cambios sin guardar se dan por resueltos: la persona aceptó perderlos.
+  if (seguir) await cambiar(id, () => pedir("DELETE", `/api/reclamos/${id}`), { ...borradores.get(id) });
 }
 
-// Hace un cambio en el reclamo `id` y actualiza la página con el resultado.
+// Hace un cambio en el reclamo `id` y actualiza la página con el resultado. `enviado` son los cambios
+// de la persona que dejan de estar pendientes si sale bien.
 async function cambiar(id, peticion, enviado) {
   const estadoAnterior = abierto.estado;
   guardando = true;
@@ -549,7 +556,8 @@ async function crearReclamo(evento) {
 addEventListener("hashchange", cambiarVista);
 addEventListener("focus", actualizar); // Al volver a la pestaña: pudo haber cambios hechos en otra parte.
 addEventListener("beforeunload", (evento) => {
-  if (borradores.size) evento.preventDefault(); // El navegador pregunta antes de perder cambios sin guardar.
+  const nuevoEmpezado = [...new FormData($("formulario-nuevo")).values()].some(Boolean);
+  if (borradores.size || nuevoEmpezado) evento.preventDefault(); // El navegador pregunta antes de perder lo escrito.
 });
 
 $("reintentar").addEventListener("click", actualizar);
@@ -571,5 +579,10 @@ $("formulario-decision").addEventListener("submit", (evento) => {
 $("avanzar").addEventListener("click", () => guardarDecision(abierto.estado === "Pendiente" ? "Asignado" : "Atendido"));
 $("descartar").addEventListener("click", descartar);
 $("formulario-nuevo").addEventListener("submit", crearReclamo);
+$("cancelar-nuevo").addEventListener("click", () => {
+  $("formulario-nuevo").reset();
+  limpiarErrores($("formulario-nuevo"));
+  mostrarMensaje($("mensaje-nuevo"), "");
+});
 
 cambiarVista();
