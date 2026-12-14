@@ -92,7 +92,7 @@ Total, Pendientes, Asignados, Atendidos y Descartados, más reclamos por área. 
 4. Si n8n no está configurado o no responde, la app ejecuta el triage directamente.
 5. El triage recupera las secciones relevantes de la política, calcula la vigencia, consulta a Claude con una salida JSON validada y guarda la sugerencia.
 6. Si falla Claude u Ollama, o la respuesta de Claude no cumple el formato, usa el modo simulado y guarda `triage_origen = simulado`. Este modo aplica reglas fijas por palabras clave y su texto empieza con `[Simulado]`.
-7. El triage se puede repetir y reemplaza la sugerencia anterior.
+7. El triage se puede repetir y reemplaza la sugerencia anterior, salvo que una de Claude fuera a quedar reemplazada por una simulada: en ese caso se conserva.
 
 La lógica vive en Python, donde se puede probar. n8n solo orquesta.
 
