@@ -377,6 +377,7 @@ dependencies = [
     { name = "fastapi" },
     { name = "httpx2" },
     { name = "mcp" },
+    { name = "pyjwt", extra = ["crypto"] },
     { name = "uvicorn" },
 ]
 
@@ -391,6 +392,7 @@ requires-dist = [
     { name = "fastapi", specifier = ">=0.168.0" },
     { name = "httpx2", specifier = ">=2.18.1" },
     { name = "mcp", specifier = ">=2.3.0" },
+    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.15.1" },
     { name = "uvicorn", specifier = ">=0.57.0" },
 ]
 

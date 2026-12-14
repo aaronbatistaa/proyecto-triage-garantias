@@ -48,14 +48,15 @@ def test_crear_las_tablas_repone_las_facturas_que_faltan_y_no_cambia_las_demas(b
     assert (productos["RE50-51702"], productos["LN14-48207"]) == ("Router Enlace 5", "Otro")
 
 
-def test_una_base_de_la_version_anterior_no_se_toca(monkeypatch, tmp_path):
-    """Es la de la primera versión, con la tabla compras. El error dice qué hacer."""
+@pytest.mark.parametrize("tabla", ["compras", "reclamos"])  # La primera versión, y la que no tenía usuarios.
+def test_una_base_de_la_version_anterior_no_se_toca(monkeypatch, tmp_path, tabla):
+    """El error dice qué hacer."""
     monkeypatch.setenv("DB_PATH", str(tmp_path / "anterior.db"))
     con = sqlite3.connect(tmp_path / "anterior.db")
-    con.execute("CREATE TABLE compras (factura TEXT)")
+    con.execute(f"CREATE TABLE {tabla} (factura TEXT)")
     with pytest.raises(db.BaseAnterior, match="anterior.db es de una versión anterior"):
         db.crear_tablas()
-    assert con.execute("SELECT name FROM sqlite_master").fetchall() == [("compras",)]
+    assert con.execute("SELECT name FROM sqlite_master").fetchall() == [(tabla,)]
     con.close()
 
 
@@ -75,6 +76,8 @@ def test_ca01_crear_guarda_el_reclamo_pendiente():
         "area_manual": 0,
         "urgencia_manual": 0,
         "asignado_a": None,
+        "tecnico_id": None,
+        "decidido_por": None,
         "estado": "Pendiente",
         "aplica_garantia": None,
         "politica_citada": None,

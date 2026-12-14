@@ -18,6 +18,11 @@ header nav { display: flex; align-self: stretch; }
 header nav a { display: grid; align-items: center; min-height: 48px; padding: 4px 18px; font-weight: 600; text-decoration: none; transition: background-color 160ms ease-out; }
 header nav a:hover { background: var(--cacao); }
 header nav a[aria-current] { background: var(--leche); color: var(--chonta); }
+.sesion { font-weight: 600; }
+.sesion .enlace { margin-left: 12px; }
+#entrada { display: grid; justify-items: center; padding-block: 48px; }
+/* Un técnico ve y atiende sus casos. Asignar, descartar, los dashboards y las facturas son del supervisor. */
+.es-tecnico :is([data-seccion="dashboards"], [data-seccion="facturas"], #campo-tecnico, #descartar) { display: none; }
 header :focus-visible { outline-color: var(--fibra); outline-offset: -4px; }
 header nav a[aria-current]:focus-visible { outline-color: var(--chonta); }
 
@@ -237,6 +242,7 @@ dialog .acciones { justify-content: flex-end; }
   main { padding-inline: 16px; }
   .barra { padding-inline: 0; }
   .portal { padding: 12px 16px 4px; }
+  .sesion { padding: 10px 16px; }
   header nav { width: 100%; }
   header nav a { flex: 1; padding-inline: 8px; text-align: center; }
   .estados { grid-template-columns: 1fr 1fr; gap: 8px; }

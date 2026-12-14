@@ -116,7 +116,7 @@ def test_obtener_reclamo_devuelve_todos_sus_campos_menos_la_identidad():
     reclamo = db.guardar_triage(1, True, DE_CLAUDE)
     recibido = datos(usar("obtener_reclamo", id=1))
     assert recibido == visto(reclamo)
-    assert len(recibido) == 19
+    assert len(recibido) == 21
 
 
 def test_ca45_ninguna_herramienta_muestra_la_cedula_la_factura_ni_la_serie():

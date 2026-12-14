@@ -15,7 +15,7 @@ COMUNES = ["/static/base.css", "/static/comun.js", "/static/icono.svg"]
     ("ruta", "propios"),
     [
         ("/", ["/static/landing.css", "/static/landing.js", "/static/letras/besley.woff2"]),
-        ("/equipo", ["/static/chart.umd.js", "/static/dashboards.js", "/static/equipo.css", "/static/equipo.js", "/static/facturas.js"]),
+        ("/equipo", ["/static/chart.umd.js", "/static/dashboards.js", "/static/equipo.css", "/static/equipo.js", "/static/facturas.js", "/static/sesion.js"]),
     ],
 )
 def test_cada_pagina_y_sus_archivos_se_sirven(ruta, propios):

@@ -11,6 +11,7 @@
   <script src="/static/comun.js" defer></script>
   <script src="/static/dashboards.js" defer></script>
   <script src="/static/facturas.js" defer></script>
+  <script src="/static/sesion.js" defer></script>
   <script src="/static/equipo.js" defer></script>
 </head>
 <!-- Cada <section id="vista-…"> es una vista. equipo.js muestra una según la dirección: #/, #/reclamo/12, #/dashboards… -->
@@ -19,11 +20,12 @@
 <header>
   <div class="barra">
     <a class="portal" href="#/">Electrónica Narval <span>Portal del equipo</span></a>
-    <nav aria-label="Secciones">
+    <nav aria-label="Secciones" id="navegacion" hidden>
       <a href="#/" data-seccion="reclamos">Reclamos</a>
       <a href="#/dashboards" data-seccion="dashboards">Dashboards</a>
       <a href="#/facturas" data-seccion="facturas">Facturas</a>
     </nav>
+    <p class="sesion"><span id="quien"></span> <button type="button" class="enlace" id="salir" hidden>Salir</button></p>
   </div>
   <div class="cinta"></div>
 </header>
@@ -34,7 +36,13 @@
     <button type="button" class="boton" id="reintentar">Reintentar</button>
   </div>
 
-  <section id="vista-lista">
+  <!-- Solo se ve si hace falta iniciar sesión o si no se pudo entrar. La llena sesion.js. -->
+  <section id="entrada" hidden>
+    <p class="mensaje error" id="entrada-falla" role="alert"></p>
+    <div id="entrada-clerk"></div>
+  </section>
+
+  <section id="vista-lista" hidden>
     <div class="encabezado-lista">
       <h1 tabindex="-1">Reclamos</h1>
       <div class="filtros">
@@ -115,6 +123,7 @@
           <div><dt>Fecha de compra</dt><dd id="fecha-compra"></dd></div>
           <div><dt>Registrado</dt><dd id="creado"></dd></div>
           <div><dt>Último cambio</dt><dd id="actualizado"></dd></div>
+          <div id="fila-decidido"><dt>Última decisión</dt><dd id="decidido"></dd></div>
         </dl>
       </div>
 
@@ -167,7 +176,7 @@
                 </select>
                 <p class="nota" id="nota-urgencia"></p>
               </div>
-              <div class="campo">
+              <div class="campo" id="campo-tecnico">
                 <label for="tecnico">Técnico</label>
                 <input id="tecnico" name="asignado_a" autocomplete="off">
               </div>

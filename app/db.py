@@ -66,6 +66,8 @@ CREATE TABLE IF NOT EXISTS reclamos (
                         CONSTRAINT urgencia_manual_valida CHECK (urgencia_manual IN (0, 1)),
     asignado_a          TEXT
                         CONSTRAINT asignado_a_no_vacio CHECK (trim(asignado_a) <> ''),
+    tecnico_id          TEXT,
+    decidido_por        TEXT,
     estado              TEXT NOT NULL DEFAULT 'Pendiente'
                         CONSTRAINT estado_valido CHECK (estado IN ('Pendiente', 'Asignado', 'Atendido', 'Descartado')),
     aplica_garantia     INTEGER
@@ -90,6 +92,7 @@ CREATE TABLE IF NOT EXISTS reclamos (
         OR (estado IN ('Asignado', 'Atendido') AND asignado_a IS NOT NULL)
         OR estado = 'Descartado'
     ),
+    CONSTRAINT tecnico_con_nombre CHECK (tecnico_id IS NULL OR asignado_a IS NOT NULL),
     CONSTRAINT atendido_con_recomendacion CHECK (
         estado <> 'Atendido' OR recomendacion_final IS NOT NULL
     ),
@@ -151,7 +154,9 @@ def crear_tablas() -> None:
     """Prepara la base. Si ya existe, conserva sus datos y solo añade las facturas de ejemplo que falten."""
     _ruta().parent.mkdir(parents=True, exist_ok=True)
     with _conexion() as con:
-        if con.execute("SELECT 1 FROM sqlite_master WHERE name = 'compras'").fetchone():
+        columnas = [columna["name"] for columna in con.execute("PRAGMA table_info(reclamos)")]
+        primera = con.execute("SELECT 1 FROM sqlite_master WHERE name = 'compras'").fetchone()
+        if primera or (columnas and "tecnico_id" not in columnas):
             raise BaseAnterior
         con.executescript(TABLAS)
     for factura in json.loads(FACTURAS_FICTICIAS.read_text(encoding="utf-8")):
@@ -171,12 +176,13 @@ def _transaccion():
             yield con
 
 
-def _leer(con: sqlite3.Connection, id: int) -> dict:
+def _leer(con: sqlite3.Connection, id: int, solo_de: str | None = None) -> dict:
+    """RN-41: con `solo_de`, el reclamo de otro técnico responde lo mismo que uno que no existe."""
     try:
         fila = con.execute("SELECT * FROM reclamos WHERE id = ?", (id,)).fetchone()
     except OverflowError:  # El número no cabe en un entero de SQLite, así que tampoco existe.
         fila = None
-    if fila is None:
+    if fila is None or (solo_de and fila["tecnico_id"] != solo_de):
         raise ReclamoNoExiste(id)
     return dict(fila)
 
@@ -287,7 +293,8 @@ def _primer_dia(dias: int | None) -> str | None:
 
 
 def listar(
-    estado=None, area=None, urgencia=None, tipo=None, tecnico=None, fecha=None, dias=None, cobertura=None
+    estado=None, area=None, urgencia=None, tipo=None, tecnico=None, fecha=None, dias=None, cobertura=None,
+    solo_de=None,
 ) -> list[dict]:  # fmt: skip
     """RN-21: un filtro nulo no filtra. El id más alto es el reclamo más reciente."""
     with _conexion() as con:
@@ -299,6 +306,7 @@ def listar(
               AND (:urgencia IS NULL OR coalesce(urgencia, :sin) = :urgencia)
               AND (:tipo IS NULL OR tipo = :tipo)
               AND (:tecnico IS NULL OR asignado_a = :tecnico)
+              AND (:solo_de IS NULL OR tecnico_id = :solo_de)
               AND (:fecha IS NULL OR substr(created_at, 1, 10) = :fecha)
               AND (:inicio IS NULL OR substr(created_at, 1, 10) >= :inicio)
               AND (:cobertura IS NULL OR :cobertura =
@@ -306,23 +314,24 @@ def listar(
             ORDER BY id DESC
             """,
             {
-                "estado": estado, "area": area, "urgencia": urgencia, "tipo": tipo, "tecnico": tecnico,
+                "estado": estado, "area": area, "urgencia": urgencia, "tipo": tipo, "tecnico": tecnico, "solo_de": solo_de,
                 "fecha": fecha, "inicio": _primer_dia(dias), "cobertura": cobertura, "sin": reglas.SIN_CLASIFICAR,
             },  # fmt: skip
         )
         return [dict(fila) for fila in filas]
 
 
-def obtener(id: int) -> dict:
+def obtener(id: int, solo_de: str | None = None) -> dict:
     with _conexion() as con:
-        return _leer(con, id)
+        return _leer(con, id, solo_de)
 
 
-def actualizar(id: int, cambios: dict) -> dict:
-    """Aplica una edición de la persona. `cambios` solo trae campos editables ya validados (RN-04)."""
+def actualizar(id: int, cambios: dict, quien: str | None = None, solo_de: str | None = None) -> dict:
+    """Aplica una edición de la persona `quien`. `cambios` solo trae campos editables ya validados (RN-04)."""
     with _transaccion() as con:
-        reclamo = _leer(con, id)
+        reclamo = _leer(con, id, solo_de)
         valores = {**cambios, "estado": reglas.estado_siguiente(reclamo, cambios), "updated_at": _hora()}
+        valores["decidido_por"] = quien  # RN-42. Un estado final ya no cambia, así que dice quién lo cerró.
         # RN-07: lo que indica una persona ya no lo cambia el triage.
         if "area" in cambios:
             valores["area_manual"] = 1

@@ -166,7 +166,7 @@ function mostrarLista(reclamos) {
 
   $("tabla").hidden = reclamos.length === 0;
   $("lista-vacia").hidden = reclamos.length > 0;
-  $("lista-vacia").textContent = filtrosDeLaLista ? "Ningún reclamo cumple estos filtros." : "Todavía no hay reclamos.";
+  $("lista-vacia").textContent = filtrosDeLaLista ? "Ningún reclamo cumple estos filtros." : yo.rol === "tecnico" ? "No tienes casos asignados." : "Todavía no hay reclamos.";
   mostrarMensaje($("cantidad"), reclamos.length === 1 ? "1 reclamo" : `${reclamos.length} reclamos`);
 }
 
@@ -233,12 +233,15 @@ function mostrarDetalle(reclamo) {
   $("descripcion").textContent = reclamo.descripcion;
   $("cedula").textContent = reclamo.cedula;
   $("factura").textContent = reclamo.factura;
-  $("factura").href = `#/factura/${reclamo.factura}`;
+  if (yo.rol === "supervisor") $("factura").href = `#/factura/${reclamo.factura}`; // Un técnico no ve las facturas.
   $("producto").textContent = `${reclamo.producto} · ${reclamo.tipo}`;
   $("unidad-reclamada").textContent = `${reclamo.codigo} · ${reclamo.serie}`;
   $("fecha-compra").textContent = FECHA.format(leerFecha(reclamo.fecha_compra));
   $("creado").textContent = FECHA_Y_HORA.format(new Date(reclamo.created_at));
   $("actualizado").textContent = FECHA_Y_HORA.format(new Date(reclamo.updated_at));
+
+  $("fila-decidido").hidden = !reclamo.decidido_por;
+  $("decidido").textContent = reclamo.decidido_por ?? "";
 
   const posicion = lista.findIndex((otro) => otro.id === reclamo.id);
   enlazar($("anterior"), lista[posicion - 1]);
@@ -290,13 +293,21 @@ function mostrarSugerencia(reclamo, cerrado) {
   $("ejecutar-triage").disabled = enCurso;
 }
 
+// El técnico se guarda con su nombre y, si se eligió de la lista, también con su id.
+const guardado = (reclamo, campo) => (campo === "asignado_a" && yo.tecnicos ? reclamo.tecnico_id : reclamo[campo]) ?? "";
+
 // Lo que decide la persona. Cada campo muestra lo que escribió o, si no lo tocó, lo guardado:
 // así la sugerencia puede llegar mientras escribe sin borrarle nada.
 function mostrarFormulario(reclamo) {
   const borrador = borradores.get(reclamo.id) ?? {};
   const campos = $("formulario-decision").elements;
+  // Los reclamos de ejemplo tienen técnicos sin usuario: se ve su nombre, pero no se puede volver a elegir.
+  if (yo.tecnicos) campos.asignado_a.options[0].textContent = reclamo.asignado_a && !reclamo.tecnico_id ? reclamo.asignado_a : "Elige un técnico";
+  // Quien lo tiene asignado puede haber dejado el equipo: sigue en su reclamo, aunque ya no esté en la lista.
+  const id = yo.tecnicos && reclamo.tecnico_id;
+  if (id && ![...campos.asignado_a.options].some((opcion) => opcion.value === id)) campos.asignado_a.append(new Option(reclamo.asignado_a, id));
   for (const nombre of ["recomendacion_final", "area", "urgencia", "asignado_a"]) {
-    const valor = borrador[nombre] ?? reclamo[nombre] ?? "";
+    const valor = borrador[nombre] ?? guardado(reclamo, nombre);
     if (campos[nombre].value !== valor) campos[nombre].value = valor;
   }
   // "Sin clasificar" solo se ofrece mientras sea verdad: la API no permite vaciar un valor.
@@ -336,7 +347,7 @@ function mostrarDecisionCerrada(reclamo) {
 // Anota lo que la persona cambió. Si vuelve al valor guardado, deja de ser un cambio.
 function anotarCambio({ target: campo }) {
   const borrador = borradores.get(abierto.id) ?? {};
-  if (campo.value === (abierto[campo.name] ?? "")) delete borrador[campo.name];
+  if (campo.value === guardado(abierto, campo.name)) delete borrador[campo.name];
   else borrador[campo.name] = campo.value;
   if (Object.keys(borrador).length) borradores.set(abierto.id, borrador);
   else borradores.delete(abierto.id);
@@ -470,8 +481,6 @@ function confirmar(titulo, texto, aceptar, { cita = "", peligro = false } = {}) 
 
 // 5. Eventos
 
-addEventListener("hashchange", cambiarVista);
-addEventListener("focus", actualizar); // Al volver a la pestaña: pudo haber cambios hechos en otra parte.
 addEventListener("beforeunload", (evento) => {
   if (borradores.size) evento.preventDefault(); // El navegador pregunta antes de perder lo escrito.
 });
@@ -494,11 +503,16 @@ $("avanzar").addEventListener("click", () => guardarDecision(abierto.estado === 
 $("descartar").addEventListener("click", descartar);
 
 // Los tipos de producto salen de la API. La primera vista los espera, porque la dirección puede traer uno.
-pedir("GET", "/api/plazos")
-  .then((plazos) => {
-    for (const tipo of Object.keys(plazos)) {
-      $("filtro-tipo").append(new Option(tipo));
-      $("unidad").content.querySelector("[data-campo=tipo]").append(new Option(tipo));
-    }
-  }, () => {})
-  .finally(cambiarVista);
+async function empezar() {
+  if (!(await entrar())) return;
+  const plazos = await pedir("GET", "/api/plazos").catch(() => ({}));
+  for (const tipo of Object.keys(plazos)) {
+    $("filtro-tipo").append(new Option(tipo));
+    $("unidad").content.querySelector("[data-campo=tipo]").append(new Option(tipo));
+  }
+  addEventListener("hashchange", cambiarVista);
+  addEventListener("focus", actualizar); // Al volver a la pestaña: pudo haber cambios hechos en otra parte.
+  cambiarVista();
+}
+
+empezar();
