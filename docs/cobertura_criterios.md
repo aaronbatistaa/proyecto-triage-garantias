@@ -107,7 +107,7 @@ Todas están en `test_personas`. Clerk se sustituye: las sesiones se firman con 
 | CA-56 | `test_ca56_sin_sesion_no_se_ve_nada`, `test_ca56_una_sesion_invalida_no_entra` (ocho casos, entre ellos vencida y con otra firma), `test_ca56_hace_falta_un_rol` y `test_ca56_el_cliente_no_necesita_sesion`. `test_ca56_toda_ruta_nueva_debe_decidir_si_es_publica` avisa si se añade una ruta sin clasificar | Pasa |
 | CA-57 | `test_ca57_el_supervisor_asigna_a_un_tecnico_de_la_lista` y `test_ca57_si_se_reasigna_cambia_de_manos` | Pasa |
 | CA-58 | `test_ca58_el_tecnico_solo_ve_sus_casos` y `test_ca58_el_tecnico_atiende_su_caso` | Pasa |
-| CA-59 | `test_ca59_el_tecnico_no_asigna_ni_descarta` y `test_ca59_lo_del_supervisor` | Pasa, falta pantalla |
+| CA-59 | `test_ca59_el_tecnico_no_clasifica_ni_asigna_ni_descarta` y `test_ca59_lo_del_supervisor` | Pasa, falta pantalla |
 | CA-60 | `test_ca60_queda_quien_lo_decidio` | Pasa, falta pantalla |
 
 ## Comprobación a mano de la pantalla

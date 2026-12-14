@@ -22,8 +22,8 @@
     <a class="portal" href="#/">Electrónica Narval <span>Portal del equipo</span></a>
     <nav aria-label="Secciones" id="navegacion" hidden>
       <a href="#/" data-seccion="reclamos">Reclamos</a>
-      <a href="#/dashboards" data-seccion="dashboards">Dashboards</a>
-      <a href="#/facturas" data-seccion="facturas">Facturas</a>
+      <a href="#/dashboards" class="solo-supervisor" data-seccion="dashboards">Dashboards</a>
+      <a href="#/facturas" class="solo-supervisor" data-seccion="facturas">Facturas</a>
     </nav>
     <p class="sesion"><span id="quien"></span> <button type="button" class="enlace" id="salir" hidden>Salir</button></p>
   </div>
@@ -123,6 +123,8 @@
           <div><dt>Fecha de compra</dt><dd id="fecha-compra"></dd></div>
           <div><dt>Registrado</dt><dd id="creado"></dd></div>
           <div><dt>Último cambio</dt><dd id="actualizado"></dd></div>
+          <div class="solo-tecnico"><dt>Área</dt><dd id="area-caso"></dd></div>
+          <div class="solo-tecnico"><dt>Urgencia</dt><dd id="urgencia-caso"></dd></div>
           <div id="fila-decidido"><dt>Última decisión</dt><dd id="decidido"></dd></div>
         </dl>
       </div>
@@ -137,24 +139,25 @@
           <dl class="datos" id="datos-triage">
             <div><dt>Cobertura</dt><dd id="cobertura"></dd></div>
             <div><dt>Política citada</dt><dd id="politica"></dd></div>
-            <div><dt>Área</dt><dd id="area-ia"></dd></div>
-            <div><dt>Urgencia</dt><dd id="urgencia-ia"></dd></div>
+            <div class="solo-supervisor"><dt>Área</dt><dd id="area-ia"></dd></div>
+            <div class="solo-supervisor"><dt>Urgencia</dt><dd id="urgencia-ia"></dd></div>
           </dl>
-          <button type="button" class="boton" id="ejecutar-triage">Ejecutar triage</button>
+          <button type="button" class="boton solo-supervisor" id="ejecutar-triage">Ejecutar triage</button>
         </section>
 
         <section class="decision" aria-labelledby="titulo-decision">
           <h2 id="titulo-decision">Decisión de la persona</h2>
 
           <form id="formulario-decision" novalidate>
+            <p class="solo-tecnico" id="guia">Lee la falla y la sugerencia, resuelve el caso y escribe qué hiciste.</p>
             <div class="campo">
               <div class="rotulo">
                 <label for="recomendacion-final">Recomendación final</label>
-                <button type="button" class="enlace" id="usar-sugerencia">Usar la sugerencia</button>
+                <button type="button" class="enlace solo-supervisor" id="usar-sugerencia">Usar la sugerencia</button>
               </div>
               <textarea id="recomendacion-final" name="recomendacion_final" rows="4"></textarea>
             </div>
-            <div class="campos">
+            <div class="campos solo-supervisor">
               <div class="campo">
                 <label for="decision-area">Área</label>
                 <select id="decision-area" name="area" aria-describedby="nota-area" data-nota="nota-area">
@@ -176,7 +179,7 @@
                 </select>
                 <p class="nota" id="nota-urgencia"></p>
               </div>
-              <div class="campo" id="campo-tecnico">
+              <div class="campo">
                 <label for="tecnico">Técnico</label>
                 <input id="tecnico" name="asignado_a" autocomplete="off">
               </div>
@@ -184,13 +187,13 @@
             <div class="acciones">
               <button type="button" class="boton principal" id="avanzar"></button>
               <button type="submit" class="boton" id="guardar">Guardar cambios</button>
-              <button type="button" class="boton" id="descartar">Descartar</button>
+              <button type="button" class="boton solo-supervisor" id="descartar">Descartar</button>
             </div>
           </form>
 
           <div id="decision-cerrada">
             <p class="cierre" id="cierre"></p>
-            <h3>Recomendación final</h3>
+            <h3 id="titulo-final">Recomendación final</h3>
             <p class="recomendacion" id="final-cerrada"></p>
             <dl class="datos">
               <div><dt>Área</dt><dd id="area-cerrada"></dd></div>

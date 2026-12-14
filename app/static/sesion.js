@@ -67,6 +67,9 @@ async function entrar() {
   if (esTecnico) {
     $("vista-lista").querySelector("h1").textContent = "Mis casos";
     document.querySelector("[data-seccion=reclamos]").textContent = "Mis casos";
+    $("titulo-decision").textContent = "Tu solución";
+    document.querySelector("[for=recomendacion-final]").textContent = "Solución aplicada";
+    $("titulo-final").textContent = "Solución aplicada";
   }
   if (yo.tecnicos) {
     // Con usuarios, el técnico se elige de la lista. El valor es su id: dos personas pueden llamarse igual.

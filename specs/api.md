@@ -9,9 +9,9 @@ Dirección base en la computadora: `http://127.0.0.1:8000`. Publicada, la que as
 | `POST` | `/api/reclamos` | [Crear](#crear) | Público |
 | `GET` | `/api/reclamos` | [Listar y filtrar](#listar) | Equipo; un técnico, solo los suyos |
 | `GET` | `/api/reclamos/{id}` | [Obtener](#obtener) | Equipo; un técnico, solo los suyos |
-| `PATCH` | `/api/reclamos/{id}` | [Actualizar](#actualizar) | Equipo; un técnico, los suyos y sin asignar ni descartar |
+| `PATCH` | `/api/reclamos/{id}` | [Actualizar](#actualizar) | Equipo; un técnico, los suyos y solo `recomendacion_final` y `estado` `Atendido` |
 | `DELETE` | `/api/reclamos/{id}` | [Descartar](#descartar) | Supervisor |
-| `POST` | `/api/reclamos/{id}/triage` | [Ejecutar el triage](#ejecutar-el-triage) | Equipo; un técnico, solo los suyos |
+| `POST` | `/api/reclamos/{id}/triage` | [Ejecutar el triage](#ejecutar-el-triage) | Supervisor |
 | `GET` | `/api/metricas` | [Métricas](#métricas) | Supervisor |
 | `POST` | `/api/garantia` | [Consultar el plazo](#consultar-el-plazo) | Público |
 | `GET` | `/api/plazos` | [Plazos por tipo](#plazos-por-tipo) | Público |
@@ -244,7 +244,7 @@ El resultado depende del estado guardado antes de la edición:
 
 **200.** El reclamo actualizado.
 
-**Errores:** 403 si un técnico envía `asignado_a` o el estado `Descartado`; 404, 409 y 422. Con inicio de sesión, un `asignado_a` que no es el id de un técnico da 422: `asignado_a: elige un técnico de la lista`. Los demás campos del reclamo, como `cedula` o `recomendacion_ia`, dan 422. Si hay un error, no se guarda ningún campo.
+**Errores:** 403 si un técnico envía algo distinto de `recomendacion_final` o el estado `Atendido`; 404, 409 y 422. Con inicio de sesión, un `asignado_a` que no es el id de un técnico da 422: `asignado_a: elige un técnico de la lista`. Los demás campos del reclamo, como `cedula` o `recomendacion_ia`, dan 422. Si hay un error, no se guarda ningún campo.
 
 **Reglas:** RN-04 a RN-08, RN-10 a RN-13, RN-18, RN-20, RN-22, RN-40 a RN-42.
 
@@ -281,7 +281,7 @@ El ejemplo está abreviado: `reclamo` trae los demás campos, menos `cedula`, `f
 
 Una sugerencia simulada, con `recomendacion_ia` de ejemplo: `"[Simulado] Área Hardware, urgencia Media. La garantía cubre el producto según «Defectos cubiertos». Una persona debe revisar el caso."`. El área y la urgencia del texto son las que quedan guardadas, también si son manuales (RN-30).
 
-**Errores:** 404; 409 si el reclamo está en un estado final, o si llegó a uno mientras el triage corría. En ese caso no se guarda nada. Los fallos de Claude u Ollama que describe RN-29 no son un error de este endpoint: responde 200 y el motivo queda en el log. Cualquier otro error es un 500 y no activa el modo simulado.
+**Errores:** 403 si no es un supervisor; 404; 409 si el reclamo está en un estado final, o si llegó a uno mientras el triage corría. En ese caso no se guarda nada. Los fallos de Claude u Ollama que describe RN-29 no son un error de este endpoint: responde 200 y el motivo queda en el log. Cualquier otro error es un 500 y no activa el modo simulado.
 
 **Reglas:** RN-07, RN-12, RN-14 a RN-17, RN-22, RN-27 a RN-32, RN-41.
 
@@ -583,6 +583,6 @@ Guarda el texto en `recomendacion_ia`, actualiza `updated_at` y devuelve el recl
 | CA-55 | `GET /api/reclamos` con sus filtros, y la sección Dashboards |
 | CA-56 | Todas las rutas que no son públicas, sin sesión, con una inválida y con un usuario sin rol |
 | CA-57 | `GET /api/yo` y `PATCH /api/reclamos/{id}` con el id del técnico |
-| CA-58 | `GET /api/reclamos`, `GET` y `PATCH /api/reclamos/{id}`, y `POST .../triage` con la sesión de un técnico |
-| CA-59 | `PATCH`, `DELETE`, `GET /api/metricas` y `/api/facturas` con la sesión de un técnico, y el portal |
+| CA-58 | `GET /api/reclamos`, y `GET` y `PATCH /api/reclamos/{id}` con la sesión de un técnico |
+| CA-59 | `PATCH`, `DELETE`, `POST .../triage`, `GET /api/metricas` y `/api/facturas` con la sesión de un técnico, y el portal |
 | CA-60 | `decidido_por` en `PATCH`, `DELETE` y `GET`, y el detalle del portal |

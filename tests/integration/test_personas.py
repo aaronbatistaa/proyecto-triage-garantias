@@ -158,14 +158,15 @@ def test_ca58_el_tecnico_solo_ve_sus_casos(api):
     assert [r["id"] for r in api.get("/api/reclamos", headers=ANA).json()] == [3, 2, 1]
     assert api.get("/api/reclamos?tecnico=Iris Castillo", headers=LUIS).json() == []
     for id in (2, 3, 99):  # El de otro, el de nadie y el que no existe responden igual.
-        for metodo, ruta, datos in (("GET", "", None), ("PATCH", "", {"area": "Software"}), ("POST", "/triage", None)):
+        for metodo, ruta, datos in (("GET", "", None), ("PATCH", "", {"recomendacion_final": "Mía"})):
             respuesta = api.request(metodo, f"/api/reclamos/{id}{ruta}", json=datos, headers=LUIS)
             assert (respuesta.status_code, respuesta.json()["detail"]) == (404, f"No existe el reclamo {id}")
-    assert api.get("/api/reclamos/2", headers=ANA).json()["area"] is None
+    assert api.get("/api/reclamos/2", headers=ANA).json()["recomendacion_final"] is None
 
 
 def test_ca58_el_tecnico_atiende_su_caso(api):
-    assert api.post("/api/reclamos/1/triage", headers=LUIS).status_code == 200
+    borrador = api.patch("/api/reclamos/1", json={"recomendacion_final": "Pedí un disco"}, headers=LUIS).json()
+    assert (borrador["estado"], borrador["recomendacion_final"]) == ("Asignado", "Pedí un disco")
     reclamo = api.patch("/api/reclamos/1", json={"estado": "Atendido", "recomendacion_final": "Cambié el disco"}, headers=LUIS).json()
     assert (reclamo["estado"], reclamo["decidido_por"]) == ("Atendido", "Luis Gómez")
     assert api.patch("/api/reclamos/1", json={"area": "Software"}, headers=ANA).status_code == 409
@@ -186,15 +187,21 @@ def test_rn40_los_reclamos_de_ejemplo_son_del_tecnico_que_se_llama_igual(usuario
     assert {r["tecnico_id"] for r in todos if r["asignado_a"] == "Marta Ríos"} == {None}  # No tiene usuario.
 
 
-@pytest.mark.parametrize("cambio", [{"asignado_a": "iris"}, {"asignado_a": "luis"}, {"estado": "Descartado"}, {"estado": "Descartado", "area": "Software"}])
-def test_ca59_el_tecnico_no_asigna_ni_descarta(api, cambio):
+@pytest.mark.parametrize(
+    "cambio",
+    [
+        {"asignado_a": "iris"}, {"asignado_a": "luis"}, {"estado": "Descartado"}, {"estado": "Asignado"}, {"estado": "Pendiente"},
+        {"area": "Software"}, {"urgencia": "Alta"}, {"recomendacion_final": "Listo", "estado": "Atendido", "area": "Software"},
+    ],
+)  # fmt: skip
+def test_ca59_el_tecnico_no_clasifica_ni_asigna_ni_descarta(api, cambio):
     antes = api.get("/api/reclamos/1", headers=ANA).json()
     assert api.patch("/api/reclamos/1", json=cambio, headers=LUIS).status_code == 403
     assert api.get("/api/reclamos/1", headers=ANA).json() == antes
 
 
 @pytest.mark.parametrize(
-    ("metodo", "ruta"), [("DELETE", "/api/reclamos/1"), ("GET", "/api/metricas"), ("GET", "/api/facturas"), ("POST", "/api/facturas")]
+    ("metodo", "ruta"), [("DELETE", "/api/reclamos/1"), ("POST", "/api/reclamos/1/triage"), ("GET", "/api/metricas"), ("GET", "/api/facturas"), ("POST", "/api/facturas")]
 )
 def test_ca59_lo_del_supervisor(api, metodo, ruta):
     respuesta = api.request(metodo, ruta, headers=LUIS)
@@ -203,22 +210,11 @@ def test_ca59_lo_del_supervisor(api, metodo, ruta):
 
 def test_ca60_queda_quien_lo_decidio(api):
     assert api.get("/api/reclamos/1", headers=ANA).json()["decidido_por"] == "Ana Vega"
-    assert api.patch("/api/reclamos/1", json={"urgencia": "Alta"}, headers=LUIS).json()["decidido_por"] == "Luis Gómez"
+    assert api.patch("/api/reclamos/1", json={"recomendacion_final": "Listo"}, headers=LUIS).json()["decidido_por"] == "Luis Gómez"
     api.post("/api/reclamos/1/triage", headers=ANA)  # El triage no es una decisión.
     assert api.get("/api/reclamos/1", headers=ANA).json()["decidido_por"] == "Luis Gómez"
     assert api.delete("/api/reclamos/1", headers=ANA).json()["decidido_por"] == "Ana Vega"
     assert api.get("/api/reclamos/3", headers=ANA).json()["decidido_por"] is None
-
-
-def test_ca57_si_lo_reasignan_durante_el_triage_no_recibe_el_resultado(api, monkeypatch):
-    real = triage.ejecutar_triage
-
-    def lento(id):
-        api.patch("/api/reclamos/1", json={"asignado_a": "iris"}, headers=ANA)
-        return real(id)
-
-    monkeypatch.setattr(triage, "ejecutar_triage", lento)
-    assert api.post("/api/reclamos/1/triage", headers=LUIS).status_code == 404
 
 
 def test_ca56_la_sesion_es_de_esta_pagina(api, monkeypatch):

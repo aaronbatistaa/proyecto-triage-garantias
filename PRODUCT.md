@@ -9,7 +9,7 @@ web
 ## Users
 
 - **Clientes** de Electrónica Narval, una empresa ficticia. Tienen un producto que falla, la factura a mano y quieren saber si la garantía responde. Llegan una vez, muchas veces desde el teléfono.
-- **Equipo de soporte.** Revisa los reclamos desde una computadora, corrige lo que sugirió la IA, decide y cierra el caso. Son dos roles: el **supervisor** ve todo, asigna, descarta, ingresa facturas y consulta los indicadores; el **técnico** ve y atiende solo sus casos.
+- **Equipo de soporte.** Revisa los reclamos desde una computadora, corrige lo que sugirió la IA, decide y cierra el caso. Son dos roles: el **supervisor** ve todo, asigna, descarta, ingresa facturas y consulta los indicadores; el **técnico** ve solo sus casos, registra la solución y los atiende.
 
 ## Product Purpose
 

@@ -90,7 +90,7 @@ Si una persona del equipo corrige el área o la urgencia, la IA no la cambia.
 
 - El cliente no tiene usuario: registra su reclamo y consulta su garantía sin iniciar sesión.
 - El **supervisor** ve todo, asigna, descarta, ingresa facturas y consulta los dashboards. También puede atender.
-- El **técnico** ve solo los casos que tiene asignados y los atiende.
+- El **técnico** ve solo los casos que tiene asignados, registra la solución que aplicó y los atiende. No los clasifica ni ejecuta el triage.
 - Publicada en internet, la app no arranca sin inicio de sesión.
 
 ### Cobertura

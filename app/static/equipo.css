@@ -21,8 +21,9 @@ header nav a[aria-current] { background: var(--leche); color: var(--chonta); }
 .sesion { font-weight: 600; }
 .sesion .enlace { margin-left: 12px; }
 #entrada { display: grid; justify-items: center; padding-block: 48px; }
-/* Un técnico ve y atiende sus casos. Asignar, descartar, los dashboards y las facturas son del supervisor. */
-.es-tecnico :is([data-seccion="dashboards"], [data-seccion="facturas"], #campo-tecnico, #descartar) { display: none; }
+/* Un técnico lee sus casos, registra la solución y los atiende. Lo demás es del supervisor. */
+.es-tecnico .solo-supervisor, body:not(.es-tecnico) .solo-tecnico { display: none !important; }
+#guia { margin: 0 0 14px; }
 header :focus-visible { outline-color: var(--fibra); outline-offset: -4px; }
 header nav a[aria-current]:focus-visible { outline-color: var(--chonta); }
 

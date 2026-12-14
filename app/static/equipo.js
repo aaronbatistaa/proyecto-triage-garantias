@@ -243,6 +243,8 @@ function mostrarDetalle(reclamo) {
   $("creado").textContent = FECHA_Y_HORA.format(new Date(reclamo.created_at));
   $("actualizado").textContent = FECHA_Y_HORA.format(new Date(reclamo.updated_at));
 
+  $("area-caso").textContent = reclamo.area ?? "Sin clasificar";
+  $("urgencia-caso").textContent = reclamo.urgencia ?? "Sin clasificar";
   $("fila-decidido").hidden = !reclamo.decidido_por;
   $("decidido").textContent = reclamo.decidido_por ?? "";
 
@@ -320,7 +322,7 @@ function mostrarFormulario(reclamo) {
   $("nota-urgencia").textContent = "urgencia" in borrador ? "" : quienLoPuso(reclamo, "urgencia");
 
   $("usar-sugerencia").hidden = !reclamo.recomendacion_ia;
-  $("avanzar").textContent = reclamo.estado === "Pendiente" ? "Asignar" : "Atender";
+  $("avanzar").textContent = reclamo.estado === "Pendiente" ? "Asignar" : yo.rol === "tecnico" ? "Marcar como atendido" : "Atender";
   $("avanzar").disabled = $("descartar").disabled = guardando;
   $("guardar").disabled = guardando || Object.keys(borrador).length === 0;
 }
@@ -383,7 +385,12 @@ async function guardarDecision(estado) {
     // y el reclamo se cierra con lo que leyó quien decide.
     enviado.recomendacion_final = $("recomendacion-final").value;
     const cita = enviado.recomendacion_final.trim(); // Si está vacía, la API rechaza el cierre y explica por qué.
-    const cierre = `Ya no se podrá cambiar ni reabrir.${cita && " Se cerrará con esta recomendación:"}`;
+    if (!cita && yo.rol === "tecnico") {
+      mostrarMensaje($("mensaje-decision"), "Escribe qué hiciste antes de cerrar el caso.", true);
+      return $("recomendacion-final").focus();
+    }
+    const texto = yo.rol === "tecnico" ? "solución" : "recomendación";
+    const cierre = `Ya no se podrá cambiar ni reabrir.${cita && ` Se cerrará con esta ${texto}:`}`;
     const seguir = await confirmar(`¿Atender el reclamo ${id}?`, cierre, "Atender reclamo", { cita });
     if (!seguir) return;
   }

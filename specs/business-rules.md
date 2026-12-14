@@ -186,10 +186,11 @@ Se rechaza si el número de factura ya existe o si una serie ya está en otra fa
 | Acción | Supervisor | Técnico |
 |---|---|---|
 | Ver reclamos | Todos | Solo los que tiene asignados |
-| Editar la recomendación final, el área y la urgencia; ejecutar el triage; atender | Sí | En los suyos |
+| Escribir la recomendación final y atender | Sí | En los suyos |
+| Corregir el área y la urgencia; ejecutar el triage | Sí | No |
 | Asignar, reasignar y descartar | Sí | No |
 | Dashboards y facturas | Sí | No |
 
-Para un técnico, el reclamo de otro responde igual que uno que no existe. Si el supervisor lo reasigna, deja de verlo. Los permisos los comprueba la API; la página solo oculta lo que no se puede usar.
+El técnico lee el caso y la sugerencia, registra la solución que aplicó y lo marca como atendido; su solución es la recomendación final. Para él, el reclamo de otro responde igual que uno que no existe. Si el supervisor lo reasigna, deja de verlo. Los permisos los comprueba la API; la página solo oculta lo que no se puede usar.
 
 **RN-42. Quién decidió.** Con inicio de sesión, cada cambio hecho por una persona guarda su nombre en `decidido_por`. Como un estado final no admite cambios, ahí queda quién atendió o descartó el reclamo. El triage no lo cambia. No se guarda el historial completo.

@@ -367,11 +367,11 @@ En estos criterios, Ana es supervisora y Luis e Iris son técnicos. El reclamo 1
 **CA-58. El técnico atiende sus casos** (RN-41)
 - **Dado** que Luis inició sesión
 - **Cuando** abre el portal
-- **Entonces** ve solo el reclamo 1, puede ejecutar el triage, escribir la recomendación final y atenderlo. El 2 y el 3 responden 404 al consultarlos, al editarlos y al ejecutar su triage.
+- **Entonces** ve solo el reclamo 1, puede leer la sugerencia, escribir la solución que aplicó y marcarlo como atendido. El 2 y el 3 responden 404 al consultarlos y al editarlos.
 
 **CA-59. Lo que un técnico no puede hacer** (RN-41)
 - **Dado** que Luis inició sesión
-- **Cuando** intenta asignar o descartar el reclamo 1, o ver los dashboards o las facturas
+- **Cuando** intenta asignar o descartar el reclamo 1, cambiar su área o su urgencia, ejecutar su triage, o ver los dashboards o las facturas
 - **Entonces** responde 403 y no cambia nada. La página no le muestra esas opciones.
 
 **CA-60. Queda quién decidió** (RN-42)

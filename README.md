@@ -115,7 +115,8 @@ El cliente no tiene usuario. El portal del equipo pide iniciar sesión con [Cler
 | Acción | Supervisor | Técnico |
 |---|---|---|
 | Ver reclamos | Todos | Solo los que tiene asignados |
-| Corregir, ejecutar el triage y atender | Sí | En los suyos |
+| Registrar la solución y atender | Sí | En los suyos |
+| Corregir el área y la urgencia; ejecutar el triage | Sí | No |
 | Asignar, reasignar y descartar | Sí | No |
 | Dashboards y facturas | Sí | No |
 

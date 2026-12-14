@@ -259,8 +259,10 @@ def obtener(id: int, persona: Actual):
 @app.patch("/api/reclamos/{id}")
 def actualizar(id: int, edicion: Edicion, persona: Actual):
     cambios = edicion.model_dump(exclude_unset=True)
-    if persona.rol == "tecnico" and ("asignado_a" in cambios or cambios.get("estado") == "Descartado"):
-        raise personas.SinAcceso(403, "Solo un supervisor puede asignar o descartar reclamos")
+    if persona.rol == "tecnico" and (
+        cambios.keys() - {"recomendacion_final", "estado"} or cambios.get("estado", "Atendido") != "Atendido"
+    ):  # RN-41
+        raise personas.SinAcceso(403, "Un técnico solo puede registrar la solución y atender el reclamo")
     if "asignado_a" in cambios:
         tecnicos = personas.tecnicos()
         if tecnicos is None:
@@ -281,10 +283,8 @@ def descartar(id: int, persona: Supervisor):
 
 
 @app.post("/api/reclamos/{id}/triage")
-def ejecutar_triage(id: int, persona: Actual):
-    db.obtener(id, persona.solo_lo_suyo)
+def ejecutar_triage(id: int, persona: Supervisor):
     resultado = triage.ejecutar_triage(id)
-    db.obtener(id, persona.solo_lo_suyo)  # Otra vez: pudieron reasignarlo mientras respondía Claude.
     return resultado | {"reclamo": reglas.sin_identidad(resultado["reclamo"])}  # RN-32: también lo recibe n8n.
 
 
