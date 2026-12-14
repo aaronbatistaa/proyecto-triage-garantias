@@ -5,8 +5,8 @@ Cómo se construyó el proyecto con agentes de IA. Todo lo que está aquí se pu
 ## En resumen
 
 - Un director humano, un coordinador y cinco roles de agente. Todos los agentes usaron Claude Opus 5.5.
-- Primero las specs, después el código. Los PRs #10 a #14 los revisó un agente que no los había escrito.
-- Las revisiones de los cinco PRs dejaron 38 hallazgos. Dos bloqueaban, ambos en la página, y se corrigieron antes de aprobar.
+- Primero las specs, después el código. Los PRs #10 a #14 y el #16 los revisó un agente que no los había escrito.
+- Las revisiones de los seis PRs dejaron 43 hallazgos. Dos bloqueaban, ambos en la página, y se corrigieron antes de aprobar.
 - Lo más útil fue separar a quien escribe de quien revisa, y pedir que cada hallazgo viniera con los pasos para reproducirlo.
 
 ## Equipo y herramientas
@@ -18,8 +18,8 @@ Cómo se construyó el proyecto con agentes de IA. Todo lo que está aquí se pu
 | Agente #1, Product & Specs | Resultado esperado, reglas, criterios y política de garantía |
 | Agente #2, Architect | Arquitectura, contrato de la API, modelo de datos y medición del RAG |
 | Agente #3, Dev | API, triage, Skill, página, MCP y n8n |
-| Agente #4, QA | Pruebas de integración y CI ([pendiente](#pendiente-de-completar)) |
-| Agente #5, Reviewer & Docs | Revisión de los cinco PRs y esta documentación |
+| Agente #4, QA | Pruebas de integración, tabla de cobertura y CI |
+| Agente #5, Reviewer & Docs | Revisión de los seis PRs y esta documentación |
 
 | Herramienta | Para qué |
 |---|---|
@@ -53,9 +53,9 @@ Los agentes trabajaron en el equipo del director, así que Git lo muestra como a
 | Triage y Skill | Agente #3 | [06](prompts/06-agente3-triage.md), [06b](prompts/06b-agente3-hallazgos-pr12.md) | [`5f9b15a`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/5f9b15a) a [`7ac6f96`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/7ac6f96), [`1ca5746`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/1ca5746) | [PR #12](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/12) |
 | Página web | Agente #3 | [08](prompts/08-agente3-interfaz.md), [08b](prompts/08b-agente3-interfaz-correcciones.md), [08c](prompts/08c-agente3-interfaz-retoques.md) | [`92eb7f8`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/92eb7f8) a [`95c7a95`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/95c7a95), [`4359327`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/4359327) a [`9bbda1b`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/9bbda1b), [`eb3b8b9`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/eb3b8b9) | [PR #13](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/13) |
 | MCP y n8n | Agente #3 | [09](prompts/09-agente3-mcp-n8n.md), [09b](prompts/09b-agente3-mcp-n8n-mejoras.md) | [`7f5ec12`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/7f5ec12) a [`0b0b290`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/0b0b290), [`44af12c`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/44af12c) a [`e3a9869`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/e3a9869) | [PR #14](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/14) |
-| Prueba con Claude real | Coordinador | — | [`2b54fb4`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/2b54fb4), [`5f473f8`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/5f473f8) | [PR #12](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/12) |
-| Integración y CI | Agente #4 | [12](prompts/12-agente4-integracion-ci.md) | [Pendiente](#pendiente-de-completar) | — |
-| Documentación | Agente #5 | [13](prompts/13-agente5-documentacion.md) | Commits con `[Agente #5]` | Issue [#9](https://github.com/aaronbatistaa/proyecto-triage-garantias/issues/9) |
+| Prueba con Claude real | Coordinador | — | [`2b54fb4`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/2b54fb4), [`5f473f8`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/5f473f8) | [PR #12](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/12) y [PR #16](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/16) |
+| Integración y CI | Agente #4 | [12](prompts/12-agente4-integracion-ci.md), [12b](prompts/12b-agente4-refuerzos-pr16.md) | [`29dc7c3`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/29dc7c3) a [`1eb955c`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/1eb955c), [`61ca8e4`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/61ca8e4) y [`9d0732d`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/9d0732d) | [PR #16](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/16) |
+| Documentación | Agente #5 | [13](prompts/13-agente5-documentacion.md), [13b](prompts/13b-agente5-documentacion-cierre.md) | Commits con `[Agente #5]` | Issue [#9](https://github.com/aaronbatistaa/proyecto-triage-garantias/issues/9) |
 
 Las revisiones del Agente #5 son comentarios en cada PR, no commits:
 
@@ -66,6 +66,7 @@ Las revisiones del Agente #5 son comentarios en cada PR, no commits:
 | [PR #12](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/12) | [07](prompts/07-agente5-revision-triage.md) | Aprobado, 5 hallazgos. Las pruebas detectaron 36 de 38 errores introducidos |
 | [PR #13](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/13) | [10](prompts/10-agente5-revision-interfaz.md), [10b](prompts/10b-agente5-confirmacion-interfaz.md) | **Corregir antes de aprobar:** 13 hallazgos, 2 bloqueaban. Aprobado en la segunda vuelta, con 2 nuevos |
 | [PR #14](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/14) | [11](prompts/11-agente5-revision-mcp-n8n.md) | Aprobado, 5 hallazgos. Las pruebas detectaron los 7 errores introducidos en el código de MCP |
+| [PR #16](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/16) | [14](prompts/14-agente5-revision-integracion-ci.md) | Aprobado, 5 hallazgos. Las pruebas detectaron 35 de 39 errores introducidos; desde [`9d0732d`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/9d0732d) detectan también los otros cuatro |
 
 ## Errores de la IA y cómo se detectaron
 
@@ -124,6 +125,13 @@ Las sugerencias con origen "Claude" eran textos de ejemplo del Agente #3, porque
 
 - **Corrección:** el coordinador las repitió con respuestas reales ([`5f473f8`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/5f473f8)).
 
+### Con 40 triages a la vez, la app deja de responder
+
+Cada triage ocupa uno de los 40 hilos que FastAPI usa también para atender pedidos. Con todos ocupados, crear un reclamo espera a que termine alguno, y RN-25 pide responder de inmediato.
+
+- **Detección:** el Agente #4, con una prueba que deja 40 triages esperando a un Claude falso y crea otro reclamo ([`bec7bf4`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/bec7bf4)). El Agente #5 vio que esa prueba también aceptaba un bloqueo con menos triages, y se ajustó ([`9d0732d`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/9d0732d)).
+- **Sin corregir:** el coordinador recomendó aceptarlo, por ser una demo local. La prueba queda marcada con `xfail` y avisará si alguien lo corrige.
+
 ### Lo que no se corrigió
 
 - Una ruta que no existe responde en inglés: está fuera del contrato ([PR #11](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/11)).
@@ -142,7 +150,12 @@ Las sugerencias con origen "Claude" eran textos de ejemplo del Agente #3, porque
 
 ### Automáticas
 
-`uv run pytest`: 263 pruebas pasan con todas las entregas hasta el PR #14 juntas. Ninguna llama a Claude, Ollama ni n8n.
+`uv run pytest`: 290 pruebas pasan y 1 falla de forma esperada, la de los [40 triages](#con-40-triages-a-la-vez-la-app-deja-de-responder). Ninguna llama a Claude, Ollama ni n8n.
+
+- **CI:** ejecuta la suite en Ubuntu 24.04, en cada PR y en cada push a `main`. Pasó en el [PR #16](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/16).
+- **Cobertura:** qué prueba comprueba cada uno de los 44 criterios está en [`cobertura_criterios.md`](../docs/cobertura_criterios.md).
+- **Errores introducidos por el Agente #4:** las pruebas detectaron 23 de 24. El otro estaba en `app.js`, que ninguna prueba ejecuta.
+- **Estabilidad:** el Agente #4 repitió la suite cinco veces y en orden inverso; el Agente #5, también en órdenes al azar.
 
 ### A mano
 
@@ -151,6 +164,7 @@ Las sugerencias con origen "Claude" eran textos de ejemplo del Agente #3, porque
 | CA-35: urgencia con Claude real | Coordinador | Los 5 casos del criterio y otros 5 dieron lo esperado: [`prueba_claude.md`](../docs/prueba_claude.md) |
 | Crear, usar la sugerencia de Claude, modificarla, asignar y atender en el navegador | Coordinador | Funcionó; la sugerencia llegó en 4 s |
 | CA-07, CA-27 a CA-29 y CA-42: lo que muestra la pantalla | Agente #3 | Se cumplen, en Chromium a 1280, 800 y 390 px ([PR #13](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/13)) |
+| Los mismos cinco criterios, con las cifras de CA-27 y CA-28 | Agente #4 | Se cumplen, en el navegador de Orca y con Claude y Ollama sustituidos. Fue antes de los últimos retoques de la página ([detalle](../docs/cobertura_criterios.md#comprobación-a-mano-de-la-pantalla)) |
 | Los 13 hallazgos de la página, después de corregirlos | Agente #5 | Ninguno se reproduce, en Chrome ([PR #13](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/13)) |
 | Búsqueda con Ollama real | Agente #3 | Sección esperada en las 36 frases |
 | Flujo en n8n 3.4.1 | Agente #3, y el #5 al escribir el README | Un reclamo de urgencia alta y uno normal, con un solo triage cada uno. Con n8n detenido, la app lo hizo directamente |
@@ -163,8 +177,4 @@ Las sugerencias con origen "Claude" eran textos de ejemplo del Agente #3, porque
 - Con qué frecuencia acierta Claude: se hizo una sola ejecución por caso.
 - Si Claude resiste cualquier intento de darle órdenes: se probó uno y no lo siguió.
 - Safari, Firefox, un teléfono físico y un lector de pantalla.
-- Windows y Linux. En Docker sobre Linux, `host.docker.internal` no existe por defecto.
-
-### Pendiente de completar
-
-> **Pendiente: pruebas de integración y CI (Issue [#8](https://github.com/aaronbatistaa/proyecto-triage-garantias/issues/8)).** El Agente #4 trabaja en ellas en otra rama. Aquí irán sus commits, su PR, el total de pruebas, el resultado de la CI y los errores que encuentre.
+- La app en Windows y en Linux; en Linux solo se ejecutó la suite. En Docker sobre Linux, `host.docker.internal` no existe por defecto.
