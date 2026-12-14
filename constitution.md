@@ -27,7 +27,7 @@ La descripción aprobada por el profesor está en `docs/referencia/descripcion-i
 | Datos | SQLite con `sqlite3` de la biblioteca estándar, sin ORM |
 | Interfaz | Una página HTML con CSS y JavaScript sin framework ni compilación; Chart.js para la gráfica |
 | LLM | API de Claude con el SDK oficial `anthropic`; modelo configurable en `CLAUDE_MODEL`, por defecto `claude-opus-5-5` |
-| RAG | `docs/politicas_garantia.md` dividido por secciones; embeddings con Ollama `nomic-embed-text`; similitud coseno en memoria; sin base vectorial |
+| RAG | `docs/politicas_garantia.md` dividido por secciones; embeddings con Ollama `bge-m3`; similitud coseno en memoria; sin base vectorial. Medición en `docs/evaluacion_rag.md` |
 | Orquestación | n8n local con un flujo mínimo |
 | MCP | Servidor propio con el SDK oficial `mcp` |
 | Pruebas | `pytest`; nunca llaman a la API real |
