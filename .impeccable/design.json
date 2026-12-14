@@ -289,8 +289,8 @@
     }
   ],
   "narrative": {
-    "northStar": "Doce vueltas, doce meses",
-    "overview": "El sombrero pintao de La Pintada, Coclé, se teje en vueltas. Aquí tiene doce, una por cada mes de garantía. De él salen los colores, los anillos y la cinta tejida.\n\nLa página pública (`/`) convence y tiene una sola tarea: registrar el reclamo. El sombrero llena la pantalla y el formulario va en su centro, la copa. Al enviar, la vista se aleja y muestra los meses usados, el actual y los que quedan.\n\nEl portal (`/equipo`) es para trabajar. Usa los mismos materiales con más calma: la cinta queda solo en el encabezado y el resto son datos, líneas y dos paneles. Lo que dice la IA y lo que decide la persona nunca se mezclan.",
+    "northStar": "Tu garantía, vuelta por vuelta",
+    "overview": "El sombrero pintao de La Pintada, Coclé, se teje en vueltas. Aquí cada vuelta son tres meses de garantía: dos para un cargador, ocho para una laptop, doce para una refrigeradora. De él salen los colores, los anillos y la cinta tejida.\n\nLa página pública (`/`) convence y tiene una sola tarea: registrar el reclamo. El sombrero llena la pantalla y el formulario va en su centro, la copa. Al enviar, la vista se aleja y muestra los meses usados, el actual y los que quedan.\n\nEl portal (`/equipo`) es para trabajar. Usa los mismos materiales con más calma: la cinta queda solo en el encabezado y el resto son datos, líneas y dos paneles. Lo que dice la IA y lo que decide la persona nunca se mezclan.",
     "keyCharacteristics": [
       "Chocolate y beige, sin blanco ni negro puros.",
       "Esquinas rectas y líneas de 2 px. Lo redondo es solo para los anillos.",
@@ -322,7 +322,7 @@
     "dos": [
       "**Do** usar los colores por su nombre (`var(--chonta)`), desde `base.css`.",
       "**Do** acompañar cada color de estado con un texto o una forma.",
-      "**Do** mantener doce vueltas: cada una es un mes de garantía.",
+      "**Do** mantener la cuenta: cada vuelta son tres meses. Un plazo nuevo debe ser múltiplo de tres y no pasar de 36.",
       "**Do** usar la cinta para unir secciones, de borde a borde.",
       "**Do** respetar la preferencia de menos movimiento en cada animación nueva."
     ],

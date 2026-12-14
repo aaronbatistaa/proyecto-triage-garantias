@@ -56,6 +56,7 @@ Los agentes trabajaron en el equipo del director, así que Git lo muestra como a
 | Prueba con Claude real | Coordinador | — | [`2b54fb4`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/2b54fb4), [`5f473f8`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/5f473f8) | [PR #12](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/12) y [PR #16](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/16) |
 | Integración y CI | Agente #4 | [12](prompts/12-agente4-integracion-ci.md), [12b](prompts/12b-agente4-refuerzos-pr16.md) | [`29dc7c3`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/29dc7c3) a [`1eb955c`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/1eb955c), [`61ca8e4`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/61ca8e4) y [`9d0732d`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/9d0732d) | [PR #16](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/16) |
 | Página pública y rediseño | Coordinador, con dos subagentes de diseño | — | [`7fafec5`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/7fafec5) en adelante | [PR #19](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/19) |
+| Facturas, plazos y dashboards | Coordinador | — | Rama `feat/facturas-y-plazos` | [PR #24](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/24) |
 | Documentación | Agente #5 | [13](prompts/13-agente5-documentacion.md), [13b](prompts/13b-agente5-documentacion-cierre.md) | Commits con `[Agente #5]` | Issue [#9](https://github.com/aaronbatistaa/proyecto-triage-garantias/issues/9) |
 
 Las revisiones del Agente #5 son comentarios en cada PR, no commits:
@@ -157,6 +158,13 @@ Cada triage ocupa uno de los 40 hilos que FastAPI usa también para atender pedi
 - **Detección:** el Agente #4, con una prueba que deja 40 triages esperando a un Claude falso y crea otro reclamo ([`bec7bf4`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/bec7bf4)). El Agente #5 vio que esa prueba también aceptaba un bloqueo con menos triages, y se ajustó ([`9d0732d`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/9d0732d)).
 - **Sin corregir:** el coordinador recomendó aceptarlo, por ser una demo local. La prueba queda marcada con `xfail` y avisará si alguien lo corrige.
 
+### Con más texto en la política, el RAG dejó fuera la sección correcta
+
+Al agregar los plazos por tipo, la búsqueda con 6 secciones incluyó la esperada en 34 de las 36 frases de prueba; antes, en las 36.
+
+- **Detección:** el Coordinador, al repetir la medición con Ollama real.
+- **Corrección:** se envían 7 secciones y vuelve a 36 de 36 ([`evaluacion_rag.md`](../docs/evaluacion_rag.md)).
+
 ### Lo que no se corrigió
 
 - Al ocultar la cédula y la factura se tapan también algunos textos parecidos, como "teclas Fn, 1, 2, 3, 4, 5". El equipo ve el original ([PR #19](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/19)).
@@ -173,16 +181,20 @@ Cada triage ocupa uno de los 40 hilos que FastAPI usa también para atender pedi
 - Probó la app y pidió rehacer el aspecto visual con una paleta de chocolate y beige, y una página pública para los clientes.
 - Pidió que el cliente se identifique con su cédula y no con su nombre, para que nadie reclame por otro. Entre las opciones que le propuso el Coordinador, eligió comprobarla junto con el número de factura.
 - Entre dos propuestas visuales eligió el sombrero pintao, que no era la que el Coordinador recomendaba.
+- Después de la primera versión pidió facturas para probar, un plazo por tipo de producto, dashboards aparte y que la página pública no hablara de la IA ni inventara cifras.
+- Decidió que una factura lleve varios productos y que cada unidad tenga un número de serie, para no aceptar un producto que no es el facturado.
+- Aclaró que las facturas vendrían de otro sistema, así que esa sección se presenta como simulación.
+- Pidió que el plazo se calcule en el momento desde la fecha de la factura, y aprobó los meses por tipo que propuso el Coordinador.
 - Respondió los permisos que pidieron los agentes y aprobó el servidor MCP en Claude Code.
 
 ## Comprobaciones
 
 ### Automáticas
 
-`uv run pytest`: 330 pruebas pasan y 1 falla de forma esperada, la de los [40 triages](#con-40-triages-a-la-vez-la-app-deja-de-responder). Ninguna llama a Claude, Ollama ni n8n.
+`uv run pytest`: 434 pruebas pasan y 1 falla de forma esperada, la de los [40 triages](#con-40-triages-a-la-vez-la-app-deja-de-responder). Ninguna llama a Claude, Ollama ni n8n.
 
 - **CI:** ejecuta la suite en Ubuntu 24.04, en cada PR y en cada push a `main`. Pasó en el [PR #16](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/16).
-- **Cobertura:** qué prueba comprueba cada uno de los 46 criterios está en [`cobertura_criterios.md`](../docs/cobertura_criterios.md).
+- **Cobertura:** qué prueba comprueba cada uno de los 55 criterios está en [`cobertura_criterios.md`](../docs/cobertura_criterios.md).
 - **Errores introducidos por el Agente #4:** las pruebas detectaron 23 de 24. El otro estaba en el JavaScript de la página, que ninguna prueba ejecuta. Fue antes del rediseño.
 - **Estabilidad:** el Agente #4 repitió la suite cinco veces y en orden inverso; el Agente #5, también en órdenes al azar.
 
@@ -190,8 +202,8 @@ Cada triage ocupa uno de los 40 hilos que FastAPI usa también para atender pedi
 
 | Qué | Quién | Resultado |
 |---|---|---|
-| CA-35: urgencia con Claude real | Coordinador | Los 5 casos del criterio y otros 5 dieron lo esperado: [`prueba_claude.md`](../docs/prueba_claude.md) |
-| Crear, usar la sugerencia de Claude, modificarla, asignar y atender en el navegador | Coordinador | Funcionó; la sugerencia llegó en 4 s |
+| CA-35: urgencia con Claude real | Coordinador | Los 5 casos del criterio y otros 9 dieron lo esperado: [`prueba_claude.md`](../docs/prueba_claude.md) |
+| Consultar el plazo, ingresar una factura, reclamar, usar la sugerencia de Claude, modificarla, asignar, atender y descartar, en Chrome | Coordinador | Funcionó, sin mensajes en la consola |
 | Los mismos criterios de pantalla sobre las páginas rediseñadas, y los errores de la página pública | Coordinador | Se cumplen ([detalle](../docs/cobertura_criterios.md#comprobación-a-mano-de-la-pantalla)) |
 | CA-07, CA-27 a CA-29 y CA-42: lo que muestra la pantalla | Agente #3 | Se cumplen, en Chromium a 1280, 800 y 390 px ([PR #13](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/13)) |
 | Los mismos cinco criterios, con las cifras de CA-27 y CA-28 | Agente #4 | Se cumplen, en el navegador de Orca y con Claude y Ollama sustituidos. Fue antes del rediseño |

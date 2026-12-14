@@ -6,9 +6,9 @@ El equipo de soporte recibe reclamos de garantía escritos en texto libre. Para 
 
 ## Usuarios
 
-- **El cliente**, que registra su reclamo en la página pública con su cédula, el número de factura y la falla.
+- **El cliente**, que en la página pública consulta cuánto le queda a su garantía y registra su reclamo con su cédula, el número de factura, el de serie y la falla.
 - **El técnico** que revisa la sugerencia, decide la recomendación y cierra el caso.
-- **Quien supervisa** la operación desde el dashboard.
+- **Quien supervisa** la operación desde los dashboards.
 
 Los dos últimos son del equipo de soporte de una empresa ficticia y trabajan en `/equipo`. Son funciones, no permisos: la app no tiene cuentas ni roles.
 
@@ -20,20 +20,23 @@ Que cada reclamo llegue a la persona con una propuesta de área, urgencia, cober
 
 | Resultado | Se comprueba con |
 |---|---|
-| El cliente registra un reclamo solo si la cédula y la factura son de la misma compra | CA-01 a CA-05, CA-46 |
+| El cliente registra un reclamo solo si la cédula, la factura y la serie son de la misma compra | CA-01 a CA-05, CA-46 |
+| El cliente sabe cuánto le queda a cada producto de su factura | CA-48, CA-49 |
+| El equipo ingresa y consulta facturas para probar | CA-50 a CA-52 |
 | El equipo consulta, modifica y descarta reclamos | CA-06 a CA-21 |
-| La IA no recibe la cédula ni la factura | CA-45 |
-| La cobertura respeta el plazo exacto, incluido su último día | CA-22 a CA-26 |
-| El dashboard muestra total, estados y áreas con cifras que cuadran | CA-27 a CA-29 |
+| La IA no recibe la cédula, la factura ni la serie | CA-45 |
+| La cobertura respeta el plazo de cada tipo de producto, incluido su último día | CA-22 a CA-26, CA-47 |
+| Los dashboards muestran cifras que cuadran y llevan a sus reclamos | CA-27 a CA-29, CA-53 a CA-55 |
 | Un reclamo nuevo recibe su sugerencia sin hacer esperar al cliente | CA-30 a CA-35 |
 | Si n8n, Ollama o Claude fallan, el reclamo no se pierde y lo simulado se identifica | CA-36 a CA-44 |
 
-El proyecto cumple su objetivo si todos los criterios de [`acceptance-criteria.md`](acceptance-criteria.md) pasan y la demo recorre en vivo: registrar como cliente, ver la sugerencia, modificar la recomendación, atender un reclamo y descartar otro.
+El proyecto cumple su objetivo si todos los criterios de [`acceptance-criteria.md`](acceptance-criteria.md) pasan y la demo recorre en vivo: consultar el plazo y registrar como cliente, ver la sugerencia, modificar la recomendación, atender un reclamo y descartar otro.
 
 ## Alcance
 
-- Dashboard con indicadores por estado y gráfica por área.
-- Página pública con el formulario de reclamo.
+- Dashboards con indicadores por estado y gráficas por día, técnico, área, tipo, urgencia y cobertura.
+- Página pública con la consulta del plazo y el formulario de reclamo.
+- Ingreso y consulta de facturas, como simulación del sistema de facturación.
 - CRUD de reclamos, con descarte lógico.
 - Triage con Claude, apoyado en [`politicas_garantia.md`](../docs/politicas_garantia.md), y modo simulado como respaldo.
 - Flujo mínimo en n8n y servidor MCP propio.

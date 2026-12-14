@@ -2,6 +2,24 @@
 
 Cada entrega es una rama que se une a `main` con un PR. De la más reciente a la más antigua; todas son del 2026-12-14. Quién hizo cada una y cómo se revisó está en el [`ai-log`](specs/ai-log.md).
 
+## Facturas, plazos por tipo y dashboards · [PR #24](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/24) · Issues [#20](https://github.com/aaronbatistaa/proyecto-triage-garantias/issues/20) a [#23](https://github.com/aaronbatistaa/proyecto-triage-garantias/issues/23)
+
+**Agregado**
+- Consulta del plazo en la página pública: con la cédula y la factura, cuánto le queda hoy a cada producto.
+- Sección Facturas del portal, que simula el sistema de facturación: ingresar, buscar y reclamar con una factura.
+- Sección Dashboards: cinco cifras por estado y gráficas por día, técnico, área, tipo y urgencia, con periodo. Cada barra abre la lista de sus reclamos.
+- Filtros de la lista por tipo, técnico, fecha y periodo, que se guardan en la dirección.
+- `app/ejemplo.py`: 23 reclamos ficticios para ver los dashboards con datos.
+
+**Cambiado**
+- La garantía dura de 6 a 36 meses según el tipo de producto, no siempre 12. Cada vuelta del sombrero son tres meses.
+- Una factura puede llevar varios productos. Cada unidad tiene el código de su modelo y un número de serie propio, y el reclamo pide esa serie.
+- En la página pública, el reclamo es la última sección. Ya no menciona la IA, el proyecto universitario ni los datos de prueba.
+- Claude recibe el tipo de producto y 7 secciones de la política, antes 6 ([medición](docs/evaluacion_rag.md)).
+
+**Al actualizar**
+- Las bases anteriores no sirven: la app lo avisa al iniciar. Cambia de nombre `data/reclamos.db` y la app crea otra.
+
 ## Página pública y rediseño · [PR #19](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/19) · Issues [#17](https://github.com/aaronbatistaa/proyecto-triage-garantias/issues/17) y [#18](https://github.com/aaronbatistaa/proyecto-triage-garantias/issues/18)
 
 **Agregado**

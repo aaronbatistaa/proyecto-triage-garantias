@@ -2,7 +2,7 @@
 
 Qué prueba comprueba cada criterio de [`acceptance-criteria.md`](../specs/acceptance-criteria.md). Cada fila se verificó leyendo la prueba, no su nombre.
 
-**Resumen al 2026-12-14:** los 46 criterios se cumplen. 40 los comprueba por completo la suite, 5 necesitan además mirar la pantalla y uno, CA-35, se comprobó a mano con la API real de Claude.
+**Resumen al 2026-12-14:** los 55 criterios se cumplen. 46 los comprueba por completo la suite, 8 necesitan además mirar la pantalla y uno, CA-35, se comprobó a mano con la API real de Claude.
 
 Los archivos están en `tests/unit/` (`test_reglas`, `test_db`, `test_politica`, `test_triage`, `test_flujo_n8n`) y en `tests/integration/` (los demás). Cuando un criterio tiene varias pruebas, la primera es la más directa.
 
@@ -17,9 +17,9 @@ Los archivos están en `tests/unit/` (`test_reglas`, `test_db`, `test_politica`,
 | Criterio | Prueba | Estado |
 |---|---|---|
 | CA-01 | `test_api`: `test_ca01_crear` · `test_db`: `test_ca01_crear_guarda_el_reclamo_pendiente` | Pasa |
-| CA-02 | `test_api`: `test_ca02_la_descripcion_tiene_un_maximo`, `test_ca02_falta_un_campo_obligatorio` (los tres campos) y `test_ca02_un_texto_con_solo_espacios_cuenta_como_ausente` | Pasa |
-| CA-03 | `test_db`: `test_ca03_la_cedula_y_la_factura_deben_ser_de_la_misma_compra` · `test_api`: `test_ca03_el_error_no_dice_que_dato_fallo` | Pasa |
-| CA-04 | `test_api`: `test_ca04_formato_de_cedula_y_factura` y `test_ca04_acepta_minusculas_y_espacios` · `test_reglas`: las tres que empiezan por `test_ca04` | Pasa |
+| CA-02 | `test_api`: `test_ca02_la_descripcion_tiene_un_maximo`, `test_ca02_falta_un_campo_obligatorio` (los cuatro campos) y `test_ca02_un_texto_con_solo_espacios_cuenta_como_ausente` | Pasa |
+| CA-03 | `test_db`: `test_ca03_la_cedula_y_la_factura_deben_ser_de_la_misma_compra` y `test_ca03_la_serie_debe_estar_en_la_factura` · `test_api`: `test_ca03_el_error_no_dice_que_dato_fallo` y `test_ca03_el_error_de_la_serie_no_dice_si_existe_en_otra_factura` | Pasa |
+| CA-04 | `test_api`: `test_ca04_formato_de_cedula_factura_y_serie` y `test_ca04_acepta_minusculas_y_espacios` · `test_reglas`: las cuatro que empiezan por `test_ca04` | Pasa |
 | CA-05 | `test_api`: `test_ca05_ca46_el_cliente_solo_recibe_lo_que_le_interesa` y `test_ca05_crear_no_admite_otros_campos` | Pasa |
 | CA-06 | `test_api`: `test_ca06_listar_y_filtrar` | Pasa |
 | CA-07 | `test_api`: `test_ca07_ver_el_detalle` | Pasa + pantalla |
@@ -43,7 +43,7 @@ Los archivos están en `tests/unit/` (`test_reglas`, `test_db`, `test_politica`,
 | CA-20 | `test_api`: `test_ca20_descartar_conserva_el_reclamo` (`Asignado`) · `test_recorrido_demo`: `test_la_demo_de_principio_a_fin` (`Pendiente`) | Pasa |
 | CA-21 | `test_mcp`: `test_ca21_proponer_una_recomendacion` (sobre un triage `claude` y sobre uno `simulado`) | Pasa |
 
-## Cobertura y dashboard
+## Cobertura y dashboards
 
 | Criterio | Prueba | Estado |
 |---|---|---|
@@ -55,6 +55,9 @@ Los archivos están en `tests/unit/` (`test_reglas`, `test_db`, `test_politica`,
 | CA-27 | `test_db`: `test_ca27_indicadores_por_estado` (las cifras del criterio) · `test_api`: `test_ca27_ca28_metricas` | Pasa + pantalla |
 | CA-28 | `test_db`: `test_ca28_reclamos_por_area` (las cifras del criterio) · `test_api`: `test_ca27_ca28_metricas` | Pasa + pantalla |
 | CA-29 | `test_db` y `test_api`: `test_ca29_metricas_sin_datos` | Pasa + pantalla |
+| CA-53 | `test_db`: `test_ca53_reclamos_por_dia_tecnico_tipo_y_urgencia` | Pasa |
+| CA-54 | `test_db`: `test_ca54_limitar_el_periodo` · `test_api`: `test_ca54_el_periodo_llega_a_las_metricas` | Pasa |
+| CA-55 | `test_db`: `test_ca55_filtrar_por_los_datos_de_las_graficas` · `test_api`: `test_ca55_los_filtros_llegan_a_la_lista` | Pasa + pantalla |
 
 ## Triage
 
@@ -81,26 +84,35 @@ Los archivos están en `tests/unit/` (`test_reglas`, `test_db`, `test_politica`,
 | CA-43 | `test_flujo_triage`: `test_ca43_un_fallo_del_triage_no_pierde_el_reclamo` | Pasa |
 | CA-44 | `test_flujo_triage`: `test_ca44_un_fallo_no_reemplaza_una_sugerencia_de_claude` · `test_recorrido_caidas`: `test_un_servicio_de_ia_se_cae_y_vuelve` | Pasa |
 
-## Identidad y página pública
+## Identidad, plazo, facturas y página pública
 
 | Criterio | Prueba | Estado |
 |---|---|---|
-| CA-45 | `test_flujo_triage`: `test_ca45_claude_no_recibe_la_cedula_ni_la_factura` · `test_reglas`: `test_ca45_tapa_la_identidad_escrita_de_otras_formas` · `test_mcp`: `test_ca45_ninguna_herramienta_muestra_la_cedula_ni_la_factura` | Pasa |
+| CA-45 | `test_flujo_triage`: `test_ca45_claude_no_recibe_la_cedula_la_factura_ni_la_serie` · `test_reglas`: `test_ca45_tapa_la_identidad_escrita_de_otras_formas` · `test_mcp`: `test_ca45_ninguna_herramienta_muestra_la_cedula_la_factura_ni_la_serie` | Pasa |
 | CA-46 | `test_api`: `test_ca05_ca46_el_cliente_solo_recibe_lo_que_le_interesa` | Pasa |
+| CA-47 | `test_reglas`: `test_ca47_cada_tipo_tiene_su_plazo` · `test_politica`: `test_rn14_la_politica_dice_los_mismos_plazos_que_el_codigo` | Pasa |
+| CA-48 | `test_api`: `test_ca48_el_cliente_consulta_cuanto_le_queda` y `test_ca48_consultar_no_dice_que_dato_fallo` · `test_reglas`: `test_rn35_cuanto_le_queda_a_la_garantia` (casos `ca48`) | Pasa + pantalla |
+| CA-49 | `test_reglas`: `test_rn35_cuanto_le_queda_a_la_garantia` (casos `ca49`) | Pasa + pantalla |
+| CA-50 | `test_api` y `test_db`: `test_ca50_ingresar_una_factura_y_reclamar_con_ella` | Pasa |
+| CA-51 | `test_api`: las tres que empiezan por `test_ca51` · `test_db`: `test_ca51_una_factura_repetida_no_guarda_nada` | Pasa |
+| CA-52 | `test_db`: `test_ca52_consultar_las_facturas` | Pasa |
 
 ## Comprobación a mano de la pantalla
 
-La hizo el Coordinador el 2026-12-14 sobre las dos páginas rediseñadas, en Chromium a 1440 px y con bases temporales. Antes, el Agente #4 la había hecho sobre la página anterior, con el mismo resultado. Ninguna prueba automática ejecuta el JavaScript de las páginas, así que hay que repetirla si cambian.
+La hizo el Coordinador el 2026-12-14 sobre las páginas actuales, en Chrome a 1440 px y con bases temporales. Ninguna prueba automática ejecuta el JavaScript de las páginas, así que hay que repetirla si cambian.
 
 | Criterio | Qué se vio |
 |---|---|
 | CA-07 | El detalle muestra los datos del reclamo, con la sugerencia y la decisión de la persona en paneles separados |
-| CA-27 | Total 10, Pendientes 4, Asignados 3, Atendidos 2, Descartados 1 |
+| CA-27 | En Dashboards: Total 10, Pendientes 4, Asignados 3, Atendidos 2, Descartados 1 |
 | CA-28 | Hardware 5, Software 2, Garantía 0, Facturación 1, Sin clasificar 2. Los estados y las áreas se prepararon directamente en la base |
-| CA-29 | Todos los indicadores y todas las áreas en 0, y "Todavía no hay reclamos" |
+| CA-29 | Todos los indicadores y todas las áreas en 0, y "Todavía no hay reclamos" en la lista |
 | CA-42 | En la lista, "Simulado" y "Claude". En el detalle, "Sugerencia simulada" con su origen resaltado, y "Sugerencia de la IA" con origen Claude |
+| CA-48 | Con `FN-10482`, la laptop dice "Quedan 1 año, 2 meses y 25 días" y el sombrero marca la vuelta 4 de 8; el cargador, "La garantía terminó" |
+| CA-49 | El celular comprado el 14 de diciembre de 2025 dice "Hoy es el último día"; el comprado un día antes, "La garantía terminó" |
+| CA-55 | Con los 23 reclamos de ejemplo se pulsó cada barra con reclamos de las cinco gráficas con filtro, y las cinco cifras con 7 días. Todas abrieron una lista con esa misma cantidad |
 
-En la página pública se comprobó además: enviar usando solo el teclado, los campos vacíos, una cédula y una factura que no coinciden, una compra vigente y una vencida. A 360, 390, 820, 1280, 1440 y 1920 px no hay desplazamiento horizontal, y el botón de enviar se ve sin bajar.
+Se comprobó además: campos vacíos y series que no están en la factura; ingresar una factura con dos unidades iguales, con una serie repetida y con todo vacío; buscar facturas, y volver del detalle a la lista con sus filtros. A 390, 820, 1366 y 1440 px ninguna página se desplaza de lado.
 
 ## Error conocido
 

@@ -1,6 +1,6 @@
 ---
 name: Electrónica Narval
-description: Reclamos de garantía contados con un sombrero pintao de doce vueltas.
+description: Reclamos de garantía contados con un sombrero pintao: cada vuelta son tres meses.
 colors:
   chonta: "#2a1610"
   cacao: "#6d3f26"
@@ -13,13 +13,13 @@ colors:
 typography:
   display:
     fontFamily: "Besley, Georgia, serif"
-    fontSize: "clamp(1.9rem, 9.4vw, 3.9rem)"
+    fontSize: "clamp(2.9rem, 6.2vw, 5.2rem)"
     fontWeight: 700
-    lineHeight: 1.02
-    letterSpacing: "-0.03em"
+    lineHeight: 1
+    letterSpacing: "-0.035em"
   headline:
     fontFamily: "Besley, Georgia, serif"
-    fontSize: "clamp(2.2rem, 5vw, 4rem)"
+    fontSize: "clamp(2.1rem, 4.4vw, 3.5rem)"
     fontWeight: 700
     lineHeight: 1.05
     letterSpacing: "-0.025em"
@@ -58,8 +58,8 @@ typography:
     lineHeight: 1.45
   portal-cifra:
     fontFamily: "Hanken Grotesk, system-ui, sans-serif"
-    fontSize: "3.5rem"
-    fontWeight: 600
+    fontSize: "3.6rem"
+    fontWeight: 700
     lineHeight: 1.1
     letterSpacing: "-0.03em"
     fontFeature: "lnum, tnum"
@@ -126,13 +126,13 @@ components:
 
 ## Overview
 
-**Creative North Star: "Doce vueltas, doce meses"**
+**Creative North Star: "Tu garantía, vuelta por vuelta"**
 
-El sombrero pintao de La Pintada, Coclé, se teje en vueltas. Aquí tiene doce, una por cada mes de garantía. De él salen los colores, los anillos y la cinta tejida.
+El sombrero pintao de La Pintada, Coclé, se teje en vueltas. Aquí cada vuelta son tres meses de garantía: dos para un cargador, ocho para una laptop, doce para una refrigeradora. De él salen los colores, los anillos y la cinta tejida.
 
-La página pública (`/`) convence y tiene una sola tarea: registrar el reclamo. El sombrero llena la pantalla y el formulario va en su centro, la copa. Al enviar, la vista se aleja y muestra los meses usados, el actual y los que quedan.
+La página pública (`/`) va de saber a actuar: cuánto te queda, qué cubre, quién te atiende y, al final, el reclamo. El sombrero acompaña la consulta y teje las vueltas del producto elegido. En la última sección llena la pantalla y el formulario va en su centro, la copa. Al enviar, la vista se aleja y se ve el sombrero de ese producto.
 
-El portal (`/equipo`) es para trabajar. Usa los mismos materiales con más calma: la cinta queda solo en el encabezado y el resto son datos, líneas y dos paneles. Lo que dice la IA y lo que decide la persona nunca se mezclan.
+El portal (`/equipo`) es para trabajar. Usa los mismos materiales con más calma: la cinta queda solo en el encabezado y el resto son datos, líneas y paneles. Tiene tres secciones: Reclamos, Dashboards y Facturas. Lo que dice la IA y lo que decide la persona nunca se mezclan.
 
 **Key Characteristics:**
 - Chocolate y beige, sin blanco ni negro puros.
@@ -148,8 +148,8 @@ Los nombres vienen de los materiales del sombrero y de la cocina. Los valores es
 - **Chonta** (`chonta`): texto, líneas fuertes y acción principal. También es el fondo del encabezado del portal, de la sección de cobertura y del pie de página.
 
 ### Secondary
-- **Cacao** (`cacao`): texto secundario, borde de los campos del portal, barras de la gráfica y casos cerrados.
-- **Canela** (`canela`): lo que está en curso. Ver la regla de abajo.
+- **Cacao** (`cacao`): texto secundario, borde de los campos del portal, barras de las gráficas, reclamos atendidos y casos cerrados.
+- **Canela** (`canela`): lo que está en curso, incluidos los reclamos asignados. Ver la regla de abajo.
 
 ### Tertiary
 - **Achiote** (`achiote`): errores, urgencia alta y la confirmación para descartar un reclamo.
@@ -169,10 +169,12 @@ Contrastes medidos. El mínimo para texto normal es 4.5:1.
 | cacao / leche | 7.06:1 | Texto secundario del portal |
 | achiote / fibra | 5.63:1 | Errores en la página pública |
 | cacao / fibra | 5.55:1 | Rótulos en el panel de la IA |
+| espuma / cacao | 8.16:1 | Cifra de Atendidos |
+| espuma / canela | 4.10:1 | Cifra de Asignados, solo en letra grande y negrita (mínimo 3:1) |
 | canela / fibra | 2.79:1 | Nunca en texto |
 
 ### Named Rules
-**La regla de la canela.** Como señal de estado, la canela marca solo lo que está en curso: el mes actual y la espera de la sugerencia. Siempre la acompaña un texto que dice lo mismo. Fuera de eso solo es un hilo fino: el subrayado de los enlaces, el cursor de escritura y una hebra del tejido. Nunca colorea texto.
+**La regla de la canela.** Como señal de estado, la canela marca solo lo que está en curso: la vuelta actual, los reclamos asignados y la espera de la sugerencia. Siempre la acompaña un texto que dice lo mismo. Fuera de eso solo es un hilo fino: el subrayado de los enlaces, el cursor de escritura y una hebra del tejido. Nunca colorea texto.
 
 **La regla de las dos voces.** En los paneles del detalle, fibra es lo que dice la IA y espuma es lo que decide la persona. No se intercambian.
 
@@ -184,21 +186,21 @@ Contrastes medidos. El mínimo para texto normal es 4.5:1.
 **Character:** Besley es una serif gruesa, como la letra de una caja de sombrero. Hanken Grotesk es sencilla y se lee rápido en tablas y formularios. Las dos se sirven desde `letras/`, sin Internet.
 
 ### Hierarchy
-- **Display** (`display`): título de la copa. Al registrar el reclamo crece hasta `clamp(2.6rem, 5.4vw, 4.6rem)`.
+- **Display** (`display`): título del inicio. El de reclamo registrado usa `clamp(2.6rem, 5.4vw, 4.6rem)`.
 - **Headline** (`headline`, `portal-headline`): títulos de sección en la página pública y título de cada vista en el portal.
 - **Title** (`title`, `portal-title`): pasos del proceso, paneles y diálogos.
 - **Body** (`body`, `portal-body`): texto corrido. En la página pública, líneas de 52 a 58 caracteres como máximo; la descripción del caso, 60.
 - **Label** (`portal-label`): etiquetas, botones y marcas. En la página pública, las etiquetas van en Besley 700.
-- **Cifra** (`portal-cifra`): indicadores del portal. Las cifras tienen todas el mismo ancho.
+- **Cifra** (`portal-cifra`): totales de los dashboards. Las cifras tienen todas el mismo ancho.
 
 ### Named Rules
 **La regla de la serif.** En el portal, Besley queda para la marca y los títulos. Todo lo que se lee, se llena o se pulsa va en Hanken Grotesk.
 
 ## Layout
 
-**Página pública.** Contenido de hasta 1180 px. La copa ocupa al menos toda la pantalla y el formulario mide hasta 560 px. Entre secciones hay mucho aire (unos 110 px) y el fondo alterna fibra y chonta. En ventanas anchas y bajas (menos de 860 px de alto) el formulario se compacta para verse sin bajar. Hasta 800 px de ancho, las listas y los pasos pasan a una columna; cédula y factura siguen en fila.
+**Página pública.** Contenido de hasta 1180 px. El inicio y la consulta van a la izquierda; el sombrero se queda fijo a la derecha mientras se baja por las dos. La copa del reclamo ocupa al menos 900 px de alto y su formulario mide hasta 560 px. Entre secciones hay mucho aire (unos 110 px) y el fondo alterna fibra y chonta. Hasta 800 px de ancho todo pasa a una columna, con el sombrero arriba; en el reclamo, cédula y factura siguen en fila.
 
-**Portal.** Contenido de hasta 1280 px y más denso. Los indicadores van arriba, junto a la gráfica; en el detalle se reducen a una línea. Los dos paneles miden lo mismo. Hasta 1000 px se apilan y cada fila de la tabla pasa a ser un bloque con sus rótulos. Hasta 600 px, los botones de acción ocupan todo el ancho.
+**Portal.** Contenido de hasta 1280 px y más denso. Cada sección ocupa toda la página. En los dashboards, las cinco cifras van primero y las gráficas debajo, en dos columnas. Los dos paneles del detalle miden lo mismo. Hasta 1000 px se apilan y cada fila de la tabla pasa a ser un bloque con sus rótulos. Hasta 600 px, los botones de acción ocupan todo el ancho.
 
 ## Elevation & Depth
 
@@ -211,12 +213,12 @@ Esquinas rectas (0) en botones, campos, paneles y diálogos. Los círculos compl
 Las pintas del tejido son rectángulos en filas o escalones. Se dibujan con SVG o CSS; no hay fotos.
 
 ### Named Rules
-**La regla de la línea cortada.** En el portal, un borde de guiones significa «simulado» y nada más. En la página pública, la única línea de guiones es la que encabeza «No cubre». Las pintas del sombrero son tejido, no bordes.
+**La regla de la línea cortada.** En el portal, un borde de guiones significa «simulado» y nada más: una sugerencia sin IA o una pantalla que hace el papel de otro sistema. En la página pública, la única línea de guiones es la que encabeza «No cubre». Las pintas del sombrero son tejido, no bordes.
 
 ## Components
 
 ### Buttons
-- **Shape:** recto, borde de 2 px, al menos 44 px de alto. El de enviar mide 58 px.
+- **Shape:** recto, borde de 2 px, al menos 44 px de alto. El de enviar mide 56 px.
 - **Primary:** fondo chonta y texto leche. Uno por tarea.
 - **Secondary:** transparente con borde chonta.
 - **Peligro:** fondo achiote y texto espuma. Aparece en el diálogo que confirma, no en el botón que lo abre.
@@ -225,7 +227,7 @@ Las pintas del tejido son rectángulos en filas o escalones. Se dibujan con SVG 
 
 ### Chips
 - **Urgencia alta:** fondo achiote con un triángulo. En un caso cerrado queda solo el contorno. Baja y Media van como texto normal.
-- **Simulado:** fondo miel, borde de guiones y la palabra «Simulado».
+- **Simulado:** fondo miel, borde de guiones y la palabra «Simulado». En Facturas, la misma combinación es una franja que explica que esa sección simula el sistema de facturación.
 
 ### Cards / Containers
 - **Sugerencia y decisión:** dos paneles unidos dentro de un solo borde chonta de 2 px, sin separación. La sugerencia simulada lleva además una franja miel con guiones de lado a lado.
@@ -236,26 +238,46 @@ Las pintas del tejido son rectángulos en filas o escalones. Se dibujan con SVG 
 - **Error:** borde achiote más grueso y, debajo, un mensaje que dice cómo corregirlo.
 
 ### Navigation
+- **Secciones del portal:** en el encabezado chonta. La actual toma el fondo leche de la página, como una pestaña abierta.
 - **Enlaces:** color del texto, con subrayado canela de 2 px que toma el color del texto al pasar el puntero.
 - **Lista:** toda la fila abre el reclamo y recibe el foco completo.
 
 ### Anillo de estado
 Un anillo que se llena: vacío es Pendiente, a medias es Asignado, lleno es Atendido y tachado es Descartado. Siempre lleva el nombre al lado.
 
+### Cifras por estado
+Cinco bloques que no se confunden ni sin color: cada uno tiene su relleno, su anillo y su nombre.
+
+| Estado | Relleno | Texto |
+|---|---|---|
+| Total | chonta | leche |
+| Pendientes | espuma | chonta |
+| Asignados | canela | espuma |
+| Atendidos | cacao | espuma |
+| Descartados | fibra con rayas diagonales | chonta |
+
+### Gráficas
+Barras rectas de hasta 22 px. Una sola serie va en cacao; lo que falta clasificar o evaluar, en un cacao apagado (`#b4946c`). Solo la de técnicos tiene varias series y usa los rellenos de sus estados, con leyenda y un corte de 2 px entre tramos. Al final de cada barra va su cantidad. Al pasar el puntero se lee el detalle, y al pulsar se abre la lista de esos reclamos. «Ver como tabla» da los mismos datos en texto, con enlaces, para el teclado y los lectores de pantalla.
+
+### Factura
+Una hoja: fondo espuma con un solo borde chonta, una línea por unidad y el total al pie, a la derecha.
+
 ### Cinta tejida
 Banda de 40 px, de borde a borde (`cinta.svg`). Toma el color del texto. Abre las secciones chonta de la página pública y cierra el encabezado del portal.
 
 ### Sombrero
-Doce vueltas en SVG. La del centro es el mes 1; desde 1100 px de ancho, una fila de números del 1 al 12 ayuda a contarlas. Al registrar el reclamo, las usadas quedan enteras, la actual toma canela y las futuras bajan al 26 %. El centro dice el mes con texto. Si la garantía terminó, las doce quedan enteras y dice «más de 12 meses».
+Doce vueltas en SVG de tres meses cada una, desde el centro. Se tejen las que dura la garantía del producto y las demás quedan como una huella al 7 %. Las usadas van enteras, la actual toma canela y las que quedan bajan al 30 %. El centro dice con texto cuánto queda. Desde 1100 px de ancho, los números 12, 24 y 36 ayudan a contar los meses.
 
-La vista se aleja en 1100 ms con frenado suave. Si la persona prefiere menos movimiento, el cambio es inmediato. En el portal, la espera usa un anillo canela de puntos que gira; con menos movimiento, queda quieto.
+Cada producto de la lista lleva además su tira: una marca por vuelta, con los mismos tres aspectos. Así se comparan sin elegirlos uno por uno, y en el teléfono se ven sin volver arriba.
+
+Al abrir la página, las vueltas se tejen desde el centro. Al registrar el reclamo, la vista se aleja en 1100 ms con frenado suave. Si la persona prefiere menos movimiento, el cambio es inmediato. En el portal, la espera usa un anillo canela de puntos que gira; con menos movimiento, queda quieto.
 
 ## Do's and Don'ts
 
 ### Do:
 - **Do** usar los colores por su nombre (`var(--chonta)`), desde `base.css`.
 - **Do** acompañar cada color de estado con un texto o una forma.
-- **Do** mantener doce vueltas: cada una es un mes de garantía.
+- **Do** mantener la cuenta: cada vuelta son tres meses. Un plazo nuevo debe ser múltiplo de tres y no pasar de 36.
 - **Do** usar la cinta para unir secciones, de borde a borde.
 - **Do** respetar la preferencia de menos movimiento en cada animación nueva.
 
