@@ -3,7 +3,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app import db
+from app import db, triage
 from app.main import app
 
 VALIDO = {
@@ -15,7 +15,9 @@ VALIDO = {
 
 
 @pytest.fixture
-def api():
+def api(monkeypatch):
+    # El triage que se lanza al crear se prueba en test_flujo_triage.py; aquí cambiaría los datos de cada prueba.
+    monkeypatch.setattr(triage, "triage_al_crear", lambda reclamo_id: None)
     # Entrar al cliente ejecuta el inicio de la app, que crea la tabla.
     with TestClient(app, raise_server_exceptions=False) as cliente:
         yield cliente
@@ -151,6 +153,7 @@ def test_ca08_reclamo_inexistente(api):
         api.get("/api/reclamos/999"),
         api.patch("/api/reclamos/999", json={"asignado_a": "Luis Gómez"}),
         api.delete("/api/reclamos/999"),
+        api.post("/api/reclamos/999/triage"),
     ):
         comprobar_error(respuesta, 404, "No existe el reclamo 999")
     assert api.get("/api/reclamos").json() == []

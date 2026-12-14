@@ -184,6 +184,59 @@ def test_rn12_dos_cambios_a_la_vez_no_se_pisan(monkeypatch):
         assert sorted(hilos.map(descartar, range(2))) == ["Descartado", "rechazado"]
 
 
+# Triage
+
+DE_CLAUDE = {
+    "area": "Hardware",
+    "urgencia": "Media",
+    "aplica_garantia": 1,
+    "politica_citada": "Defectos cubiertos",
+    "recomendacion_ia": "Reparar la pantalla",
+    "triage_origen": "claude",
+}
+
+
+def test_ca31_guardar_la_sugerencia_solo_cambia_los_datos_del_triage():
+    antes = db.crear(VALIDO)
+    despues = db.guardar_triage(1, True, DE_CLAUDE)
+    assert despues["updated_at"] > antes["updated_at"]
+    assert despues == antes | DE_CLAUDE | {"updated_at": despues["updated_at"]}
+    assert db.obtener(1) == despues
+
+
+def test_ca32_guardar_la_sugerencia_respeta_los_valores_manuales():
+    db.crear(VALIDO | {"area": "Garantía"})
+    db.actualizar(1, {"urgencia": "Baja"})
+    reclamo = db.guardar_triage(1, True, DE_CLAUDE)
+    assert (reclamo["area"], reclamo["area_manual"]) == ("Garantía", 1)
+    assert (reclamo["urgencia"], reclamo["urgencia_manual"]) == ("Baja", 1)
+    assert reclamo["recomendacion_ia"] == "Reparar la pantalla"
+
+
+def test_sin_respuesta_de_claude_se_guarda_una_sugerencia_simulada():
+    db.crear(VALIDO | {"area": "Facturación"})
+    reclamo = db.guardar_triage(1, True, None)
+    assert reclamo["triage_origen"] == "simulado"
+    assert reclamo["politica_citada"] == "Facturación"  # Usa el área manual de la fila recién leída.
+    assert db.guardar_triage(1, False, None)["politica_citada"] == "Plazo de la garantía"
+
+
+def test_ca44_sin_respuesta_de_claude_se_conserva_su_sugerencia_anterior():
+    db.crear(VALIDO)
+    antes = db.guardar_triage(1, True, DE_CLAUDE)
+    assert db.guardar_triage(1, True, None) == antes
+    assert db.obtener(1) == antes
+
+
+@pytest.mark.parametrize("sugerencia", [DE_CLAUDE, None])
+def test_ca34_un_estado_final_no_guarda_el_triage(sugerencia):
+    db.crear(VALIDO)
+    antes = db.actualizar(1, {"estado": "Descartado"})
+    with pytest.raises(reglas.CambioNoPermitido, match="Descartado"):
+        db.guardar_triage(1, True, sugerencia)
+    assert db.obtener(1) == antes
+
+
 # Métricas
 
 

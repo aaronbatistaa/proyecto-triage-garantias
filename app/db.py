@@ -115,6 +115,13 @@ def _hora() -> str:
     return reglas.ahora().isoformat(timespec="microseconds")
 
 
+def _cambiar(con: sqlite3.Connection, id: int, valores: dict) -> dict:
+    # Los nombres de columna salen del código, nunca de la persona; los valores van como parámetros.
+    columnas = ", ".join(f"{campo} = :{campo}" for campo in valores)
+    con.execute(f"UPDATE reclamos SET {columnas} WHERE id = :id", {**valores, "id": id})
+    return _leer(con, id)
+
+
 def crear(datos: dict) -> dict:
     """Guarda un reclamo Pendiente. `datos` trae los campos obligatorios y, si se indicó, el área."""
     area = datos.get("area")
@@ -162,10 +169,29 @@ def actualizar(id: int, cambios: dict) -> dict:
         if "urgencia" in cambios:
             valores["urgencia_manual"] = 1
 
-        # Los nombres de columna salen del código, nunca de la persona; los valores van como parámetros.
-        columnas = ", ".join(f"{campo} = :{campo}" for campo in valores)
-        con.execute(f"UPDATE reclamos SET {columnas} WHERE id = :id", {**valores, "id": id})
-        return _leer(con, id)
+        return _cambiar(con, id, valores)
+
+
+def guardar_triage(id: int, vigente: bool, sugerencia: dict | None) -> dict:
+    """Guarda la sugerencia de Claude o, si es None, una simulada. Devuelve el reclamo como quedó.
+
+    Vuelve a leer la fila porque el triage tarda y una persona pudo cambiarla mientras tanto.
+    """
+    with _transaccion() as con:
+        reclamo = _leer(con, id)
+        reglas.comprobar_que_admite_cambios(reclamo)
+        if sugerencia is None:
+            if reclamo["triage_origen"] == "claude":  # RN-28: una simulada no reemplaza a una de Claude.
+                return reclamo
+            sugerencia = reglas.simular(reclamo, vigente)
+
+        valores = {**sugerencia, "updated_at": _hora()}
+        # RN-07: el triage nunca cambia un valor manual.
+        if reclamo["area_manual"]:
+            del valores["area"]
+        if reclamo["urgencia_manual"]:
+            del valores["urgencia"]
+        return _cambiar(con, id, valores)
 
 
 def metricas() -> dict:

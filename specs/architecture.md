@@ -205,7 +205,7 @@ El reclamo ya está guardado antes de que intervenga cualquier servicio, así qu
 | Error inesperado en el triage | Anota el error completo en el log y no guarda nada. `POST .../triage` responde 500 | El reclamo como estaba, editable, con el botón "Ejecutar triage" | CA-43 |
 | La app se cierra durante un triage | Nada: la tarea se pierde y no se retoma sola | El reclamo sin sugerencia, editable, con el botón "Ejecutar triage" | — |
 
-Los tiempos están elegidos para que un triage completo quepa en la espera de n8n: 10 s de Ollama más 40 s de Claude son menos que 60 s. Por eso el cliente de Claude va sin reintentos (`max_retries=0`): un reintento podría pasar del límite y la app lanzaría un segundo triage. Si aun así coinciden dos, no se daña nada: cada uno guarda en su propia transacción y se aplican las mismas comprobaciones del paso 7.
+Los tiempos están elegidos para que un triage completo quepa en la espera de n8n: 10 s de Ollama más 40 s de Claude son menos que 60 s. Son límites de espera sin recibir datos, no de duración total: un servicio que responde muy lento, pero sin detenerse, puede tardar más. Por eso el cliente de Claude va sin reintentos (`max_retries=0`): un reintento podría pasar del límite y la app lanzaría un segundo triage. Si aun así coinciden dos, no se daña nada: cada uno guarda en su propia transacción y se aplican las mismas comprobaciones del paso 7.
 
 ### Qué cuenta como falla de la IA
 

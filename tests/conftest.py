@@ -1,9 +1,10 @@
+import json
 import sqlite3
 from datetime import datetime, timedelta
 
 import pytest
 
-from app import reglas
+from app import politica, reglas, triage
 
 
 class Reloj:
@@ -34,6 +35,39 @@ def base_temporal(monkeypatch, tmp_path):
     ruta = tmp_path / "datos" / "reclamos.db"
     monkeypatch.setenv("DB_PATH", str(ruta))
     return ruta
+
+
+class ClaudeFalso:
+    """Reemplaza a consultar_claude. Cada prueba cambia `respuesta`; si es una excepción, la lanza."""
+
+    def __init__(self):
+        self.respuesta = {
+            "area": "Hardware",
+            "urgencia": "Media",
+            "excluida": False,
+            "politica_citada": "Defectos cubiertos",
+            "recomendacion": "Reparar la pantalla",
+        }
+        self.consultas = []
+
+    def __call__(self, instrucciones, mensaje):
+        self.consultas.append((instrucciones, mensaje))
+        if isinstance(self.respuesta, Exception):
+            raise self.respuesta
+        return self.respuesta if isinstance(self.respuesta, str) else json.dumps(self.respuesta)
+
+
+@pytest.fixture(autouse=True)
+def claude(monkeypatch):
+    """Ninguna prueba llama a Claude, Ollama ni n8n."""
+    claude = ClaudeFalso()
+    monkeypatch.setattr(triage, "consultar_claude", claude)
+    monkeypatch.setattr(triage, "avisar_n8n", lambda reclamo_id: None)
+    # Vectores iguales: la búsqueda devuelve las 6 primeras secciones de la política, en su orden.
+    monkeypatch.setattr(politica, "calcular_embeddings", lambda textos: [[1.0] for _ in textos])
+    for variable in ("ANTHROPIC_API_KEY", "N8N_WEBHOOK_URL"):
+        monkeypatch.setenv(variable, "")
+    return claude
 
 
 @pytest.fixture

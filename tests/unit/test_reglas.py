@@ -146,3 +146,72 @@ def test_transiciones_rechazadas(actual, cambios, motivo):
 def test_ca19_un_estado_final_no_admite_cambios(final, cambios):
     with pytest.raises(reglas.CambioNoPermitido, match=final):
         reglas.estado_siguiente(reclamo(final, "Reparar"), cambios)
+
+
+# Modo simulado (RN-30)
+
+
+def simular(descripcion, vigente=True, **manuales):
+    reclamo = {"descripcion": descripcion, "area": None, "area_manual": 0, "urgencia": None, "urgencia_manual": 0}
+    return reglas.simular(reclamo | manuales, vigente)
+
+
+@pytest.mark.parametrize(
+    ("descripcion", "vigente", "area_manual", "area", "urgencia", "aplica", "cita"),
+    [
+        ("La pantalla parpadea", True, None, "Hardware", "Media", 1, "Defectos cubiertos"),
+        ("Se mojó y no enciende", True, None, "Hardware", "Alta", 0, "Exclusión por líquidos y humedad"),
+        ("Falla desde la última actualización", True, None, "Software", "Media", 1, "Software y configuración"),
+        ("Me cobraron dos veces", True, None, "Facturación", "Media", 1, "Facturación"),
+        ("Pido el reembolso del equipo", True, None, "Garantía", "Media", 1, "Reparación, reemplazo o reembolso"),
+        ("La tapa tiene un rayón", True, None, "Hardware", "Baja", 0, "Exclusión por desgaste normal"),
+        ("La pantalla parpadea", False, None, "Hardware", "Media", 0, "Plazo de la garantía"),
+        ("La pantalla parpadea", True, "Facturación", "Facturación", "Media", 1, "Facturación"),
+    ],
+)
+def test_ca41_decisiones_del_modo_simulado(descripcion, vigente, area_manual, area, urgencia, aplica, cita):
+    manuales = {"area": area_manual, "area_manual": 1} if area_manual else {}
+    sugerencia = simular(descripcion, vigente, **manuales)
+    texto = sugerencia.pop("recomendacion_ia")
+    assert sugerencia == {
+        "area": area,
+        "urgencia": urgencia,
+        "aplica_garantia": aplica,
+        "politica_citada": cita,
+        "triage_origen": "simulado",
+    }
+    assert texto.startswith(f"[Simulado] Área {area}, urgencia {urgencia}. ")
+    assert ("no cubre" in texto) is (aplica == 0)
+    assert f"«{cita}»" in texto
+
+
+def test_rn30_un_valor_que_sugirio_la_ia_no_cuenta_como_manual():
+    sugerencia = simular("La pantalla parpadea", area="Software", urgencia="Alta")
+    assert (sugerencia["area"], sugerencia["urgencia"]) == ("Hardware", "Media")
+
+
+def test_rn30_la_urgencia_manual_tambien_se_conserva():
+    sugerencia = simular("La pantalla parpadea", urgencia="Baja", urgencia_manual=1)
+    assert sugerencia["urgencia"] == "Baja"
+    assert "urgencia Baja" in sugerencia["recomendacion_ia"]
+
+
+def test_rn30_no_distingue_mayusculas_ni_tildes():
+    assert simular("FALLÓ LA APLICACIÓN")["area"] == "Software"
+    # La tilde también puede llegar como un carácter aparte, por ejemplo en textos copiados de macOS.
+    assert simular("Se mojó")["politica_citada"] == "Exclusión por líquidos y humedad"
+
+
+@pytest.mark.parametrize(
+    ("descripcion", "campo", "valor"),
+    [
+        ("La factura del programa", "area", "Facturación"),
+        ("Pido el reemplazo, falla el software", "area", "Garantía"),
+        ("Tiene un rayón y saca chispas", "urgencia", "Alta"),
+        ("Se derramó agua y tiene un golpe", "politica_citada", "Exclusión por líquidos y humedad"),
+        ("Se cayó y tiene un rayón", "politica_citada", "Exclusión por golpes y caídas"),
+        ("La abrieron en otro taller y hay desgaste", "politica_citada", "Exclusión por reparación de terceros"),
+    ],
+)
+def test_rn30_gana_la_primera_fila_que_coincide(descripcion, campo, valor):
+    assert simular(descripcion)[campo] == valor
