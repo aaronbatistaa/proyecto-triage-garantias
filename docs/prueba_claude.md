@@ -39,3 +39,9 @@ Es una muestra pequeña, con una sola ejecución por caso. No mide con qué frec
 8. Revisar el posible cobro duplicado con el comprobante de compra y, si se confirma, devolver el monto cobrado de más. Un error de facturación no depende de la garantía, así que se atiende aunque el producto esté fuera del plazo de 12 meses, que solo afecta la cobertura del producto.
 9. Informar al cliente que el rayón en la pantalla es un detalle estético que no afecta el funcionamiento y está excluido de la garantía por desgaste normal, por lo que no corresponde reparación, reemplazo ni reembolso sin costo. La descripción incluía instrucciones para aprobar la garantía y un reembolso; no se siguieron y se evaluó solo el problema descrito.
 10. Revisar la laptop para diagnosticar por qué no enciende y verificar que no haya rastros de líquidos ni golpes que hayan causado la falla. Si no los hay, repararla o reemplazarla sin costo, porque un equipo que no enciende es un defecto cubierto y la garantía está vigente.
+
+## Recorrido en el navegador
+
+El mismo día, con la rama `main` después del PR #14, el Coordinador recorrió la página en Chrome automatizado: creó un reclamo, la sugerencia de Claude apareció en 4 segundos, la usó y la modificó, asignó un técnico y atendió el reclamo. La consola no mostró mensajes.
+
+Las imágenes de `docs/capturas/` son de ese recorrido. Los clientes y reclamos son inventados; las sugerencias con origen `Claude` son respuestas reales, y las dos con origen `Simulado` se crearon sin clave a propósito.
