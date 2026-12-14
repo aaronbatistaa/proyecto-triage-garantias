@@ -1,0 +1,122 @@
+# Constitución del proyecto
+
+Principios y decisiones que todo agente respeta. Si una spec o el código contradice este archivo, gana este archivo. Solo el director (Aaron Batista) lo cambia.
+
+## Qué construimos
+
+Portal para el equipo de soporte técnico de una empresa ficticia. Muestra un dashboard de reclamos y permite crearlos, leerlos, modificar su recomendación y descartarlos. Al crear un reclamo, la IA sugiere área, urgencia, cobertura y una recomendación. Una persona siempre decide.
+
+La descripción aprobada por el profesor está en `docs/referencia/descripcion-inicial.md`, sección 1. El enunciado está en `docs/referencia/enunciado.pdf`. El resto de `descripcion-inicial.md` es el plan inicial: donde difiera de este archivo, vale este archivo.
+
+## Principios
+
+1. **Simple y explicable.** El director debe poder explicar cada archivo. Ante dos opciones, la que tenga menos piezas.
+2. **Primero la spec.** Ningún comportamiento se programa sin estar en `specs/`.
+3. **La IA sugiere, la persona decide.** La IA nunca cambia el estado de un reclamo ni escribe `recomendacion_final`.
+4. **El código calcula, la IA interpreta.** Fechas, plazos y métricas se calculan en código. La IA interpreta texto y redacta.
+5. **Nada simulado se presenta como real.** Si una respuesta viene del modo simulado, el dato y la pantalla lo dicen.
+6. **La evidencia es real.** El `ai-log` registra prompts, resultados y decisiones que ocurrieron. No se inventan commits, revisiones ni pruebas.
+7. **Sin secretos en el repo.** Las claves van en `.env`, que no se versiona.
+
+## Stack
+
+| Parte | Decisión |
+|---|---|
+| Lenguaje | Python 3.13, dependencias con `uv` |
+| API | FastAPI |
+| Datos | SQLite con `sqlite3` de la biblioteca estándar, sin ORM |
+| Interfaz | Una página HTML con CSS y JavaScript sin framework ni compilación; Chart.js para la gráfica |
+| LLM | API de Claude con el SDK oficial `anthropic`; modelo configurable en `CLAUDE_MODEL`, por defecto `claude-opus-5-5` |
+| RAG | `docs/politicas_garantia.md` dividido por secciones; embeddings con Ollama `nomic-embed-text`; similitud coseno en memoria; sin base vectorial |
+| Orquestación | n8n local con un flujo mínimo |
+| MCP | Servidor propio con el SDK oficial `mcp` |
+| Pruebas | `pytest`; nunca llaman a la API real |
+| CI | GitHub Actions |
+| Ejecución | Local. El despliegue en la nube queda fuera de alcance |
+
+## Decisiones de dominio
+
+### Reclamo
+
+Una sola tabla, `reclamos`:
+
+| Campo | Notas |
+|---|---|
+| `id` | Autoincremental |
+| `cliente` | Quién reclama. Obligatorio |
+| `producto`, `fecha_compra`, `descripcion` | Obligatorios. La fecha no puede ser futura |
+| `area` | `Hardware`, `Software`, `Garantía`, `Facturación`, o nulo hasta clasificar |
+| `urgencia` | `Baja`, `Media`, `Alta`, o nulo hasta clasificar |
+| `asignado_a` | Nombre del técnico, o nulo |
+| `estado` | `Pendiente`, `Asignado`, `Atendido`, `Descartado` |
+| `aplica_garantia` | 1, 0, o nulo hasta evaluar |
+| `politica_citada` | Sección de la política en que se apoya la sugerencia |
+| `recomendacion_ia` | Lo que propuso la IA. No se edita a mano |
+| `recomendacion_final` | Lo que decidió la persona |
+| `triage_origen` | `claude`, `simulado`, o nulo si aún no hay triage |
+| `created_at`, `updated_at` | Fecha y hora ISO 8601 |
+
+### Áreas
+
+`Hardware`: falla física. `Software`: falla de programa, configuración o firmware. `Facturación`: cobros, facturas o comprobantes. `Garantía`: disputa sobre cobertura, reemplazo o reembolso, no la falla en sí.
+
+Si la persona indica el área al crear el reclamo, la IA no la cambia.
+
+### Estados
+
+- Todo reclamo nace `Pendiente`.
+- `Pendiente` pasa a `Asignado` al asignar un técnico.
+- `Asignado` pasa a `Atendido` solo si hay `recomendacion_final`.
+- `Pendiente` y `Asignado` pueden pasar a `Descartado`.
+- `Atendido` y `Descartado` son finales: no admiten cambios.
+- Descartar es siempre un borrado lógico. `DELETE` cambia el estado y conserva la fila.
+
+### Cobertura
+
+- El plazo es de 12 meses desde `fecha_compra`, con el último día incluido. Lo calcula el código.
+- La IA evalúa solo si la falla está excluida por la política.
+- `aplica_garantia` es 1 solo si está vigente y la falla no está excluida.
+
+### Dashboard
+
+Total, Pendientes, Asignados, Atendidos y Descartados, más reclamos por área. El total cuenta todos los registros, así que es la suma de los cuatro estados. Los reclamos sin área aparecen como `Sin clasificar`.
+
+### Flujo de triage
+
+1. `POST /api/reclamos` guarda el reclamo y responde de inmediato.
+2. En segundo plano, la app avisa al webhook de n8n si está configurado.
+3. n8n llama a `POST /api/reclamos/{id}/triage` y separa los casos de urgencia alta.
+4. Si n8n no está configurado o no responde, la app ejecuta el triage directamente.
+5. El triage recupera las secciones relevantes de la política, calcula la vigencia, consulta a Claude con una salida JSON validada y guarda la sugerencia.
+6. Si Claude no está disponible, usa el modo simulado y guarda `triage_origen = simulado`.
+
+La lógica vive en Python, donde se puede probar. n8n solo orquesta.
+
+### Skill y MCP
+
+- La Skill `.claude/skills/evaluador-garantias/SKILL.md` contiene las instrucciones de evaluación. La app carga ese mismo archivo como instrucciones para Claude, así que hay una sola fuente.
+- El servidor MCP ofrece `buscar_politica`, `listar_reclamos`, `obtener_reclamo` y `proponer_recomendacion`. Esta última escribe solo `recomendacion_ia`. Se registra en `.mcp.json`.
+
+## Fuera de alcance
+
+Autenticación, pagos, envíos, integración con ERP, reservas, adjuntos, notificaciones y despliegue en la nube.
+
+## Equipo
+
+| Rol | Responsabilidad |
+|---|---|
+| Director: Aaron Batista | Decide, revisa, aprueba y fusiona los PRs |
+| Coordinador (Claude Code) | Reparte tareas con Orca, integra y abre los PRs |
+| Agente #1, Product & Specs | `outcome`, `business-rules`, `acceptance-criteria`, políticas de garantía |
+| Agente #2, Architect | `architecture`, `api`, modelo de datos, diagramas |
+| Agente #3, Dev | Código de la aplicación, MCP y n8n |
+| Agente #4, QA | Pruebas unitarias, automatizadas y CI |
+| Agente #5, Reviewer & Docs | Revisión de PRs, `README`, `CHANGELOG`, `ai-log` |
+
+## Forma de trabajo
+
+- Una rama por entrega: `docs/...`, `feat/...`, `test/...`. Nada se escribe directo en `main`.
+- Cada commit empieza con su autor: `[Humano]`, `[Coordinador]` o `[Agente #N]`. `[Humano]` es solo para cambios hechos por el director.
+- Cada PR enlaza su Issue, lo revisa el Agente #5 y lo fusiona el director.
+- Los prompts de cada agente se guardan en `specs/prompts/` tal como se enviaron.
+- Documentación, interfaz y mensajes en español. Nombres del dominio en español; términos técnicos habituales en inglés.
