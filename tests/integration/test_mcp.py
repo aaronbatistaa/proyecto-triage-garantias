@@ -11,7 +11,7 @@ from mcp import Client, StdioServerParameters
 from app import db, mcp_server, politica, reglas
 from app.main import app
 
-RAIZ = Path(__file__).parent.parent
+RAIZ = Path(__file__).parents[2]
 VALIDO = {
     "cliente": "Ana Pérez",
     "producto": "Laptop N14",
