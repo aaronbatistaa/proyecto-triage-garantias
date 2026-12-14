@@ -15,7 +15,7 @@ function mostrarRegistrado({ id, producto, fecha_compra, ultimo_dia, vigente }) 
   $("compra").textContent = `${producto}. Compra del ${FECHA.format(compra)}.`;
   $("plazo").textContent = vigente
     ? `Tu garantía está en el mes ${mes} de 12 y llega hasta el ${FECHA.format(leerFecha(ultimo_dia))}, con ese día incluido.`
-    : `Tu garantía terminó el ${FECHA.format(leerFecha(ultimo_dia))}. El reclamo queda registrado igual y una persona lo revisará.`;
+    : `Tu garantía terminó el ${FECHA.format(leerFecha(ultimo_dia))}. El reclamo queda registrado igual.`;
 
   const centro = vigente ? ["mes", mes, "de 12"] : ["más de", 12, "meses"];
   ["mes-antes", "mes-numero", "mes-despues"].forEach((linea, i) => ($(linea).textContent = centro[i]));

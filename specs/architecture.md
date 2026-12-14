@@ -156,7 +156,9 @@ Tres detalles del portal:
 │       ├── base.css            Colores, letra, botones y campos comunes
 │       ├── index.html          Página pública, con landing.css y landing.js
 │       ├── equipo.html         Portal, con equipo.css y equipo.js
-│       ├── overpass.woff2      Letra guardada en el repo, con su licencia
+│       ├── comun.js            Pedidos, fechas y errores de campo comunes
+│       ├── cinta.svg, icono.svg
+│       ├── letras/             Besley y Hanken Grotesk, con sus licencias
 │       └── chart.umd.js        Chart.js guardado en el repo
 ├── n8n/
 │   └── flujo-triage.json       Flujo exportado

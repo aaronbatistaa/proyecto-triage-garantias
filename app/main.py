@@ -73,9 +73,9 @@ MENSAJES = {
 
 
 def describir(error: dict) -> str:
-    """Convierte un error de FastAPI, por ejemplo en "cliente: es obligatorio"."""
+    """Convierte un error de FastAPI, por ejemplo en "cedula: es obligatorio"."""
     tipo, lugar = error["type"], error["loc"]
-    # `lugar` es ("body", "cliente"), o solo ("body",) si el problema es el cuerpo entero.
+    # `lugar` es ("body", "cedula"), o solo ("body",) si el problema es el cuerpo entero.
     campo = "cuerpo" if len(lugar) == 1 or tipo == "json_invalid" else lugar[1]
     if tipo == "literal_error":
         mensaje = "debe ser " + error["ctx"]["expected"].replace(" or ", " o ")

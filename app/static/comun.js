@@ -54,7 +54,9 @@ function mostrarErrores(formulario, general, error) {
       sueltos.push(parte);
       continue;
     }
-    const p = crearElemento("p", "error-campo", mensaje[0].toUpperCase() + mensaje.slice(1));
+    // Un campo vacío puede decir qué escribir en él, con data-vacio.
+    const texto = (!campo.value.trim() && campo.dataset.vacio) || mensaje[0].toUpperCase() + mensaje.slice(1);
+    const p = crearElemento("p", "error-campo", texto);
     p.id = `error-${campo.id}`;
     campo.after(p);
     campo.setAttribute("aria-invalid", "true");

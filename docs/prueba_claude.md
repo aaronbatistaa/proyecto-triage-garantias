@@ -44,4 +44,11 @@ Es una muestra pequeña, con una sola ejecución por caso. No mide con qué frec
 
 El mismo día, con la rama `main` después del PR #14, el Coordinador recorrió la página en Chrome automatizado: creó un reclamo, la sugerencia de Claude apareció en 4 segundos, la usó y la modificó, asignó un técnico y atendió el reclamo. La consola no mostró mensajes.
 
-Las imágenes de `docs/capturas/` son de ese recorrido. Los clientes y reclamos son inventados; las sugerencias con origen `Claude` son respuestas reales, y las dos con origen `Simulado` se crearon sin clave a propósito.
+Después del rediseño repitió el recorrido desde la página pública con dos reclamos nuevos, y Claude respondió en los dos:
+
+| Descripción | Área | Urgencia | Cobertura | Sección citada |
+|---|---|---|---|---|
+| La tableta no carga aunque cambie de enchufe, y la batería se ve un poco hinchada. | Hardware | Alta | Sí | Accesorios y baterías |
+| El cargador saca chispas y tiene un rayón | Hardware | Alta | Sí | Accesorios y baterías |
+
+Las imágenes de `docs/capturas/` son de ese segundo recorrido. Las compras, las cédulas y los reclamos son inventados; las sugerencias con origen `Claude` son respuestas reales, y las dos con origen `Simulado` se crearon sin clave a propósito.

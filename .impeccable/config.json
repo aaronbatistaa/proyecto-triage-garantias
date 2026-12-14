@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "app/static/index.html"
+        ],
+        "createdAt": "2026-12-14T16:21:38.034Z",
+        "reason": "La cinta tejida de .cobertura va de borde a borde a propósito; el texto tiene su propio margen"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "app/static/equipo.html"
+        ],
+        "createdAt": "2026-12-14T16:21:38.048Z",
+        "reason": "El borde de .dashboard es una línea de sección y tiene 24px de espacio encima"
+      }
+    ]
+  }
+}

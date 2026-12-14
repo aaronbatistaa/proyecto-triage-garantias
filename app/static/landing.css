@@ -15,19 +15,23 @@ h2 { font-size: clamp(2.2rem, 5vw, 4rem); line-height: 1.05; letter-spacing: -0.
   width: max(2260px, 118vw);
   aspect-ratio: 1;
   translate: -50% -50%;
+  overflow: visible;
   fill: none;
 }
 .chonta { stroke: var(--chonta); }
 .cacao { stroke: var(--cacao); }
 .canela { stroke: var(--canela); }
 .vuelta { transition: opacity 500ms ease-out; }
+.fondo { stroke: none; }
+.regla { fill: var(--chonta); font: 700 42px var(--serif); text-anchor: middle; opacity: 0; }
+.regla rect { fill: var(--fibra); }
 .mes { fill: var(--chonta); font: 700 118px var(--serif); text-anchor: middle; opacity: 0; }
 #mes-numero { font-size: 330px; letter-spacing: -0.04em; }
 
 /* El formulario cabe en la copa, que mide unos 810 px de lado a lado. */
 .reclamo { position: relative; width: min(560px, 100vw - 40px); text-align: center; }
 .marca { font-size: 1.25rem; font-weight: 700; }
-.reclamo h1 { margin: 16px 0 12px; font-size: clamp(2.35rem, 10vw, 3.9rem); line-height: 1.02; letter-spacing: -0.03em; }
+.reclamo h1 { margin: 16px 0 12px; font-size: clamp(1.9rem, 9.4vw, 3.9rem); line-height: 1.02; letter-spacing: -0.03em; }
 .entrada { margin: 0 auto 24px; max-width: 34ch; font-size: 1.125rem; text-wrap: balance; }
 form { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; align-items: start; text-align: left; }
 .ancho { grid-column: 1 / -1; }
@@ -44,10 +48,11 @@ input { min-height: 52px; font-variant-numeric: lining-nums tabular-nums; }
 
 .sombrero { transition: width 1100ms cubic-bezier(0.16, 1, 0.3, 1), left 1100ms cubic-bezier(0.16, 1, 0.3, 1); }
 .lejos .sombrero { left: 71%; width: min(88svh, 50vw); }
-.lejos .mes { opacity: 1; transition: opacity 500ms 500ms ease-out; }
+.lejos :is(.mes, .regla) { opacity: 1; transition: opacity 500ms 500ms ease-out; }
 .lejos .futura { opacity: 0.26; }
 .lejos .canela { stroke: var(--cacao); } /* Aquí la canela solo marca el mes en curso. */
-.lejos .actual circle { stroke: var(--canela); }
+.lejos .actual circle { stroke: var(--chonta); }
+.lejos .actual .fondo, .lejos .actual .fondo + .chonta:last-child:not([pathLength]) { stroke: var(--canela); }
 .registrado { position: relative; justify-self: start; width: min(43vw, 560px); margin-left: max(32px, (100vw - 1180px) / 2 + 32px); font-size: 1.2rem; }
 .registrado h1 { margin-bottom: 28px; font-size: clamp(2.6rem, 5.4vw, 4.6rem); line-height: 1.02; letter-spacing: -0.03em; }
 .registrado p { max-width: 36ch; margin-bottom: 16px; }
@@ -71,8 +76,9 @@ input { min-height: 52px; font-variant-numeric: lining-nums tabular-nums; }
 .proceso { padding-block: 112px 120px; }
 .proceso ol { margin: 56px 0 48px; list-style: none; }
 .proceso li { display: grid; grid-template-columns: 1fr 1.2fr; gap: 12px 48px; padding: 48px 0 40px; background: linear-gradient(var(--chonta) 0 0) top / 100% 4px no-repeat; }
-.proceso li:nth-child(2) { background: linear-gradient(var(--chonta) 0 0) top / 100% 4px no-repeat, repeating-linear-gradient(90deg, var(--chonta) 0 8px, transparent 8px 16px) 0 8px / 100% 14px no-repeat; }
+.proceso li:nth-child(2) { padding-top: 66px; background: linear-gradient(var(--chonta) 0 0) top / 100% 4px no-repeat, repeating-linear-gradient(90deg, var(--chonta) 0 8px, transparent 8px 16px) 0 8px / 100% 14px no-repeat; }
 .proceso li:nth-child(3) {
+  padding-top: 76px;
   background:
     linear-gradient(var(--chonta) 0 0) 0 0 / 100% 4px no-repeat,
     repeating-linear-gradient(90deg, var(--chonta) 0 8px, transparent 8px 16px) 0 8px / 100% 14px no-repeat,
@@ -85,6 +91,25 @@ input { min-height: 52px; font-variant-numeric: lining-nums tabular-nums; }
 footer { padding-bottom: 48px; background: var(--chonta); color: var(--fibra); }
 footer .ancho-pagina { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 48px; padding-top: 36px; }
 footer p { max-width: 58ch; }
+
+/* Ventanas anchas y bajas, como un portátil con las barras del navegador: todo cabe sin bajar. */
+@media (min-width: 801px) and (max-height: 859px) {
+  .copa { min-height: max(100svh, 600px); }
+  .sombrero { width: max(1800px, 250svh, 118vw); }
+  .reclamo { width: 500px; }
+  .reclamo h1 { margin: 8px 0; font-size: 3.3rem; }
+  .entrada { margin-bottom: 14px; font-size: 1.0625rem; line-height: 1.4; }
+  form { gap: 10px 16px; }
+  label { margin-bottom: 3px; }
+  input { min-height: 46px; }
+  textarea { height: 64px; }
+  #enviar { min-height: 50px; }
+  .mas { margin-top: 10px; }
+}
+
+@media (max-width: 1100px) {
+  .regla { display: none; } /* Los números no se leerían. */
+}
 
 @media (max-width: 800px) {
   .ancho-pagina { padding-inline: 20px; }

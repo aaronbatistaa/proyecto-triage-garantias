@@ -49,7 +49,7 @@ a:hover { text-decoration-color: currentColor; }
 .boton.principal { background: var(--chonta); color: var(--leche); }
 .boton.principal:hover { border-color: var(--cacao); background: var(--cacao); }
 .boton.peligro { border-color: var(--achiote); background: var(--achiote); color: var(--espuma); }
-.boton:disabled, .boton:disabled:hover { border-color: var(--cacao); border-style: dashed; background: transparent; color: var(--cacao); cursor: default; }
+.boton:disabled, .boton:disabled:hover { border-color: rgb(109 63 38 / 35%); background: transparent; color: var(--cacao); cursor: default; }
 
 label { font-weight: 600; }
 input, select, textarea {

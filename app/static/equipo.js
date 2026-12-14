@@ -380,10 +380,9 @@ async function guardarDecision(estado) {
     // También va la recomendación que se ve, aunque no la haya cambiado: otra ventana pudo guardar otra,
     // y el reclamo se cierra con lo que leyó quien decide.
     enviado.recomendacion_final = $("recomendacion-final").value;
-    const cierre = enviado.recomendacion_final.trim()
-      ? `Se cerrará con esta recomendación: «${enviado.recomendacion_final.trim()}». Ya no se podrá cambiar ni reabrir.`
-      : "Quedará cerrado y ya no se podrá cambiar ni reabrir."; // Sin recomendación, la API lo rechaza y explica por qué.
-    const seguir = await confirmar(`¿Atender el reclamo ${id}?`, cierre, "Atender reclamo");
+    const cita = enviado.recomendacion_final.trim(); // Si está vacía, la API rechaza el cierre y explica por qué.
+    const cierre = `Ya no se podrá cambiar ni reabrir.${cita && " Se cerrará con esta recomendación:"}`;
+    const seguir = await confirmar(`¿Atender el reclamo ${id}?`, cierre, "Atender reclamo", { cita });
     if (!seguir) return;
   }
   await cambiar(id, () => pedir("PATCH", `/api/reclamos/${id}`, estado ? { ...enviado, estado } : enviado), enviado);
@@ -396,6 +395,7 @@ async function descartar() {
     `¿Descartar el reclamo ${id}?`,
     `Sus datos se conservan, pero ya no se podrá cambiar ni reabrir.${sinGuardar}`,
     "Descartar reclamo",
+    { peligro: true },
   );
   // Al descartar, los cambios sin guardar se dan por resueltos: la persona aceptó perderlos.
   if (seguir) await cambiar(id, () => pedir("DELETE", `/api/reclamos/${id}`), { ...borradores.get(id) });
@@ -466,11 +466,13 @@ async function ejecutarTriage() {
   if (abierto?.id === id) devolverFoco(usado);
 }
 
-function confirmar(titulo, texto, aceptar) {
+function confirmar(titulo, texto, aceptar, { cita = "", peligro = false } = {}) {
   const dialogo = $("dialogo");
   $("dialogo-titulo").textContent = titulo;
   $("dialogo-texto").textContent = texto;
+  $("dialogo-cita").textContent = cita;
   $("dialogo-aceptar").textContent = aceptar;
+  $("dialogo-aceptar").className = peligro ? "boton peligro" : "boton principal";
   dialogo.returnValue = "no"; // También es la respuesta si se cierra con Escape.
   dialogo.showModal();
   return new Promise((responder) => {
