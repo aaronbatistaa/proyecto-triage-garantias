@@ -5,8 +5,8 @@ Cómo se construyó el proyecto con agentes de IA. Todo lo que está aquí se pu
 ## En resumen
 
 - Un director humano, un coordinador y cinco roles de agente. Todos los agentes usaron Claude Opus 5.5.
-- Primero las specs, después el código. Los PRs #10 a #14, el #16 y el #19 los revisó un agente que no los había escrito.
-- Las revisiones de los siete PRs dejaron 54 hallazgos. Tres bloqueaban, dos en la página y uno de privacidad, y se corrigieron antes de aprobar.
+- Primero las specs, después el código. Los PRs #10 a #14, el #16, el #19 y el #24 los revisó un agente que no los había escrito.
+- Las revisiones de los ocho PRs dejaron 68 hallazgos. Tres bloqueaban, dos en la página y uno de privacidad, y se corrigieron antes de aprobar.
 - Lo más útil fue separar a quien escribe de quien revisa, y pedir que cada hallazgo viniera con los pasos para reproducirlo.
 
 ## Equipo y herramientas
@@ -19,7 +19,7 @@ Cómo se construyó el proyecto con agentes de IA. Todo lo que está aquí se pu
 | Agente #2, Architect | Arquitectura, contrato de la API, modelo de datos y medición del RAG |
 | Agente #3, Dev | API, triage, Skill, página, MCP y n8n |
 | Agente #4, QA | Pruebas de integración, tabla de cobertura y CI |
-| Agente #5, Reviewer & Docs | Revisión de los siete PRs y esta documentación |
+| Agente #5, Reviewer & Docs | Revisión de los ocho PRs y esta documentación |
 
 | Herramienta | Para qué |
 |---|---|
@@ -70,6 +70,7 @@ Las revisiones del Agente #5 son comentarios en cada PR, no commits:
 | [PR #14](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/14) | [11](prompts/11-agente5-revision-mcp-n8n.md) | Aprobado, 5 hallazgos. Las pruebas detectaron los 7 errores introducidos en el código de MCP |
 | [PR #16](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/16) | [14](prompts/14-agente5-revision-integracion-ci.md) | Aprobado, 5 hallazgos. Las pruebas detectaron 35 de 39 errores introducidos; desde [`9d0732d`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/9d0732d) detectan también los otros cuatro |
 | [PR #19](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/19) | [15](prompts/15-agente5-revision-pagina-publica.md), [15b](prompts/15b-agente5-confirmacion-pagina-publica.md) | **Corregir antes de aprobar:** 6 hallazgos, 1 bloqueaba. En la segunda vuelta ese seguía a medias y hubo 3 nuevos. Aprobado en la tercera, con 2 observaciones. De 28 errores introducidos, las pruebas detectaron 22; de los demás, tres pasaron a ser pruebas |
+| [PR #24](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/24) | [16](prompts/16-agente5-revision-facturas-y-dashboards.md), [16b](prompts/16b-agente5-confirmacion-facturas-y-dashboards.md) | Aprobado, 10 hallazgos. Aprobado también en la segunda vuelta, con 4 nuevos que se corrigieron después. De 32 errores introducidos, las pruebas detectaron 28; dos de los demás pasaron a ser pruebas |
 
 ## Errores de la IA y cómo se detectaron
 
@@ -165,6 +166,13 @@ Al agregar los plazos por tipo, la búsqueda con 6 secciones incluyó la esperad
 - **Detección:** el Coordinador, al repetir la medición con Ollama real.
 - **Corrección:** se envían 7 secciones y vuelve a 36 de 36 ([`evaluacion_rag.md`](../docs/evaluacion_rag.md)).
 
+### Una corrección de privacidad abrió otro hueco
+
+La serie del producto llegaba a Claude si el cliente la escribía pegada a otras letras. Al corregirlo, una serie que empezara con las últimas cifras de la cédula podía dejar el resto de la cédula a la vista.
+
+- **Detección:** el Agente #5, las dos veces ([PR #24](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/24)).
+- **Corrección:** la cédula se tapa primero. Los dos casos son ahora pruebas.
+
 ### Lo que no se corrigió
 
 - Al ocultar la cédula y la factura se tapan también algunos textos parecidos, como "teclas Fn, 1, 2, 3, 4, 5". El equipo ve el original ([PR #19](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/19)).
@@ -191,7 +199,7 @@ Al agregar los plazos por tipo, la búsqueda con 6 secciones incluyó la esperad
 
 ### Automáticas
 
-`uv run pytest`: 446 pruebas pasan y 1 falla de forma esperada, la de los [40 triages](#con-40-triages-a-la-vez-la-app-deja-de-responder). Ninguna llama a Claude, Ollama ni n8n.
+`uv run pytest`: 448 pruebas pasan y 1 falla de forma esperada, la de los [40 triages](#con-40-triages-a-la-vez-la-app-deja-de-responder). Ninguna llama a Claude, Ollama ni n8n.
 
 - **CI:** ejecuta la suite en Ubuntu 24.04, en cada PR y en cada push a `main`. Pasó en el [PR #16](https://github.com/aaronbatistaa/proyecto-triage-garantias/pull/16).
 - **Cobertura:** qué prueba comprueba cada uno de los 55 criterios está en [`cobertura_criterios.md`](../docs/cobertura_criterios.md).

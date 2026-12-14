@@ -7,8 +7,8 @@ Cada entrega es una rama que se une a `main` con un PR. De la más reciente a la
 **Agregado**
 - Consulta del plazo en la página pública: con la cédula y la factura, cuánto le queda hoy a cada producto.
 - Sección Facturas del portal, que simula el sistema de facturación: ingresar, buscar y reclamar con una factura.
-- Sección Dashboards: cinco cifras por estado y gráficas por día, técnico, área, tipo y urgencia, con periodo. Cada barra abre la lista de sus reclamos.
-- Filtros de la lista por tipo, técnico, fecha y periodo, que se guardan en la dirección.
+- Sección Dashboards: cinco cifras por estado y gráficas por día, técnico, área, tipo, urgencia y cobertura, con periodo. Cada barra abre la lista de sus reclamos.
+- Filtros de la lista por urgencia, tipo, técnico, fecha, cobertura y periodo, que se guardan en la dirección.
 - `app/ejemplo.py`: 23 reclamos ficticios para ver los dashboards con datos.
 
 **Cambiado**

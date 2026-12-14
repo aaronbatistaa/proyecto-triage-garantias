@@ -488,6 +488,12 @@ def test_ca54_limitar_el_periodo(reclamos_ca53):
     assert db.metricas(30)["total"] == 3  # Hace 24 días.
 
 
+def test_ca55_filtrar_los_que_la_garantia_no_cubre(reclamos_ca53):
+    db.guardar_triage(1, False, {**DE_CLAUDE, "aplica_garantia": False})
+    assert [reclamo["id"] for reclamo in db.listar(cobertura="No cubre")] == [1]
+    assert [reclamo["id"] for reclamo in db.listar(cobertura="Cubre")] == [3]
+
+
 def test_rn34_un_descartado_no_cuenta_en_el_tiempo_de_atencion(reclamos_ca53, reloj):
     reloj.momento += timedelta(hours=40)
     db.actualizar(2, {"estado": "Descartado"})

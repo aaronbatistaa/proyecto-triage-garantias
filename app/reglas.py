@@ -94,9 +94,10 @@ def sin_identidad(reclamo: dict) -> dict:
     una_factura = rf"FN{sep}\d({sep}\d){{4}}"  # La persona puede mencionar también otra de sus compras.
     serie = sep.join(reclamo["serie"].replace("-", ""))
     # Los tres pueden ir pegados a una letra, como SNLN14-48207. Pegados a otra cifra son otro número.
+    # La cédula va primero: una serie que empiece con sus últimas cifras no debe dejar el resto a la vista.
     tapar = [
-        (re.compile(rf"(?<!\d){serie}(?!\d)", re.IGNORECASE), "[serie]"),
         (re.compile(rf"(?<!\d){cedula}(?!\d)", re.IGNORECASE), "[cédula]"),
+        (re.compile(rf"(?<!\d){serie}(?!\d)", re.IGNORECASE), "[serie]"),
         (re.compile(rf"({una_factura}|(?<!\d){cifras})(?!\d)", re.IGNORECASE), "[factura]"),
     ]
     limpio = {campo: valor for campo, valor in reclamo.items() if campo not in ("cedula", "factura", "serie")}

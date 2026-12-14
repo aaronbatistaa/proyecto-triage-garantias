@@ -60,12 +60,18 @@ def test_ca04_cedulas_con_formato_invalido(cedula):
         ("modelo 104821, serie 18-000-1001", "modelo 104821, serie 18-000-1001"),  # Son otros números.
         ("serie LN14-48207, o ln14 48207, o LN1448207", "serie [serie], o [serie], o [serie]"),
         ("SNLN14-48207, S/NLN14-48207, LN14-48207no enciende", "SN[serie], S/N[serie], [serie]no enciende"),
-        ("mi LN14 y la LN14-482071", "mi LN14 y la LN14-482071"),  # El modelo solo, y otra serie.
+        ("mi LN14, LN14-482071 y 1LN14-48207", "mi LN14, LN14-482071 y 1LN14-48207"),  # El modelo solo, y otras series.
     ],
 )
 def test_ca45_tapa_la_identidad_escrita_de_otras_formas(texto, limpio):
     reclamo = {"cedula": "8-000-1001", "factura": "FN-10482", "serie": "LN14-48207", "descripcion": texto, "recomendacion_ia": texto, "recomendacion_final": texto}
     assert reglas.sin_identidad(reclamo) == {"descripcion": limpio, "recomendacion_ia": limpio, "recomendacion_final": limpio}
+
+
+def test_ca45_la_serie_no_impide_tapar_la_cedula():
+    texto = "cédula 8-000-1001 abierta"  # La serie empieza con el final de la cédula.
+    reclamo = {"cedula": "8-000-1001", "factura": "FN-10482", "serie": "1001-AB", "descripcion": texto, "recomendacion_ia": None, "recomendacion_final": None}
+    assert reglas.sin_identidad(reclamo)["descripcion"] == "cédula [cédula] abierta"
 
 
 def test_ca04_formato_de_factura():
