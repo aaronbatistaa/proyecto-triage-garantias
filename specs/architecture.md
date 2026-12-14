@@ -1,0 +1,246 @@
+# Arquitectura
+
+Cómo se construye lo que piden [`business-rules.md`](business-rules.md) (`RN`) y [`acceptance-criteria.md`](acceptance-criteria.md) (`CA`). El contrato de cada endpoint está en [`api.md`](api.md) y la tabla en [`modelo_datos.md`](../docs/modelo_datos.md).
+
+## Arquitectura inicial
+
+Fecha: 2026-12-14.
+
+```mermaid
+flowchart LR
+    persona(["Equipo de soporte"])
+    cliente_mcp(["Cliente MCP<br/>por ejemplo, Claude Code"])
+
+    subgraph local["Computadora local"]
+        web["Página web<br/>HTML, CSS, JS y Chart.js"]
+        n8n["n8n<br/>flujo de triage"]
+        mcp["Servidor MCP<br/>mcp_server.py<br/>proceso aparte"]
+        subgraph app["App Python"]
+            api["API FastAPI<br/>main.py"]
+            triage["Triage<br/>triage.py"]
+            rag["Búsqueda en la política<br/>politica.py"]
+            datos["Reglas y datos<br/>reglas.py y db.py"]
+        end
+        bd[("SQLite<br/>reclamos")]
+        docs["politicas_garantia.md"]
+        skill["SKILL.md<br/>evaluador-garantias"]
+        ollama["Ollama<br/>nomic-embed-text"]
+    end
+    claude["API de Claude"]
+
+    persona --> web
+    web -->|"HTTP JSON"| api
+    api --> datos
+    datos --> bd
+    api -->|"en segundo plano"| triage
+    triage -->|"1. avisa"| n8n
+    n8n -->|"2. pide el triage"| api
+    triage --> rag
+    triage --> datos
+    triage -->|"lee"| skill
+    triage -->|"descripción, vigencia y secciones"| claude
+    rag -->|"lee"| docs
+    rag -->|"embeddings"| ollama
+    cliente_mcp --> mcp
+    mcp --> datos
+    mcp --> rag
+```
+
+## Arquitectura final
+
+Se completará al terminar el desarrollo, con el diagrama de lo que se construyó y los cambios respecto a la arquitectura inicial.
+
+## Componentes
+
+La app son seis módulos de Python y una página.
+
+| Pieza | Responsabilidad | No hace |
+|---|---|---|
+| `app/main.py` | Define los endpoints, valida el formato de lo que entra, traduce los errores a códigos HTTP, lanza el triage en segundo plano y sirve la página | Reglas de negocio ni SQL |
+| `app/reglas.py` | Reglas sin red ni base de datos: listas de valores, vigencia (RN-14), transiciones (RN-10 a RN-13, RN-20) y modo simulado (RN-30). También da la hora actual con `ahora()` | Leer ni guardar datos |
+| `app/db.py` | Crea la tabla y hace todas las lecturas y escrituras. Cada cambio lee la fila, aplica las reglas y guarda en una sola transacción. Calcula las métricas (RN-23, RN-24) | Llamar a servicios |
+| `app/politica.py` | Divide la política por secciones, pide los embeddings a Ollama y devuelve las secciones relevantes | Decidir la cobertura |
+| `app/triage.py` | Avisa a n8n, consulta a Claude, valida su respuesta, recurre al modo simulado y entrega el resultado a `db.py` | Calcular fechas ni cambiar el estado |
+| `app/mcp_server.py` | Expone las cuatro herramientas MCP sobre `db.py` y `politica.py` | Repetir reglas |
+| `app/static/` | La página: dashboard, lista con filtros, formulario y detalle | Decidir reglas; muestra lo que responde la API |
+| `n8n/flujo-triage.json` | Recibe el aviso, pide el triage a la app y separa los casos de urgencia alta | Clasificar ni guardar datos |
+| `.claude/skills/evaluador-garantias/SKILL.md` | Instrucciones de evaluación para Claude. Es la única copia: la app la lee en cada triage | — |
+
+Dos detalles de la página: muestra los textos de las personas y de la IA con `textContent`, nunca como HTML, porque son texto libre; y al editar envía solo los campos que la persona cambió, porque enviar `area` o `urgencia` las marca como manuales (RN-07).
+
+## Carpetas
+
+```text
+.
+├── app/
+│   ├── __init__.py
+│   ├── main.py
+│   ├── reglas.py
+│   ├── db.py
+│   ├── politica.py
+│   ├── triage.py
+│   ├── mcp_server.py
+│   └── static/
+│       ├── index.html
+│       ├── estilo.css
+│       ├── app.js
+│       └── chart.umd.js        Chart.js guardado en el repo
+├── n8n/
+│   └── flujo-triage.json       Flujo exportado
+├── tests/
+├── .claude/skills/evaluador-garantias/SKILL.md
+├── .github/workflows/ci.yml
+├── .mcp.json                   Registro del servidor MCP
+├── .env.example                Variables sin secretos
+├── pyproject.toml
+├── uv.lock
+├── data/reclamos.db            Se crea al iniciar; no se versiona
+├── docs/
+└── specs/
+```
+
+## Flujo de creación y triage
+
+```mermaid
+sequenceDiagram
+    actor P as Persona
+    participant W as Página
+    participant A as App
+    participant N as n8n
+    participant O as Ollama
+    participant C as Claude
+
+    P->>W: Registra el reclamo
+    W->>A: POST /api/reclamos
+    A->>A: Valida y guarda como Pendiente
+    A-->>W: 201 con el reclamo, sin triage
+    Note over A: Desde aquí, en segundo plano
+    opt n8n configurado
+        A->>N: Aviso al webhook, máximo 60 s
+        N->>A: POST /api/reclamos/ID/triage
+        A->>O: Embeddings
+        O-->>A: Vectores
+        A->>C: Descripción, vigencia y secciones
+        C-->>A: Sugerencia en JSON
+        A->>A: Valida y guarda la sugerencia
+        A-->>N: 200 con el reclamo
+        N-->>A: 200, con la prioridad
+    end
+    opt El reclamo sigue sin triage
+        A->>A: Ejecuta el mismo triage directamente
+    end
+    loop Cada 2 s, hasta ver la sugerencia
+        W->>A: GET /api/reclamos/ID
+    end
+    W-->>P: Muestra la sugerencia y su origen
+```
+
+### Al crear
+
+1. La página envía `POST /api/reclamos`. La app valida, guarda el reclamo como `Pendiente` y responde 201 (RN-01 a RN-03, RN-09, RN-25).
+2. Después de responder, FastAPI ejecuta la tarea en segundo plano con `BackgroundTasks`.
+3. Si `N8N_WEBHOOK_URL` tiene valor, la app avisa a n8n y espera hasta 60 segundos (RN-26). n8n llama a `POST /api/reclamos/{id}/triage` y, con el resultado, separa los casos de urgencia `Alta`.
+4. La app vuelve a leer el reclamo. Si `triage_origen` sigue nulo y el reclamo no está en un estado final, ejecuta el triage directamente. No le importa por qué falló n8n ni qué respondió: lo que cuenta es si la sugerencia está guardada.
+5. La página consulta el reclamo cada 2 segundos hasta que aparece la sugerencia, con un límite de 2 minutos. Si no llega, ofrece el botón "Ejecutar triage".
+
+### El triage
+
+Es una sola función, `triage.ejecutar_triage(id)`. La usan n8n, el respaldo directo y el botón de la página, todos con el mismo resultado.
+
+1. Lee el reclamo. Si no existe o está en un estado final, lo rechaza (RN-22, RN-28).
+2. Calcula la vigencia con `fecha_compra` y la fecha local de `created_at` (RN-14).
+3. `politica.py` busca las secciones relevantes (ver [Búsqueda en la política](#búsqueda-en-la-política)).
+4. Llama a Claude con `SKILL.md` como instrucciones y con la descripción, la vigencia y las secciones como datos. Pide la salida en JSON con el esquema de [`api.md`](api.md#respuesta-de-claude).
+5. Valida la respuesta (RN-27) y calcula `aplica_garantia` en código (RN-16).
+6. Si algo de los pasos 3 a 5 falla, arma la sugerencia con el modo simulado (RN-29 a RN-31).
+7. Guarda en una transacción que **vuelve a leer la fila**. En ese momento comprueba que el reclamo no esté en un estado final (RN-28), respeta los valores manuales (RN-07) y, si el resultado es simulado y ya hay una sugerencia de Claude, conserva la anterior (RN-28).
+
+El paso 7 vuelve a leer porque el triage tarda varios segundos y una persona puede editar o descartar el reclamo mientras tanto.
+
+### Búsqueda en la política
+
+1. El documento se divide por sus títulos `##`: hoy son 11 secciones.
+2. "Plazo de la garantía" y "Defectos cubiertos" van siempre, porque son la base de cualquier evaluación de cobertura.
+3. Del resto se añaden las 4 más parecidas a la descripción. La similitud de una sección es la de su oración más parecida, y cada oración se envía a Ollama como `Título: oración`. Se compara por oración porque una sección mezcla varias ideas y un reclamo suele tener una sola.
+
+Esto se midió el 2026-12-14 con `nomic-embed-text` y 26 descripciones escritas para la prueba, cada una con la sección que se esperaba recuperar:
+
+| Variante | Sección esperada entre las 6 enviadas |
+|---|---|
+| Sección completa | 24 de 26. Falla "Me cobraron dos veces", un ejemplo de los criterios de aceptación |
+| Por oración, con los prefijos `search_query:` y `search_document:` | 24 de 26. Falla el mismo ejemplo |
+| **Por oración, sin prefijos** | 24 de 26. Fallan "Me negaron la garantía y no estoy de acuerdo" y "Le cambiaron la pantalla en una tienda del barrio" |
+
+El modelo de embeddings es pequeño y no rinde igual en español, así que a veces falta una sección útil. Claude solo puede citar lo que recibe, y una persona revisa la sugerencia.
+
+## Cuando algo falla
+
+El reclamo ya está guardado antes de que intervenga cualquier servicio, así que ningún fallo lo pierde (RN-25).
+
+| Falla | Qué hace la app | Qué ve la persona | Criterio |
+|---|---|---|---|
+| n8n sin configurar | Ejecuta el triage directamente | Nada distinto | CA-37 |
+| n8n apagado, con error o sin respuesta en 60 s | Lo anota en el log y ejecuta el triage directamente | La sugerencia tarda más | CA-37 |
+| n8n responde, pero no hizo el triage | Lo detecta al leer el reclamo y lo ejecuta | Nada distinto | CA-37 |
+| Ollama apagado, sin el modelo o sin respuesta en 10 s | No llama a Claude; usa el modo simulado | Sugerencia marcada como simulada | CA-40 |
+| Falta la clave de Claude | Usa el modo simulado sin intentar la llamada | Igual | CA-38 |
+| Claude da error, no responde en 40 s o rechaza la solicitud | Usa el modo simulado | Igual | CA-38 |
+| Claude responde algo inválido | Descarta toda la respuesta y usa el modo simulado | Igual | CA-39 |
+| Falla Ollama o Claude y ya había una sugerencia de Claude | Conserva la anterior | Aviso de que Claude no está disponible | CA-44 |
+| Error inesperado en el triage | Lo anota en el log; no guarda nada | El reclamo sin sugerencia, editable, con el botón "Ejecutar triage" | CA-43 |
+| La app se cierra durante un triage | Nada: la tarea se pierde y no se retoma sola | Igual que el caso anterior | — |
+
+Los tiempos están elegidos para que un triage completo quepa en la espera de n8n: 10 s de Ollama más 40 s de Claude son menos que 60 s. Por eso el cliente de Claude va sin reintentos (`max_retries=0`): un reintento podría pasar del límite y la app lanzaría un segundo triage. Si aun así coinciden dos, no se daña nada: cada uno guarda en su propia transacción y se aplican las mismas comprobaciones del paso 7.
+
+## Variables de entorno
+
+Van en `.env`, que no se versiona; `.env.example` muestra los nombres. La app y el servidor MCP se inician con `uv run --env-file .env`, así que no hace falta otra dependencia para leerlas.
+
+| Variable | Por defecto | Uso |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | vacía | Clave de Claude. Vacía: modo simulado |
+| `CLAUDE_MODEL` | `claude-opus-5-5` | Modelo de Claude |
+| `OLLAMA_URL` | `http://127.0.0.1:11434` | Dirección de Ollama |
+| `N8N_WEBHOOK_URL` | vacía | Webhook de n8n, por ejemplo `http://127.0.0.1:5678/webhook/triage-reclamo`. Vacía: triage directo |
+| `APP_URL` | `http://127.0.0.1:8000` | Dirección con la que n8n llama a la app. Si n8n corre en Docker Desktop: `http://host.docker.internal:8000` |
+| `DB_PATH` | `data/reclamos.db` | Archivo de SQLite |
+
+La app escucha solo en `127.0.0.1`, porque no tiene autenticación.
+
+## Sustituir los servicios en las pruebas
+
+Todo lo externo pasa por cuatro funciones normales. No hay interfaces ni clases para esto: la prueba reemplaza la función con `monkeypatch.setattr` de `pytest`.
+
+| Función | Devuelve | En las pruebas |
+|---|---|---|
+| `triage.consultar_claude(instrucciones, mensaje)` | El texto de la respuesta, sin validar | Un JSON fijo, un texto inválido o una excepción |
+| `politica.calcular_embeddings(textos)` | Una lista de vectores | Vectores fijos o una excepción |
+| `triage.avisar_n8n(reclamo_id)` | Nada; lanza una excepción si falla | Ejecuta el triage, no hace nada o falla |
+| `reglas.ahora()` | Fecha y hora local con zona | La fecha que pide el criterio |
+
+Reglas para que funcione:
+
+- Estas funciones se llaman siempre a través de su módulo, por ejemplo `politica.calcular_embeddings(...)`. Con `from app.politica import calcular_embeddings`, el reemplazo no tendría efecto.
+- `consultar_claude` devuelve texto sin validar para que las pruebas cubran también la validación (CA-39).
+- Una fixture automática deja las cuatro con un reemplazo seguro y usa una base temporal. Así, una prueba que olvide sustituirlas tampoco llama a un servicio real.
+- `TestClient` espera a que terminen las tareas en segundo plano. Es útil para casi todas las pruebas, pero CA-30 necesita un servidor `uvicorn` real en un puerto libre para medir que la respuesta llega antes que el triage.
+
+## Decisiones
+
+| Decisión | Alternativa descartada | Motivo |
+|---|---|---|
+| Seis módulos en una carpeta | Capas de servicios, repositorios y modelos | Para una tabla y siete endpoints, las capas solo añaden archivos que explicar |
+| Una función de triage para n8n, respaldo y botón | Lógica dentro de n8n | En Python se prueba y hay un solo comportamiento |
+| La app decide el respaldo leyendo `triage_origen` | Confiar en la respuesta de n8n | n8n puede responder bien sin haber hecho el triage (CA-37) |
+| `BackgroundTasks` de FastAPI | Celery, Redis o una cola propia | No añade procesos. El costo es que un triage interrumpido no se retoma solo; se repite con el botón |
+| Endpoints `def` normales | `async` en toda la app | `sqlite3` y los clientes son síncronos; FastAPI ya los ejecuta en hilos |
+| La página pregunta cada 2 s | WebSocket o eventos del servidor | Es una consulta simple a un endpoint que ya existe |
+| Una conexión por operación, y `BEGIN IMMEDIATE` al escribir | Una conexión global compartida | El triage, la página y el servidor MCP pueden escribir a la vez; así cada cambio lee y guarda sin que otro se meta en medio |
+| Funciones reemplazables con `monkeypatch` | Clases abstractas o inyección de dependencias | Mismo resultado con menos piezas |
+| Salida JSON con esquema, y además validación en código | Confiar solo en el esquema | El esquema no garantiza que la sección citada exista ni que el texto no esté vacío |
+| Claude recibe seis secciones | Enviar la política completa | La política actual cabría entera, pero la constitución pide RAG y así funciona igual si el documento crece |
+| Calcular los embeddings en cada triage | Guardarlos en caché o en una base vectorial | Son 35 oraciones cortas y Ollama tarda menos de un segundo; sin caché no hay nada que invalidar si cambia la política |
+| El servidor MCP usa `db.py` directamente | Que llame a la API HTTP | Funciona con la app cerrada y aplica las mismas reglas |
+| Esfuerzo `low` en la llamada a Claude | El valor por defecto del modelo, `medium` | Es una clasificación corta y debe terminar en menos de 40 s. Se revisa si CA-35 no se cumple |
+| Chart.js guardado en el repo | Cargarlo desde un CDN | La gráfica funciona sin internet durante la demo |
+| `PATCH` para editar y cambiar de estado | Un endpoint por acción | RN-11 permite atender y guardar la recomendación en la misma edición |
