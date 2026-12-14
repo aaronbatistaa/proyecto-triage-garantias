@@ -4,6 +4,15 @@ name: Publicar
 on:
   push:
     branches: [main, feat/despliegue-y-usuarios]
+    paths: # Lo que entra en la imagen. Si solo cambia la documentación, el portal no se reinicia.
+      - app/**
+      - arranque.py
+      - docs/politicas_garantia.md
+      - .claude/skills/evaluador-garantias/SKILL.md
+      - pyproject.toml
+      - uv.lock
+      - Dockerfile
+      - .dockerignore
   workflow_dispatch:
 
 permissions:

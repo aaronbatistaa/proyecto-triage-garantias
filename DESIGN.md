@@ -132,7 +132,7 @@ El sombrero pintao de La Pintada, Coclé, se teje en vueltas. Aquí cada vuelta 
 
 La página pública (`/`) va de saber a actuar: cuánto te queda, qué cubre, quién te atiende y, al final, el reclamo. El sombrero acompaña la consulta y teje las vueltas del producto elegido. En la última sección llena la pantalla y el formulario va en su centro, la copa. Al enviar, la vista se aleja y se ve el sombrero de ese producto.
 
-El portal (`/equipo`) es para trabajar. Usa los mismos materiales con más calma: la cinta queda solo en el encabezado y el resto son datos, líneas y paneles. Tiene tres secciones: Reclamos, Dashboards y Facturas. Lo que dice la IA y lo que decide la persona nunca se mezclan.
+El portal (`/equipo`) es para trabajar. Usa los mismos materiales con más calma: la cinta queda solo en el encabezado y el resto son datos, líneas y paneles. Tiene cuatro secciones: Reclamos, Dashboards y Facturas para el supervisor; Mis casos y Mi progreso para el técnico. Lo que dice la IA y lo que decide la persona nunca se mezclan.
 
 **Key Characteristics:**
 - Chocolate y beige, sin blanco ni negro puros.
@@ -255,6 +255,10 @@ Cinco bloques que no se confunden ni sin color: cada uno tiene su relleno, su an
 | Asignados | canela | espuma |
 | Atendidos | cacao | espuma |
 | Descartados | fibra con rayas diagonales | chonta |
+
+### Mi progreso
+- **Meta de hoy:** panel espuma con borde chonta de 2 px. La cifra grande es lo atendido; debajo, una barra con un tramo por caso de la meta, cacao si ya se atendió y espuma si falta. Una frase dice lo mismo con palabras.
+- **Cifras:** cuatro bloques iguales de fondo fibra. No usan los rellenos de los estados porque no son una división del total.
 
 ### Gráficas
 Barras rectas de hasta 22 px. Una sola serie va en cacao; lo que falta clasificar o evaluar, en un cacao apagado (`#b4946c`). Solo la de técnicos tiene varias series y usa los rellenos de sus estados, con leyenda y un corte de 2 px entre tramos. Al final de cada barra va su cantidad. Al pasar el puntero se lee el detalle, y al pulsar se abre la lista de esos reclamos. «Ver como tabla» da los mismos datos en texto, con enlaces, para el teclado y los lectores de pantalla.

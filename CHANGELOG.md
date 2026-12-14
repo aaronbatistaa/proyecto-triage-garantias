@@ -2,7 +2,7 @@
 
 Cada entrega es una rama que se une a `main` con un PR. De la más reciente a la más antigua; todas son del 2026-12-14. Quién hizo cada una y cómo se revisó está en el [`ai-log`](specs/ai-log.md).
 
-## Usuarios, roles y publicación
+## Usuarios, roles y publicación · Issues [#25](https://github.com/aaronbatistaa/proyecto-triage-garantias/issues/25) a [#27](https://github.com/aaronbatistaa/proyecto-triage-garantias/issues/27)
 
 **Agregado**
 - Inicio de sesión con Clerk en el portal del equipo. Es opcional en la computadora y obligatorio en Railway: sin las claves, la app no arranca ahí.
@@ -16,6 +16,7 @@ Cada entrega es una rama que se une a `main` con un PR. De la más reciente a la
 **Cambiado**
 - En el contenedor, los vectores de la política se calculan una sola vez, al arrancar.
 - n8n queda solo para la computadora, sin inicio de sesión. Con él, la app ejecuta el triage sola.
+- La lista de reclamos ya no se mueve al elegir un filtro.
 
 **Al actualizar**
 - Las bases anteriores no sirven: la app lo avisa al iniciar. Cambia de nombre `data/reclamos.db` y la app crea otra.

@@ -112,7 +112,7 @@ Todas están en `test_personas`. Clerk se sustituye: las sesiones se firman con 
 
 ## Comprobación a mano de la pantalla
 
-La hizo el Coordinador el 2026-12-14, antes de añadir el inicio de sesión al portal, en Chrome a 1440 px y con bases temporales. Ninguna prueba automática ejecuta el JavaScript de las páginas, así que hay que repetirla si cambian.
+La hizo el Coordinador el 2026-12-14, en Chrome a 1440 px y con bases temporales. CA-58 a CA-61 se miraron después, con un Clerk sustituido y también a 390 px; los demás, antes de añadir el inicio de sesión. Ninguna prueba automática ejecuta el JavaScript de las páginas, así que hay que repetirla si cambian.
 
 | Criterio | Qué se vio |
 |---|---|
@@ -123,6 +123,9 @@ La hizo el Coordinador el 2026-12-14, antes de añadir el inicio de sesión al p
 | CA-42 | En la lista, "Simulado" y "Claude". En el detalle, "Sugerencia simulada" con su origen resaltado, y "Sugerencia de la IA" con origen Claude |
 | CA-48 | Con `FN-10482`, la laptop dice "Quedan 1 año, 2 meses y 25 días" y el sombrero marca la vuelta 4 de 8; el cargador, "La garantía terminó" |
 | CA-49 | El celular comprado el 14 de diciembre de 2025 dice "Hoy es el último día"; el comprado un día antes, "La garantía terminó" |
+| CA-58 y CA-59 | El técnico ve "Mis casos" y "Mi progreso". En el detalle no están Ejecutar triage, Asignar ni Descartar, y el área y la urgencia son solo texto |
+| CA-60 | El detalle muestra quién hizo el último cambio |
+| CA-61 | Con meta 3 y un caso atendido hoy dice "1 de 3" y "Te faltan 2 casos para tu meta"; con meta 1, "Cumpliste tu meta de hoy". Las cifras abren la lista con esa misma cantidad. La supervisora no ve la sección |
 | CA-55 | Con los 23 reclamos de ejemplo se pulsó cada barra con reclamos de las seis gráficas con filtro, y las cinco cifras con 7 días. Todas abrieron una lista con esa misma cantidad |
 
 Se comprobó además: campos vacíos y series que no están en la factura; ingresar una factura con dos unidades iguales, con una serie repetida y con todo vacío; buscar facturas, y volver del detalle a la lista con sus filtros. A 390, 820, 1366 y 1440 px ninguna página se desplaza de lado.

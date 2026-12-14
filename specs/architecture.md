@@ -10,9 +10,9 @@ El plan con el que empezó el proyecto estaba solo en texto, en [`descripcion-in
 
 Y esta es la arquitectura final, con lo que cambió:
 
-![Arquitectura final: la app Python hace el triage con la API de Claude, n8n es opcional y hay una página para el cliente](../docs/diagrama_arquitectura_final.png)
+![Arquitectura final: la app Python hace el triage con la API de Claude, Clerk da los usuarios y roles, n8n es opcional y hay una página para el cliente](../docs/diagrama_arquitectura_final.png)
 
-La imagen es anterior al inicio de sesión y a la publicación en Railway. Los diagramas siguientes son los detallados: el inicial, el final en la computadora y la [versión publicada](#versión-publicada).
+La imagen muestra la versión publicada y marca lo que solo corre en la computadora. Los diagramas siguientes son los detallados: el inicial, el final en la computadora y la [versión publicada](#versión-publicada).
 
 ## Arquitectura inicial
 
@@ -83,7 +83,7 @@ flowchart LR
             datos["Datos<br/>db.py"]
             reglas["Reglas y modo simulado<br/>reglas.py"]
         end
-        bd[("SQLite<br/>facturas, productos y reclamos")]
+        bd[("SQLite<br/>facturas, productos, reclamos y metas")]
         docs["politicas_garantia.md"]
         skill["SKILL.md<br/>evaluador-garantias"]
         ollama["Ollama<br/>bge-m3"]
@@ -130,6 +130,7 @@ El recorrido del triage es el previsto. Cambió esto:
 | Reglas y datos aparecen separados, y el modo simulado está a la vista | Es más fiel al código: `db.py` arma la sugerencia simulada al guardar, con los valores que la persona tenga en ese momento |
 | n8n aparece como opcional | Sin `N8N_WEBHOOK_URL`, la app hace el triage directamente |
 | El portal puede pedir inicio de sesión, con dos roles | Publicada en internet, cualquiera podría ver las cédulas. Además, cada técnico ve solo sus casos |
+| Cada técnico tiene una sección con sus cifras y su meta diaria | La pidió el director: que cada persona vea su rendimiento sin compararse con otras |
 | La app se puede publicar en un contenedor | Al principio solo corría en la computadora. Ver [Versión publicada](#versión-publicada) |
 
 El modelo de embeddings cambió antes de programar, en la revisión del PR #10: la primera versión del diagrama (commit `5b4d173`) decía `nomic-embed-text`, y el diagrama inicial de arriba ya muestra `bge-m3`.
@@ -173,7 +174,7 @@ flowchart LR
 - **Al arrancar**, `arranque.py` inicia la app sin esperar a Ollama. En otro hilo inicia Ollama, carga el modelo y calcula los vectores de la política, que quedan en memoria. Mientras tanto la app atiende, y un triage espera a que termine. Si Ollama falla, sale simulado.
 - **Los datos** están en un volumen montado en `/data`. El contenedor se reemplaza en cada publicación; el volumen se conserva.
 - **Railway** construye con el `Dockerfile` que encuentra en la raíz, comprueba que `/` responda antes de usar la versión nueva y reinicia la app si se cae. La ruta de comprobación se configura en su panel.
-- **Al publicar**, `publicar.yml` corre primero las pruebas. Si falta el secreto `RAILWAY_TOKEN`, avisa y no publica.
+- **Al publicar**, `publicar.yml` corre primero las pruebas. Solo se activa si cambió algo que entra en la imagen. Si falta el secreto `RAILWAY_TOKEN`, avisa y no publica.
 - **n8n y el servidor MCP no se publican.** Son para la computadora. Con inicio de sesión, n8n no puede pedir el triage; la app lo ejecuta sola.
 
 ### Inicio de sesión

@@ -63,4 +63,4 @@ El mismo día, el Coordinador recorrió las dos páginas en Chrome automatizado,
 | Laptop N14 | El cargador saca chispas y tiene un rayón | Hardware | Alta | Sí | Accesorios y baterías |
 | Televisor Panorama 55 | El televisor se apaga solo a los diez minutos de encenderlo | Hardware | Media | Sí | Defectos cubiertos |
 
-La consola del navegador no mostró mensajes. Las imágenes de `docs/capturas/` son de ese recorrido. Las facturas, las cédulas y los reclamos son inventados; las dos sugerencias con origen `Claude` son respuestas reales, y las marcadas `Simulado` vienen de los datos de ejemplo (`app/ejemplo.py`).
+La consola del navegador no mostró mensajes. Las imágenes 01 a 06 de `docs/capturas/` son de ese recorrido; la 07 y la 08 son posteriores, con la sesión de un técnico. Las facturas, las cédulas y los reclamos son inventados; las dos sugerencias con origen `Claude` son respuestas reales, y las marcadas `Simulado` vienen de los datos de ejemplo (`app/ejemplo.py`).

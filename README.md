@@ -3,13 +3,15 @@
 Una empresa ficticia, Electrónica Narval, recibe y atiende reclamos de garantía en dos páginas:
 
 - **La pública**, donde el cliente consulta cuánto le queda a la garantía de su producto y registra su reclamo.
-- **El portal del equipo**, con tres secciones: Reclamos, donde soporte modifica la recomendación, atiende o descarta; Dashboards; y Facturas, que simula el sistema de facturación de la empresa. Puede pedir inicio de sesión, con dos roles: [supervisor y técnico](#usuarios-y-roles).
+- **El portal del equipo**, con cuatro secciones: Reclamos, donde soporte modifica la recomendación, atiende o descarta; Dashboards; Facturas, que simula el sistema de facturación de la empresa; y Mi progreso, donde cada técnico ve sus cifras. Puede pedir inicio de sesión, con dos roles: [supervisor y técnico](#usuarios-y-roles).
 
 Al crearse un reclamo, la IA sugiere el área, la urgencia, si la garantía lo cubre y una recomendación, apoyada en una sección de la política. **La IA sugiere; una persona siempre decide.**
 
 ![Página pública: cuánto le queda a la garantía de cada producto de la factura](docs/capturas/01-plazo.png)
 
 ![Portal del equipo: dashboards](docs/capturas/05-dashboards.png)
+
+![Mi progreso: la meta diaria y las cifras de un técnico](docs/capturas/08-mi-progreso.png)
 
 Proyecto final de Tópicos Especiales II, U.T.P. Lo construyeron agentes de IA con roles definidos, dirigidos por Aaron Batista. Cómo se hizo: [`specs/ai-log.md`](specs/ai-log.md).
 
@@ -22,6 +24,8 @@ Proyecto final de Tópicos Especiales II, U.T.P. Lo construyeron agentes de IA c
 5. La persona revisa la sugerencia, escribe la recomendación final, asigna un técnico y atiende o descarta el reclamo. Con inicio de sesión, asignar y descartar es del supervisor.
 
 Si falta la clave o falla Claude u Ollama, la app usa un **modo simulado** con reglas por palabras clave, siempre marcado como `Simulado`. El diagrama está en [`specs/architecture.md`](specs/architecture.md#arquitectura-final).
+
+**Publicado en** <https://portal-production-71fa5e69.up.railway.app>, para la presentación y la entrega. El portal del equipo está en `/equipo` y pide usuario.
 
 ## Ejecutarlo
 
@@ -147,7 +151,7 @@ Se publica un contenedor con la app y Ollama. Publicada, la app no arranca sin l
 
 5. En la configuración del servicio, escribe `/` como ruta de comprobación (Healthcheck Path) y genera un dominio público.
 6. En la configuración del proyecto de Railway, crea un token de proyecto. Guárdalo en GitHub como secreto de Actions, con el nombre `RAILWAY_TOKEN`.
-7. Haz un push a `main`. [`publicar.yml`](.github/workflows/publicar.yml) corre las pruebas y, si pasan, publica. Sin el token, avisa y no publica.
+7. En la pestaña Actions de GitHub, ejecuta "Publicar" ([`publicar.yml`](.github/workflows/publicar.yml)): corre las pruebas y, si pasan, publica. Después lo hace solo, con cada push a `main` que cambie la app; la documentación no la reinicia. Sin el token, avisa y no publica.
 
 No hace falta definir `DB_PATH`, `OLLAMA_URL`, `APP_URL` ni el puerto. Ollama ocupa cerca de 1,5 GB de memoria, así que el plan gratis no alcanza. Un reclamo que llega mientras carga espera a que termine; el log lo indica con "Ollama y la política están listos".
 
