@@ -473,6 +473,7 @@ async function descartar() {
 // de la persona que dejan de estar pendientes si sale bien.
 async function cambiar(id, peticion, enviado) {
   const estadoAnterior = abierto.estado;
+  const usado = document.activeElement;
   guardando = true;
   limpiarErrores($("formulario-decision"));
   mostrarMensaje($("mensaje-decision"), "Guardando…");
@@ -489,21 +490,36 @@ async function cambiar(id, peticion, enviado) {
     error = e;
   }
   guardando = false;
+  // Se muestra ya, sin esperar a `actualizar`: si falla la conexión, los botones quedan listos para reintentar.
+  if (reclamo && abierto?.id === id) mostrarDetalle(reclamo);
+  else if (abierto) mostrarFormulario(abierto);
   // Con un error también se actualiza: un 409 puede venir de un cambio hecho en otra parte.
   await actualizar();
   if (abierto?.id !== id) return; // La persona ya está viendo otra cosa.
-  if (error) return mostrarErrores($("formulario-decision"), $("mensaje-decision"), error);
+  if (error) {
+    mostrarErrores($("formulario-decision"), $("mensaje-decision"), error);
+  } else {
+    const cambioDeEstado = reclamo.estado !== estadoAnterior;
+    mostrarMensaje(
+      $("mensaje-decision"),
+      CERRADOS.includes(reclamo.estado) ? "" : cambioDeEstado ? `Asignado a ${reclamo.asignado_a}.` : "Cambios guardados.",
+    );
+  }
+  devolverFoco(usado);
+}
 
-  const cambioDeEstado = reclamo.estado !== estadoAnterior;
-  if (CERRADOS.includes(reclamo.estado)) $("vista-detalle").querySelector("h1").focus(); // Los botones ya no están.
-  mostrarMensaje(
-    $("mensaje-decision"),
-    CERRADOS.includes(reclamo.estado) ? "" : cambioDeEstado ? `Asignado a ${reclamo.asignado_a}.` : "Cambios guardados.",
-  );
+// Un botón pierde el foco al deshabilitarse. Al terminar, el foco vuelve a él o al control útil más cercano,
+// salvo que la persona ya esté en otro campo.
+function devolverFoco(usado) {
+  if (![document.body, usado].includes(document.activeElement)) return;
+  if (CERRADOS.includes(abierto.estado)) $("vista-detalle").querySelector("h1").focus(); // Los botones ya no están.
+  else if (usado.disabled) $("avanzar").focus();
+  else usado.focus();
 }
 
 async function ejecutarTriage() {
   const { id } = abierto;
+  const usado = document.activeElement;
   triagesEnCurso.add(id);
   avisosTriage.delete(id);
   mostrarDetalle(abierto);
@@ -515,6 +531,7 @@ async function ejecutarTriage() {
   }
   triagesEnCurso.delete(id);
   await actualizar();
+  if (abierto?.id === id) devolverFoco(usado);
 }
 
 function confirmar(titulo, texto, aceptar) {
