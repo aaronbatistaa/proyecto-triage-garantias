@@ -188,8 +188,9 @@ def test_rn12_dos_cambios_a_la_vez_no_se_pisan(monkeypatch):
 
 
 def test_ca27_indicadores_por_estado():
-    for _ in range(10):
-        db.crear(VALIDO)
+    # Áreas alternadas, para que el total de un estado sume reclamos de varias áreas.
+    for area in ["Hardware", "Software"] * 5:
+        db.crear(VALIDO | {"area": area})
     for id in range(5, 10):
         db.actualizar(id, {"asignado_a": "Luis Gómez"})
     for id in (8, 9):

@@ -1,5 +1,6 @@
 """Reglas de negocio sin red ni base de datos."""
 
+import time
 from datetime import datetime, timedelta
 
 import pytest
@@ -10,9 +11,19 @@ from app import reglas
 ahora_real = reglas.ahora
 
 
-def test_ahora_es_la_hora_local_con_zona():
+@pytest.fixture
+def zona_est5(monkeypatch):
+    """Zona fija, distinta de UTC. Se restaura al final aunque la prueba falle."""
+    with monkeypatch.context() as entorno:
+        entorno.setenv("TZ", "EST5")
+        time.tzset()
+        yield
+    time.tzset()
+
+
+def test_ahora_es_la_hora_local_con_zona(zona_est5):
     momento = ahora_real()
-    assert momento.tzinfo is not None
+    assert momento.isoformat().endswith("-05:00")
     assert abs(momento - datetime.now().astimezone()) < timedelta(seconds=5)
 
 
