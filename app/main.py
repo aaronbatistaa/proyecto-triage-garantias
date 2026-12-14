@@ -1,14 +1,18 @@
 """API HTTP. El contrato de cada endpoint está en specs/api.md."""
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import BackgroundTasks, FastAPI
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, ConfigDict, StringConstraints, model_validator
 
 from app import db, reglas, triage
+
+ESTATICOS = Path(__file__).parent / "static"
 
 
 @asynccontextmanager
@@ -147,3 +151,14 @@ def ejecutar_triage(id: int):
 @app.get("/api/metricas")
 def metricas():
     return db.metricas()
+
+
+# La página
+
+
+@app.get("/", include_in_schema=False)
+def pagina():
+    return FileResponse(ESTATICOS / "index.html")
+
+
+app.mount("/static", StaticFiles(directory=ESTATICOS))
