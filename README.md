@@ -243,7 +243,7 @@ El servidor no lee `.env`. Si cambias `DB_PATH` u `OLLAMA_URL`, añade `--env-fi
 
 - Sin las claves de Clerk, cualquiera que abra `/equipo` en esa computadora entra como supervisor. Por eso ahí la app solo responde en `127.0.0.1`.
 - Con inicio de sesión, el portal necesita internet y depende de Clerk. La app lee hasta 100 usuarios.
-- Los reclamos asignados sin inicio de sesión guardan solo el nombre del técnico, igual que los de ejemplo si nadie se llama así. Ningún técnico los ve hasta que el supervisor se los asigna de la lista.
+- Los reclamos asignados sin inicio de sesión guardan solo el nombre del técnico, igual que los de ejemplo si nadie se llama así. Ningún técnico los ve hasta que el supervisor se los asigna de la lista o, con `DATOS_DE_EJEMPLO`, hasta que la app se reinicia y encuentra un técnico con ese nombre.
 - La página pública no limita los intentos: nada impide probar cédulas y facturas hasta acertar.
 - Publicada, corre una sola copia de la app, porque la base es un archivo SQLite.
 - La cédula, la factura y la serie evitan que alguien reclame solo con saber un nombre, o con un producto que no está en su factura. Quien tenga los tres datos de otra persona sí podría hacerlo.
