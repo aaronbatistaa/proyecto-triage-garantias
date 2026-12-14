@@ -172,7 +172,13 @@ def test_ca58_el_tecnico_atiende_su_caso(api):
 
 
 def test_rn40_los_reclamos_de_ejemplo_son_del_tecnico_que_se_llama_igual(usuarios, monkeypatch):
+    """También si el usuario recibió su rol después de que se cargaran: se enlazan en el siguiente inicio."""
     monkeypatch.setenv("DATOS_DE_EJEMPLO", "1")
+    usuarios[1]["public_metadata"] = {"role": "tecnico"}
+    with TestClient(app) as cliente:
+        assert cliente.get("/api/reclamos", headers=LUIS).status_code == 403
+    usuarios[1]["public_metadata"] = {"rol": "tecnico"}
+    monkeypatch.setattr(personas, "_recordado", (0, {}))
     with TestClient(app) as cliente:
         de_luis = cliente.get("/api/reclamos", headers=LUIS).json()
         todos = cliente.get("/api/reclamos", headers=ANA).json()
@@ -267,7 +273,7 @@ def test_rn42_sin_sesion_no_se_atribuye_a_nadie(api, monkeypatch):
     assert api.patch("/api/reclamos/1", json={"area": "Software"}).json()["decidido_por"] is None
 
 
-def test_sin_clerk_al_arrancar_la_app_inicia_sin_los_ejemplos(usuarios, monkeypatch):
+def test_sin_clerk_al_arrancar_la_app_inicia_igual(usuarios, monkeypatch):
     def falla():
         raise httpx2.ConnectError("sin conexión")
 
@@ -275,7 +281,7 @@ def test_sin_clerk_al_arrancar_la_app_inicia_sin_los_ejemplos(usuarios, monkeypa
     monkeypatch.setattr(personas, "_pedir_usuarios", falla)
     with TestClient(app) as cliente:
         assert cliente.get("/").status_code == 200
-        assert db.listar() == []
+        assert {r["tecnico_id"] for r in db.listar()} == {None}
 
 
 def test_rn40_la_lista_de_usuarios_se_recuerda_un_minuto(api, usuarios, monkeypatch):

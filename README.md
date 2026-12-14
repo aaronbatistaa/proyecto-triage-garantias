@@ -141,7 +141,7 @@ Se publica un contenedor con la app y Ollama. Publicada, la app no arranca sin l
    |---|---|
    | `CLERK_PUBLISHABLE_KEY` y `CLERK_SECRET_KEY` | Las de tu aplicación de Clerk. Obligatorias |
    | `ANTHROPIC_API_KEY` | Tu clave de Claude. Sin ella, el triage es simulado |
-   | `DATOS_DE_EJEMPLO` | Opcional. Con `1`, carga 23 reclamos ficticios si no hay ninguno. Crea antes los usuarios: cada reclamo se asigna al técnico que se llame igual (`Luis Gómez`, `Marta Ríos` e `Iris Castillo`) |
+   | `DATOS_DE_EJEMPLO` | Opcional. Con `1`, carga 23 reclamos ficticios si no hay ninguno. Al iniciar, cada uno se asigna al usuario con rol de técnico que se llame igual (`Luis Gómez`, `Marta Ríos` e `Iris Castillo`) |
 
 5. En la configuración del servicio, escribe `/` como ruta de comprobación (Healthcheck Path) y genera un dominio público.
 6. En la configuración del proyecto de Railway, crea un token de proyecto. Guárdalo en GitHub como secreto de Actions, con el nombre `RAILWAY_TOKEN`.

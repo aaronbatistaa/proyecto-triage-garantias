@@ -26,11 +26,13 @@ registro = logging.getLogger("uvicorn.error")  # El registro que uvicorn ya mues
 async def al_iniciar(app: FastAPI):
     personas.comprobar_configuracion()
     db.crear_tablas()
-    if os.environ.get("DATOS_DE_EJEMPLO") and not db.listar():
-        try:
+    if os.environ.get("DATOS_DE_EJEMPLO"):
+        if not db.listar():
             ejemplo.cargar()
-        except personas.SinAcceso as error:  # Sin Clerk no se sabe de quién es cada uno. La app arranca igual.
-            registro.warning("No se cargaron los reclamos de ejemplo. %s", error)
+        try:
+            db.enlazar_tecnicos({tecnico.nombre: tecnico.id for tecnico in personas.tecnicos() or []})
+        except personas.SinAcceso as error:  # Sin Clerk no se sabe quién es cada uno. Queda para el próximo inicio.
+            registro.warning("Los reclamos de ejemplo quedan sin enlazar. %s", error)
     yield
 
 

@@ -137,6 +137,8 @@ details td { font-variant-numeric: tabular-nums; }
 .filtros { display: flex; flex-wrap: wrap; gap: 12px 20px; }
 .filtros label { display: flex; align-items: center; gap: 8px; }
 .filtros select { width: auto; }
+#vista-lista h1 { width: 100%; }
+#quitar-filtros[hidden] { display: block !important; visibility: hidden; } /* Guarda su lugar: si no, al filtrar se movería todo. */
 .cantidad { margin-left: auto; color: var(--cacao); }
 .vacio { padding: 64px 0; font-size: 1.2rem; text-align: center; }
 

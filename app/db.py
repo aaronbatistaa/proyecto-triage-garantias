@@ -348,6 +348,15 @@ def proponer_recomendacion(id: int, texto: str) -> dict:
         return _cambiar(con, id, {"recomendacion_ia": texto, "updated_at": _hora()})
 
 
+def enlazar_tecnicos(ids: dict[str, str]) -> None:
+    """Para los ejemplos: les pone el id del usuario que se llama igual que su técnico. No cambia uno ya puesto."""
+    with _transaccion() as con:
+        con.executemany(
+            "UPDATE reclamos SET tecnico_id = ? WHERE asignado_a = ? AND tecnico_id IS NULL",
+            [(id, nombre) for nombre, id in ids.items()],
+        )
+
+
 def guardar_triage(id: int, vigente: bool, sugerencia: dict | None) -> dict:
     """Guarda la sugerencia de Claude o, si es None, una simulada. Devuelve el reclamo como quedó.
 
