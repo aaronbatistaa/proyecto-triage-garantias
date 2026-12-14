@@ -154,8 +154,13 @@ Tres detalles de la página:
 ├── n8n/
 │   └── flujo-triage.json       Flujo exportado
 ├── tests/
+│   ├── conftest.py             Reemplazos comunes a todas las pruebas
+│   ├── unit/                   Cada módulo por separado, y el flujo de n8n
+│   └── integration/            API, triage, MCP y página; recorridos completos
+│       ├── portal.py           Inicia la app en un servidor real
+│       └── servicios.py        Claude, Ollama y n8n falsos
 ├── .claude/skills/evaluador-garantias/SKILL.md
-├── .github/workflows/ci.yml
+├── .github/workflows/ci.yml    Ejecuta las pruebas en cada PR
 ├── .mcp.json                   Registro del servidor MCP
 ├── .env.example                Variables sin secretos
 ├── pyproject.toml
@@ -169,6 +174,7 @@ Tres detalles de la página:
 │   ├── modelo_datos.md
 │   ├── evaluacion_rag.md       Medición de la búsqueda
 │   ├── prueba_claude.md        Prueba con Claude real
+│   ├── cobertura_criterios.md  Qué prueba comprueba cada criterio
 │   ├── capturas/               Imágenes de la página
 │   └── referencia/             Enunciado y descripción inicial
 └── specs/
@@ -304,7 +310,11 @@ La app escucha solo en `127.0.0.1`, porque no tiene autenticación.
 
 ## Sustituir los servicios en las pruebas
 
-Todo lo externo pasa por cuatro funciones normales. No hay interfaces ni clases para esto: la prueba reemplaza la función con `monkeypatch.setattr` de `pytest`.
+Ninguna prueba llama a Claude, Ollama ni n8n. Se sustituyen de dos formas: casi todas las pruebas reemplazan funciones, y los recorridos completos usan servidores falsos.
+
+### Reemplazar funciones
+
+Todo lo externo, y también la hora, pasa por cuatro funciones normales. La app no tiene interfaces ni clases para esto: la prueba reemplaza la función con `monkeypatch.setattr` de `pytest`.
 
 | Función | Devuelve | En las pruebas |
 |---|---|---|
@@ -317,10 +327,22 @@ Reglas para que funcione:
 
 - Estas funciones se llaman siempre a través de su módulo, por ejemplo `politica.calcular_embeddings(...)`. Con `from app.politica import calcular_embeddings`, el reemplazo no tendría efecto.
 - `consultar_claude` devuelve texto sin validar para que las pruebas cubran también la validación (CA-39).
-- Una fixture automática deja las cuatro con un reemplazo seguro, vacía `ANTHROPIC_API_KEY` y usa una base temporal. Así, una prueba que olvide sustituirlas tampoco llama a un servicio real.
-- **CA-38 usa la función real `consultar_claude`**, para probar que traduce los fallos a `FallaIA`. Con la clave vacía, la prueba comprueba además que no se crea el cliente. Para el error y la falta de respuesta, pone una clave falsa y reemplaza `anthropic.Anthropic` por un cliente que lanza el error del SDK.
+- Las fixtures automáticas de `tests/conftest.py` dejan las cuatro con un reemplazo seguro, vacían `ANTHROPIC_API_KEY` y `N8N_WEBHOOK_URL`, y usan una base temporal. Así, una prueba que olvide sustituirlas tampoco llama a un servicio real.
+- **`tests/unit/` prueba las funciones reales** que llaman a Claude, Ollama y n8n, con la red sustituida. Para CA-38 usa el SDK de Claude con una clave falsa y respuestas fijas, y comprueba que cada fallo se traduce a `FallaIA`. Con la clave vacía, comprueba además que no se crea el cliente.
 - Otra prueba hace que `consultar_claude` lance un error cualquiera, como `TypeError`, y comprueba que no se guarda nada simulado.
 - `TestClient` espera a que terminen las tareas en segundo plano. Es útil para casi todas las pruebas, pero CA-30 necesita un servidor `uvicorn` real en un puerto libre para medir que la respuesta llega antes que el triage.
+
+### Servidores falsos en los recorridos
+
+Los archivos `tests/integration/test_recorrido_*.py` prueban el sistema desde afuera. La app corre en un servidor `uvicorn` real y usa su código de red sin reemplazos, con el SDK de Claude incluido. Solo cambian sus variables de entorno: las direcciones a las que llama y una clave falsa.
+
+| Servidor falso | Variable que lo apunta | Qué hace |
+|---|---|---|
+| `Claude` | `ANTHROPIC_BASE_URL`, del SDK | Responde con el formato de la API. Puede quedarse "pensando" hasta que la prueba lo permita |
+| `Ollama` | `OLLAMA_URL` | Devuelve vectores que cuentan las palabras de cada texto |
+| `N8n` | `N8N_WEBHOOK_URL` | Sigue los nodos de `n8n/flujo-triage.json` y llama a la app |
+
+Los tres se pueden apagar o cortar a mitad de un pedido. El servidor MCP de estos recorridos corre en su propio proceso, sobre la misma base que la app.
 
 ## Decisiones
 
