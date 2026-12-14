@@ -40,7 +40,7 @@ La app usa el mismo modelo de Claude, pero por la API y con otra función: evalu
 
 ### Cómo leer los commits
 
-Los agentes trabajaron en el equipo del director, así que Git lo muestra como autor de todos los commits. Quién hizo cada uno lo dice el prefijo del mensaje: `[Coordinador]` o `[Agente #N]`. La línea `Co-Authored-By` indica el modelo. `[Humano]` se reserva para cambios hechos por el director; hasta ahora no hay ninguno.
+Los agentes trabajaron en el equipo del director, así que Git lo muestra como autor de todos los commits. Quién hizo cada uno lo dice el prefijo del mensaje: `[Coordinador]` o `[Agente #N]`. La línea `Co-Authored-By` indica el modelo. `[Humano]` se reserva para cambios hechos por el director. El suyo es [`b56a4bf`](https://github.com/aaronbatistaa/proyecto-triage-garantias/commit/b56a4bf), que agrega su [reflexión](reflexion-director.md): lo hizo desde GitHub y quedó sin la etiqueta. Partió de un borrador del Coordinador.
 
 ## Qué hizo cada agente
 

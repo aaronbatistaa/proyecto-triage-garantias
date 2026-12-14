@@ -223,7 +223,7 @@ El servidor no lee `.env`. Si cambias `DB_PATH` u `OLLAMA_URL`, añade `--env-fi
 | Historial de cambios | [`CHANGELOG.md`](CHANGELOG.md) |
 | Modelo de datos | [`docs/modelo_datos.md`](docs/modelo_datos.md) |
 | Diagramas de arquitectura, original y final | [`specs/architecture.md`](specs/architecture.md#vista-general) |
-| AI Development Log | [`specs/ai-log.md`](specs/ai-log.md) |
+| AI Development Log | [`specs/ai-log.md`](specs/ai-log.md) y la [reflexión del director](specs/reflexion-director.md) |
 | Specs | [Resultado esperado](specs/outcome.md), [arquitectura](specs/architecture.md), [reglas de negocio](specs/business-rules.md), [API](specs/api.md), [criterios de aceptación](specs/acceptance-criteria.md) y [ai-log](specs/ai-log.md) |
 | Además | [Constitución](constitution.md), [prompts](specs/prompts), [política de garantía](docs/politicas_garantia.md), [medición del RAG](docs/evaluacion_rag.md) y [prueba con Claude](docs/prueba_claude.md) |
 

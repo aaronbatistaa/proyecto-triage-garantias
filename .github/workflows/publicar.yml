@@ -3,7 +3,7 @@ name: Publicar
 # Publica el portal en Railway. Antes de publicar corre las pruebas.
 on:
   push:
-    branches: [main, feat/despliegue-y-usuarios]
+    branches: [main]
     paths: # Lo que entra en la imagen. Si solo cambia la documentación, el portal no se reinicia.
       - app/**
       - arranque.py
