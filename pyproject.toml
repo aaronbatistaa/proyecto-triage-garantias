@@ -1,0 +1,19 @@
+[project]
+name = "portal-reclamos"
+version = "0.1.0"
+description = "Portal de reclamos para soporte técnico, con sugerencias de IA"
+requires-python = "==3.13.*"
+dependencies = [
+    "fastapi>=0.168.0",
+    "uvicorn>=0.57.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.1",
+    "pytest>=9.2.0",
+]
