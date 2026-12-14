@@ -1,0 +1,148 @@
+"""Reglas de negocio sin red ni base de datos."""
+
+import time
+from datetime import datetime, timedelta
+
+import pytest
+
+from app import reglas
+
+# La fixture `reloj` reemplaza reglas.ahora; aquí se guarda la función real para probarla.
+ahora_real = reglas.ahora
+
+
+@pytest.fixture
+def zona_est5(monkeypatch):
+    """Zona fija, distinta de UTC. Se restaura al final aunque la prueba falle."""
+    with monkeypatch.context() as entorno:
+        entorno.setenv("TZ", "EST5")
+        time.tzset()
+        yield
+    time.tzset()
+
+
+def test_ahora_es_la_hora_local_con_zona(zona_est5):
+    momento = ahora_real()
+    assert momento.isoformat().endswith("-05:00")
+    assert abs(momento - datetime.now().astimezone()) < timedelta(seconds=5)
+
+
+# Fecha de compra
+
+
+def test_ca03_la_compra_de_hoy_es_valida():
+    assert reglas.validar_fecha_compra("2026-12-14") == "2026-12-14"
+
+
+def test_ca03_la_compra_de_manana_se_rechaza():
+    with pytest.raises(ValueError, match="no puede ser posterior a hoy"):
+        reglas.validar_fecha_compra("2026-12-15")
+
+
+# Las cuatro últimas son formatos que Python sabe leer, pero que no son AAAA-MM-DD.
+@pytest.mark.parametrize(
+    "texto",
+    ["2026-02-30", "10/03/2026", "", "20260310", "2026-W10-2", "2026-3-10", "2026-03-10T00:00:00"],
+)
+def test_ca04_una_fecha_que_no_es_real_o_no_es_aaaa_mm_dd_se_rechaza(texto):
+    with pytest.raises(ValueError, match="AAAA-MM-DD"):
+        reglas.validar_fecha_compra(texto)
+
+
+# Vigencia (RN-14)
+
+
+@pytest.mark.parametrize(
+    ("compra", "creacion", "vigente"),
+    [
+        pytest.param("2025-12-14", "2026-12-14", True, id="ca22-ultimo-dia"),
+        pytest.param("2025-12-14", "2026-12-15", False, id="ca23-dia-siguiente"),
+        pytest.param("2024-02-29", "2025-02-28", True, id="ca24-29-de-febrero-ultimo-dia"),
+        pytest.param("2024-02-29", "2025-03-01", False, id="ca24-29-de-febrero-dia-siguiente"),
+        pytest.param("2026-12-14", "2026-12-14", True, id="rn14-comprado-hoy"),
+    ],
+)
+def test_vigencia(compra, creacion, vigente):
+    assert reglas.esta_vigente(compra, f"{creacion}T12:00:00.000000-05:00") is vigente
+
+
+def test_rn14_la_vigencia_usa_la_fecha_local_y_no_la_utc():
+    # En UTC ya es 15 de diciembre, pero en el equipo sigue siendo el último día.
+    assert reglas.esta_vigente("2025-12-14", "2026-12-14T22:15:00.000000-05:00") is True
+
+
+# Estados: la tabla de "Actualizar" en specs/api.md
+
+
+def reclamo(estado, recomendacion_final=None):
+    return {"estado": estado, "recomendacion_final": recomendacion_final}
+
+
+@pytest.mark.parametrize(
+    ("actual", "cambios", "esperado"),
+    [
+        pytest.param(reclamo("Pendiente"), {"asignado_a": "Luis"}, "Asignado", id="ca14"),
+        pytest.param(
+            reclamo("Pendiente"), {"asignado_a": "Luis", "estado": "Asignado"}, "Asignado", id="ca14-explicito"
+        ),
+        pytest.param(reclamo("Pendiente"), {"recomendacion_final": "Reparar"}, "Pendiente", id="ca09"),
+        pytest.param(reclamo("Pendiente"), {"area": "Software"}, "Pendiente", id="ca11"),
+        pytest.param(reclamo("Pendiente"), {"estado": "Pendiente"}, "Pendiente", id="rn10-sin-cambio"),
+        pytest.param(reclamo("Asignado"), {"asignado_a": "Marta"}, "Asignado", id="ca15"),
+        pytest.param(reclamo("Asignado"), {"estado": "Asignado"}, "Asignado", id="rn10-sigue-asignado"),
+        pytest.param(reclamo("Asignado", "Reparar"), {"estado": "Atendido"}, "Atendido", id="ca16-guardada"),
+        pytest.param(
+            reclamo("Asignado"),
+            {"recomendacion_final": "Reparar", "estado": "Atendido"},
+            "Atendido",
+            id="ca16-misma-edicion",
+        ),
+        pytest.param(reclamo("Pendiente"), {"estado": "Descartado"}, "Descartado", id="ca20-pendiente"),
+        pytest.param(reclamo("Asignado"), {"estado": "Descartado"}, "Descartado", id="ca20-asignado"),
+    ],
+)
+def test_transiciones_permitidas(actual, cambios, esperado):
+    assert reglas.estado_siguiente(actual, cambios) == esperado
+
+
+@pytest.mark.parametrize(
+    ("actual", "cambios", "motivo"),
+    [
+        pytest.param(reclamo("Asignado"), {"estado": "Atendido"}, "recomendación final", id="ca17"),
+        pytest.param(reclamo("Pendiente", "Reparar"), {"estado": "Atendido"}, "Pendiente a Atendido", id="ca18-atender"),
+        pytest.param(
+            reclamo("Pendiente", "Reparar"),
+            {"asignado_a": "Luis", "estado": "Atendido"},
+            "Pendiente a Atendido",
+            id="ca18-asignar-y-atender",
+        ),
+        pytest.param(reclamo("Pendiente"), {"estado": "Asignado"}, "técnico", id="ca18-sin-tecnico"),
+        pytest.param(reclamo("Asignado"), {"estado": "Pendiente"}, "Asignado a Pendiente", id="ca18-volver"),
+        pytest.param(
+            reclamo("Pendiente"), {"asignado_a": "Luis", "estado": "Pendiente"}, "técnico", id="rn13-contradiccion"
+        ),
+    ],
+)
+def test_transiciones_rechazadas(actual, cambios, motivo):
+    with pytest.raises(reglas.CambioNoPermitido, match=motivo):
+        reglas.estado_siguiente(actual, cambios)
+
+
+@pytest.mark.parametrize("final", ["Atendido", "Descartado"])
+@pytest.mark.parametrize(
+    "cambios",
+    [
+        {"recomendacion_final": "Otra"},
+        {"asignado_a": "Marta"},
+        {"area": "Software"},
+        {"urgencia": "Alta"},
+        {"estado": "Pendiente"},
+        {"estado": "Asignado"},
+        {"estado": "Atendido"},
+        {"estado": "Descartado"},
+    ],
+    ids=str,
+)
+def test_ca19_un_estado_final_no_admite_cambios(final, cambios):
+    with pytest.raises(reglas.CambioNoPermitido, match=final):
+        reglas.estado_siguiente(reclamo(final, "Reparar"), cambios)
