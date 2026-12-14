@@ -30,7 +30,9 @@ async def al_iniciar(app: FastAPI):
         if not db.listar():
             ejemplo.cargar()
         try:
-            db.enlazar_tecnicos({tecnico.nombre: tecnico.id for tecnico in personas.tecnicos() or []})
+            tecnicos = personas.tecnicos() or []
+            enlazados = db.enlazar_tecnicos({tecnico.id: tecnico.nombre for tecnico in tecnicos})
+            registro.info("Técnicos: %d. Reclamos de ejemplo enlazados: %d", len(tecnicos), enlazados)
         except personas.SinAcceso as error:  # Sin Clerk no se sabe quién es cada uno. Queda para el próximo inicio.
             registro.warning("Los reclamos de ejemplo quedan sin enlazar. %s", error)
     yield

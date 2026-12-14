@@ -177,12 +177,12 @@ def test_rn40_los_reclamos_de_ejemplo_son_del_tecnico_que_se_llama_igual(usuario
     usuarios[1]["public_metadata"] = {"role": "tecnico"}
     with TestClient(app) as cliente:
         assert cliente.get("/api/reclamos", headers=LUIS).status_code == 403
-    usuarios[1]["public_metadata"] = {"rol": "tecnico"}
+    usuarios[1] |= {"public_metadata": {"rol": "tecnico"}, "first_name": "luis ", "last_name": "Gomez"}
     monkeypatch.setattr(personas, "_recordado", (0, {}))
     with TestClient(app) as cliente:
         de_luis = cliente.get("/api/reclamos", headers=LUIS).json()
         todos = cliente.get("/api/reclamos", headers=ANA).json()
-    assert de_luis and de_luis == [r for r in todos if r["asignado_a"] == "Luis Gómez"]
+    assert de_luis and de_luis == [r for r in todos if r["asignado_a"] == "luis  Gomez"]
     assert {r["tecnico_id"] for r in todos if r["asignado_a"] == "Marta Ríos"} == {None}  # No tiene usuario.
 
 

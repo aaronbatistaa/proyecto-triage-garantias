@@ -348,13 +348,25 @@ def proponer_recomendacion(id: int, texto: str) -> dict:
         return _cambiar(con, id, {"recomendacion_ia": texto, "updated_at": _hora()})
 
 
-def enlazar_tecnicos(ids: dict[str, str]) -> None:
-    """Para los ejemplos: les pone el id del usuario que se llama igual que su técnico. No cambia uno ya puesto."""
+def enlazar_tecnicos(nombres: dict[str, str]) -> int:
+    """Para los ejemplos: asigna cada reclamo sin usuario al técnico que se llama igual. `nombres` va por id.
+
+    No cuentan las tildes, las mayúsculas ni los espacios. Devuelve cuántos enlazó.
+    """
+
+    def igualar(nombre):
+        return " ".join(reglas.sin_tildes(nombre).split())
+
+    ids = {igualar(nombre): id for id, nombre in nombres.items()}
+    enlazados = 0
     with _transaccion() as con:
-        con.executemany(
-            "UPDATE reclamos SET tecnico_id = ? WHERE asignado_a = ? AND tecnico_id IS NULL",
-            [(id, nombre) for nombre, id in ids.items()],
-        )
+        for (nombre,) in con.execute("SELECT DISTINCT asignado_a FROM reclamos WHERE asignado_a <> '' AND tecnico_id IS NULL").fetchall():
+            if id := ids.get(igualar(nombre)):
+                enlazados += con.execute(
+                    "UPDATE reclamos SET tecnico_id = ?, asignado_a = ? WHERE asignado_a = ? AND tecnico_id IS NULL",
+                    (id, nombres[id], nombre),
+                ).rowcount
+    return enlazados
 
 
 def guardar_triage(id: int, vigente: bool, sugerencia: dict | None) -> dict:
