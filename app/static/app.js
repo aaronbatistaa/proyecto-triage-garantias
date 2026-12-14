@@ -431,6 +431,13 @@ async function usarSugerencia() {
 async function guardarDecision(estado) {
   const { id } = abierto;
   const enviado = { ...borradores.get(id) };
+  if (estado === "Atendido") {
+    // También va la recomendación que se ve, aunque no la haya cambiado: otra ventana pudo guardar otra,
+    // y el reclamo se cierra con lo que leyó quien decide.
+    enviado.recomendacion_final = $("recomendacion-final").value;
+    const seguir = await confirmar(`¿Atender el reclamo ${id}?`, "Quedará cerrado y ya no se podrá cambiar ni reabrir.", "Atender reclamo");
+    if (!seguir) return;
+  }
   await cambiar(id, () => pedir("PATCH", `/api/reclamos/${id}`, estado ? { ...enviado, estado } : enviado), enviado);
 }
 
@@ -529,6 +536,7 @@ async function crearReclamo(evento) {
 // 8. Eventos
 
 addEventListener("hashchange", cambiarVista);
+addEventListener("focus", actualizar); // Al volver a la pestaña: pudo haber cambios hechos en otra parte.
 addEventListener("beforeunload", (evento) => {
   if (borradores.size) evento.preventDefault(); // El navegador pregunta antes de perder cambios sin guardar.
 });
