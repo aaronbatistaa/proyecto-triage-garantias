@@ -184,6 +184,26 @@ def test_rn12_dos_cambios_a_la_vez_no_se_pisan(monkeypatch):
         assert sorted(hilos.map(descartar, range(2))) == ["Descartado", "rechazado"]
 
 
+# Propuesta por MCP
+
+
+def test_ca21_proponer_una_recomendacion_solo_cambia_recomendacion_ia():
+    db.crear(VALIDO)
+    antes = db.actualizar(1, {"asignado_a": "Luis Gómez", "recomendacion_final": "Reparar"})
+    despues = db.proponer_recomendacion(1, "Reemplazar el cargador")
+    assert despues["updated_at"] > antes["updated_at"]
+    assert despues == antes | {"recomendacion_ia": "Reemplazar el cargador", "updated_at": despues["updated_at"]}
+    assert db.obtener(1) == despues
+
+
+def test_rn12_no_se_propone_en_un_estado_final():
+    db.crear(VALIDO)
+    antes = db.actualizar(1, {"estado": "Descartado"})
+    with pytest.raises(reglas.CambioNoPermitido, match="Descartado"):
+        db.proponer_recomendacion(1, "Reemplazar el cargador")
+    assert db.obtener(1) == antes
+
+
 # Triage
 
 DE_CLAUDE = {

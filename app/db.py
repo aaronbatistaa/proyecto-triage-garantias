@@ -172,6 +172,13 @@ def actualizar(id: int, cambios: dict) -> dict:
         return _cambiar(con, id, valores)
 
 
+def proponer_recomendacion(id: int, texto: str) -> dict:
+    """RN-19: guarda una propuesta hecha por MCP. Solo cambia recomendacion_ia."""
+    with _transaccion() as con:
+        reglas.comprobar_que_admite_cambios(_leer(con, id))
+        return _cambiar(con, id, {"recomendacion_ia": texto, "updated_at": _hora()})
+
+
 def guardar_triage(id: int, vigente: bool, sugerencia: dict | None) -> dict:
     """Guarda la sugerencia de Claude o, si es None, una simulada. Devuelve el reclamo como quedó.
 
